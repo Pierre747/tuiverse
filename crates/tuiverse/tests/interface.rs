@@ -149,6 +149,8 @@ impl Session {
 
     /// Presses the left button on the first place with this text.
     fn click(&mut self, text: &str) {
+        // The screen may have been read in the middle of an image.
+        self.see(text);
         let screen = self.text();
         let mut lines = screen.lines().enumerate();
         let found = lines.find_map(|(y, l)| Some((l[..l.find(text)?].chars().count(), y)));
