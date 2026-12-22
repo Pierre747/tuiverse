@@ -33,15 +33,13 @@ The packages add TUIverse to the menu of your desktop. They are not signed, whic
 
 ### AppImage
 
-One file that runs on any Linux, with nothing to install. To type `tuiverse` anywhere, put it in a directory of your `PATH`:
+One file that runs on any Linux, with nothing to install. Allow it to run, in the properties of the file or with this command, then double-click it:
 
 ```bash
 chmod +x tuiverse-x86_64.AppImage
 ```
 
-```bash
-mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
-```
+TUIverse opens in a terminal window, and offers to join your applications menu. It then copies itself to `~/.local/bin`: you can delete the download. For a new version, open the new file the same way. `tuiverse menu --remove` undoes it.
 
 It uses FUSE, present on most systems. If it says that it cannot mount itself, this option unpacks it for the time of the run instead:
 
@@ -51,7 +49,7 @@ It uses FUSE, present on most systems. If it says that it cannot mount itself, t
 
 ### Archive
 
-`tuiverse-…-x86_64-linux.tar.gz` holds the program alone. It is static: unpack it, put `tuiverse` where you like.
+`tuiverse-…-x86_64-linux.tar.gz` holds the program alone. It is static: unpack it, put `tuiverse` where you like. It already has the right to run: extract it, then double-click `tuiverse`, as for the AppImage.
 
 ### Check a download
 
@@ -165,6 +163,7 @@ Every command works without the interface, for scripts or by habit. `tuiverse <c
 | `list` | Verified applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
 | `doctor` | Package managers, directories, problems |
+| `menu` | Add an AppImage or an archive to the applications menu. `--remove` takes it out |
 | `classify <app> <type>` | Correct a verdict |
 | `favorite`, `unfavorite`, `hide`, `unhide`, `add <path>` | Adjust the list |
 

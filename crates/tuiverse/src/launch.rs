@@ -68,17 +68,21 @@ impl Request {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.args(&self.args);
-        // They describe our own AppImage, and confuse some programs.
-        if appimage().is_some() {
-            for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
-                command.env_remove(name);
-            }
-        }
+        forget_appimage(&mut command);
         command.envs(self.env.iter().map(|(k, v)| (k, v)));
         if let Some(dir) = &self.dir {
             command.current_dir(dir);
         }
         command
+    }
+}
+
+/// These variables describe our own AppImage, and confuse some programs.
+pub fn forget_appimage(command: &mut Command) {
+    if appimage().is_some() {
+        for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
+            command.env_remove(name);
+        }
     }
 }
 

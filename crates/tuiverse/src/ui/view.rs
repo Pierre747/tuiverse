@@ -1085,6 +1085,21 @@ fn draw_popup(f: &mut Frame, s: &mut State, th: &Theme) {
             w.menu(f, t(Text::ViewTitle), labels, *now);
         }
         Popup::Launch(form) => draw_form(f, w, form),
+        Popup::Menu(old) => {
+            let room = (w.width as usize).saturating_sub(4);
+            let mut lines = wrap(t(Text::MenuExplained), room);
+            if *old {
+                lines.push(String::new());
+                lines.extend(wrap(t(Text::MenuReplaces), room));
+            }
+            lines.push(String::new());
+            let lines = lines.into_iter().map(Line::raw).collect();
+            let all = [
+                Button::new("Enter", Text::DoAdd, th.good, KeyCode::Enter),
+                close(Text::DoNotNow),
+            ];
+            w.show(f, t(Text::MenuTitle), lines, &all);
+        }
         Popup::Preparing(operation) => {
             let title = match operation {
                 Some(o) => printable(&report::plan_title(o)),

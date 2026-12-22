@@ -193,6 +193,8 @@ pub enum Popup {
     Edit(AppId, Edited, Input),
     /// Label and value.
     Dashboard(Vec<(String, String)>),
+    /// Offers an entry in the menu of the desktop; whether it replaces one.
+    Menu(bool),
     /// `None`: which package is not known yet.
     Preparing(Option<Operation>),
     /// First line shown.
@@ -256,6 +258,8 @@ pub enum Action {
     /// Asks a project for its latest version, on the network.
     Upstream(String),
     Perform(Box<Plan>),
+    /// Adds TUIverse to the menu of the desktop, or not.
+    Menu(bool),
 }
 
 /// An application of the catalog, installed or not.
@@ -707,6 +711,14 @@ impl State {
         // `self.popup` was emptied: closing is the default.
         match popup {
             Popup::Dashboard(_) => Action::None,
+            Popup::Menu(old) => match key.code {
+                KeyCode::Enter | KeyCode::Char('y') => Action::Menu(true),
+                KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::Menu(false),
+                _ => {
+                    self.popup = Some(Popup::Menu(old));
+                    Action::None
+                }
+            },
             Popup::Help(scroll) => {
                 let scroll = match key.code {
                     KeyCode::Char('j') | KeyCode::Down => scroll.saturating_add(1),
@@ -1134,7 +1146,12 @@ impl State {
                 return self.popup_key(popup, KeyEvent::from(KeyCode::Enter));
             }
             // What was typed is not thrown away by a click.
-            Click::Outside if !matches!(self.popup, Some(Popup::Launch(_) | Popup::Edit(..))) => {
+            Click::Outside
+                if !matches!(
+                    self.popup,
+                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu(_))
+                ) =>
+            {
                 self.popup = None;
             }
             Click::Outside | Click::Details | Click::Nothing => {}

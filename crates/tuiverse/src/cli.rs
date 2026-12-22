@@ -152,6 +152,14 @@ pub fn command() -> Command {
         .subcommand(sub("log", Text::CmdLog).arg(json()))
         .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
         .subcommand(
+            sub("menu", Text::CmdMenu).arg(
+                Arg::new("remove")
+                    .long("remove")
+                    .action(ArgAction::SetTrue)
+                    .help(t(Text::ArgMenuRemove)),
+            ),
+        )
+        .subcommand(
             sub("classify", Text::CmdClassify).arg(app()).arg(
                 Arg::new("type")
                     .required(true)

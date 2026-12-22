@@ -480,6 +480,42 @@ fn closing_the_window_ends_it() {
     }
 }
 
+/// Opened with the mouse: no terminal, but a desktop.
+#[test]
+fn opened_from_a_file_manager() {
+    let s = Sandbox::new();
+    let file = s.path("downloaded");
+    fs::copy(BIN, &file).unwrap();
+    // It stands for a terminal, and says what it was asked to run.
+    let fake = s.path("bin/konsole");
+    fs::write(&fake, "#!/bin/sh\necho \"$@\" >\"$OUT\"\n").unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let start = |display: &str| {
+        let mut c = Command::new(&file);
+        c.env_clear().envs(s.env()).env("DISPLAY", display);
+        c.stdin(std::process::Stdio::null()).output().unwrap()
+    };
+    assert!(!start("").status.success(), "no desktop: no window");
+    assert_eq!(s.out(), "");
+    assert!(start(":0").status.success());
+    assert_eq!(s.out(), format!("-e {}\n", file.display()));
+
+    // In that window, it offers to join the menu.
+    let command = ["/usr/bin/env", "DISPLAY=:0", file.to_str().unwrap()];
+    let mut w = s.start(&command);
+    w.see("applications menu?");
+    w.send("\r");
+    w.see("is now in your");
+    let entry = s.path("data/applications/tuiverse.desktop");
+    let copy = s.path(".local/bin/tuiverse");
+    let text = fs::read_to_string(&entry).unwrap();
+    assert!(text.contains(&format!("Exec=\"{}\"", copy.display())));
+    assert_eq!(fs::read(&copy).unwrap(), fs::read(&file).unwrap());
+    assert_ne!(fs::metadata(&copy).unwrap().permissions().mode() & 0o111, 0);
+    let out = s.cli(&["menu", "--remove"]);
+    assert!(out.status.success() && !entry.exists() && !copy.exists());
+}
+
 /// Whatever package manager the host has, the interface stays usable.
 #[test]
 fn searching_repositories_does_not_block() {

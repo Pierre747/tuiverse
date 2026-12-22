@@ -33,15 +33,13 @@ Los paquetes añaden TUIverse al menú de tu escritorio. No están firmados, y a
 
 ### AppImage
 
-Un solo archivo que funciona en cualquier Linux, sin instalar nada. Para escribir `tuiverse` en cualquier sitio, ponlo en un directorio de tu `PATH`:
+Un solo archivo que funciona en cualquier Linux, sin instalar nada. Permite su ejecución, en las propiedades del archivo o con este comando, y luego haz doble clic en él:
 
 ```bash
 chmod +x tuiverse-x86_64.AppImage
 ```
 
-```bash
-mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
-```
+TUIverse se abre en una ventana de terminal y propone añadirse al menú de tus aplicaciones. Entonces se copia en `~/.local/bin`: puedes borrar el archivo descargado. Para una versión nueva, abre el archivo nuevo de la misma forma. `tuiverse menu --remove` lo deshace.
 
 Usa FUSE, presente en la mayoría de los sistemas. Si indica que no puede montarse, esta opción la descomprime mientras dura la ejecución:
 
@@ -51,7 +49,7 @@ Usa FUSE, presente en la mayoría de los sistemas. Si indica que no puede montar
 
 ### Archivo comprimido
 
-`tuiverse-…-x86_64-linux.tar.gz` contiene solo el programa. Es estático: descomprímelo y pon `tuiverse` donde quieras.
+`tuiverse-…-x86_64-linux.tar.gz` contiene solo el programa. Es estático: descomprímelo y pon `tuiverse` donde quieras. Ya tiene permiso para ejecutarse: descomprímelo y haz doble clic en `tuiverse`, como con la AppImage.
 
 ### Comprobar una descarga
 
@@ -165,6 +163,7 @@ Cada comando funciona sin la interfaz, en un script o por costumbre. `tuiverse <
 | `list` | Aplicaciones verificadas. `--all` incluye todos los programas |
 | `info <app>` | Pruebas, paquetes, copias, enlaces |
 | `doctor` | Gestores, directorios, problemas |
+| `menu` | Añadir una AppImage o un archivo comprimido al menú de aplicaciones. `--remove` lo quita |
 | `classify <app> <tipo>` | Corregir un veredicto |
 | `favorite`, `unfavorite`, `hide`, `unhide`, `add <ruta>` | Ajustar la lista |
 

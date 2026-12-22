@@ -1,6 +1,7 @@
 //! `tuiverse`: interface when called alone, commands otherwise.
 
 mod cli;
+mod desktop;
 mod doctor;
 mod engine;
 mod launch;
@@ -69,6 +70,9 @@ fn main() -> ExitCode {
 fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
     let Some((name, args)) = args.subcommand() else {
         if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
+            if desktop::needs_window() {
+                desktop::open_window();
+            }
             return Err(t(Text::NeedsTerminal).to_owned());
         }
         return ui::run(engine).map(|()| String::new());
@@ -364,6 +368,16 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 &scan(true)?.inventory.applications,
                 flag("dry-run"),
             )
+        }
+        "menu" => {
+            let menu = desktop::Menu::new(&engine.dirs).ok_or_else(|| t(Text::NoHome))?;
+            let (files, text) = match flag("remove") {
+                true => (menu.remove(), Text::MenuRemoved),
+                false => (menu.add(), Text::MenuAdded),
+            };
+            let files = files.map_err(|e| e.to_string())?;
+            let lines = files.iter().map(|p| format!("  {}\n", p.display()));
+            Ok(format!("{}\n{}", t(text), lines.collect::<String>()))
         }
         "add" => {
             let path = args.get_one::<PathBuf>("path").ok_or("path")?;

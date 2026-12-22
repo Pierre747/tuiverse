@@ -345,3 +345,10 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **`not-apps.txt`.** Les commandes connues pour ne pas être des applications sont classées comme commandes ordinaires. Elles ne peuvent pas être aussi dans le catalogue : un test le vérifie.
 - **`needs_arguments`.** Certaines vraies applications n'ouvrent rien sans fichier ni adresse. TUIverse les demande avant de lancer.
 - **Pas de vérification en ligne depuis l'application.** Interroger GitHub enverrait la liste des programmes installés. La vérification est faite une fois pour tous, dans le catalogue.
+
+## 23. Ouverture à la souris (1.0.2)
+
+- **Ce que l'usage a montré.** Un double-clic ne fournit pas de terminal : le programme s'arrêtait, et son message n'était visible nulle part.
+- **La fenêtre.** Sans terminal mais avec un bureau, TUIverse devient un terminal qui le relance : `TERMINAL`, `xdg-terminal-exec`, celui du bureau, puis les autres connus. Une AppImage est relancée par son fichier, car son contenu monté disparaît avec elle.
+- **Le menu.** Proposé une fois par version, seulement à un fichier téléchargé. Trois fichiers dans le répertoire personnel, écrits après accord : le programme, l'entrée, l'icône.
+- **Limite.** Un navigateur retire le droit d'exécution des fichiers qu'il télécharge. Seule l'archive le conserve.

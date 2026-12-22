@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- **Opens with a double-click.** Without a terminal, TUIverse now opens its own window in the one of your desktop, instead of stopping without a word.
+- **Joins your applications menu.** Opened from the AppImage or the archive, it offers to add itself, with its icon and without a password. Open a newer file to replace it. `tuiverse menu` does the same, `tuiverse menu --remove` undoes it.
+
 ## 1.0.1
 
 - **Only real terminal applications are listed**: those of the catalog, and those you confirm. Programs that merely contain what such applications are made of, like Fish, Deno or Oh My Posh, no longer appear. All of them stay under "Every program" (`o`), where `c` adds one to your apps.

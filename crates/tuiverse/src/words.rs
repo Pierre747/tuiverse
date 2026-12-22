@@ -28,6 +28,16 @@ texts! {
     ArgArgs: "Arguments given to the application";
     CmdFavorite: "Add an application to favorites";
     CmdUnfavorite: "Remove an application from favorites";
+    CmdMenu: "Add TUIverse to the applications menu, for an AppImage or an archive";
+    ArgMenuRemove: "Take it out, and delete the copy in ~/.local/bin";
+    MenuAdded: "TUIverse is in your applications menu. Files written:";
+    MenuRemoved: "TUIverse is no longer in your applications menu. Files deleted:";
+    MenuTitle: "Add TUIverse to your applications menu?";
+    MenuExplained: "You will open it like any other app, with its icon. This copies the program to ~/.local/bin, so you can delete the file you downloaded. No password needed.";
+    MenuReplaces: "It replaces the version already there.";
+    MenuDone: "TUIverse is now in your applications menu";
+    DoAdd: "Add it";
+    DoNotNow: "Not now";
     CmdDoctor: "Check the environment";
     CmdClassify: "Correct the classification of an application";
     CmdHide: "Hide an application from lists";

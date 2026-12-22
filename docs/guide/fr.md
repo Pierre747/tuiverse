@@ -33,15 +33,13 @@ Les paquets ajoutent TUIverse au menu de votre bureau. Ils ne sont pas signés, 
 
 ### AppImage
 
-Un seul fichier, qui marche sur tout Linux sans rien installer. Pour taper `tuiverse` partout, mettez-le dans un répertoire de votre `PATH` :
+Un seul fichier, qui marche sur tout Linux sans rien installer. Autorisez son exécution, dans les propriétés du fichier ou avec cette commande, puis double-cliquez dessus :
 
 ```bash
 chmod +x tuiverse-x86_64.AppImage
 ```
 
-```bash
-mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
-```
+TUIverse s'ouvre dans une fenêtre de terminal et propose de s'ajouter au menu de vos applications. Il se copie alors dans `~/.local/bin` : vous pouvez supprimer le fichier téléchargé. Pour une nouvelle version, ouvrez le nouveau fichier de la même façon. `tuiverse menu --remove` annule tout.
 
 Elle utilise FUSE, présent sur la plupart des systèmes. Si elle indique qu'elle ne peut pas se monter, cette option la décompresse le temps de l'exécution :
 
@@ -51,7 +49,7 @@ Elle utilise FUSE, présent sur la plupart des systèmes. Si elle indique qu'ell
 
 ### Archive
 
-`tuiverse-…-x86_64-linux.tar.gz` contient le programme seul. Il est statique : décompressez, puis placez `tuiverse` où vous voulez.
+`tuiverse-…-x86_64-linux.tar.gz` contient le programme seul. Il est statique : décompressez, puis placez `tuiverse` où vous voulez. Il a déjà le droit de s'exécuter : décompressez, puis double-cliquez sur `tuiverse`, comme pour l'AppImage.
 
 ### Vérifier un téléchargement
 
@@ -165,6 +163,7 @@ Chaque commande marche sans l'interface, dans un script ou par habitude. `tuiver
 | `list` | Applications vérifiées. `--all` inclut tous les programmes |
 | `info <app>` | Preuves, paquets, copies, liens |
 | `doctor` | Gestionnaires, répertoires, problèmes |
+| `menu` | Ajouter une AppImage ou une archive au menu des applications. `--remove` l'en retire |
 | `classify <app> <type>` | Corriger un verdict |
 | `favorite`, `unfavorite`, `hide`, `unhide`, `add <chemin>` | Ajuster la liste |
 

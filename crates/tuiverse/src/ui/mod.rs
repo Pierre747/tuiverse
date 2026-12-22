@@ -55,6 +55,7 @@ use tuiverse_core::{
 };
 
 use crate::{
+    desktop::{self, Menu},
     engine::{Engine, Hit, Result, Scan},
     launch::{self, Outcome},
     words::{Text, pair, t},
@@ -98,6 +99,9 @@ pub fn run(engine: Engine) -> Result<()> {
             a.hidden = c.is_some_and(|c| c.hidden);
         }
         state.set_apps(apps, &engine);
+    }
+    if let Some(menu) = Menu::new(&engine.dirs).filter(|m| m.is_useful(&engine.dirs)) {
+        state.popup = Some(state::Popup::Menu(menu.program.exists()));
     }
     let error = |e: io::Error| e.to_string();
     let signals = Signals::register().map_err(error)?;
@@ -226,6 +230,17 @@ fn event_loop(
                 if check.is_none() {
                     check = Some(start(engine, Engine::check_updates));
                     state.checking = true;
+                }
+            }
+            Action::Menu(yes) => {
+                let done = match Menu::new(&engine.dirs) {
+                    Some(menu) if yes => menu.add().map(drop),
+                    _ => desktop::refuse(&engine.dirs),
+                };
+                match done {
+                    Ok(()) if yes => state.success = Some(t(Text::MenuDone).into()),
+                    Ok(()) => {}
+                    Err(e) => state.message = Some(e.to_string()),
                 }
             }
             Action::Dashboard => {
