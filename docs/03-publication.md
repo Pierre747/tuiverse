@@ -9,7 +9,7 @@ La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décisi
 
 ## À chaque version
 
-1. Mettre le numéro dans `Cargo.toml` (trois endroits), les deux `PKGBUILD` et les commandes des README. Dans `CHANGELOG.md`, retirer `(unreleased)`.
+1. Mettre le numéro dans `Cargo.toml` (trois endroits) et les deux `PKGBUILD`. Ajouter la version en tête de `CHANGELOG.md` : ce texte devient celui de la page publiée. Les README pointent toujours vers la dernière version, sans numéro.
 2. Attendre que CI et Release soient au vert sur `main`.
 3. Poser l'étiquette :
 
@@ -39,4 +39,8 @@ packaging/aur.sh 1.0.0
 
 Le script inscrit les sommes de contrôle et produit `.SRCINFO`. Relire, puis envoyer `PKGBUILD` et `.SRCINFO` de chaque répertoire dans `ssh://aur@aur.archlinux.org/tuiverse.git` et `ssh://aur@aur.archlinux.org/tuiverse-bin.git`. La première ligne doit porter le nom de la personne qui maintient le paquet.
 
-Une fois sur crates.io et l'AUR, ajouter ces deux moyens au tableau « Installation » des README.
+Une fois sur crates.io et l'AUR, ajouter ces deux moyens aux README et aux guides.
+
+## Images des README
+
+`docs/banner.svg` est animé en CSS. `docs/demo.webp` est un enregistrement du vrai programme dans un conteneur Arch, captures de tmux redessinées image par image : à refaire si l'interface change.

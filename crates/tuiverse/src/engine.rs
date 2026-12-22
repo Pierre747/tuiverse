@@ -500,7 +500,7 @@ impl Engine {
             catalog: &self.catalog,
             library: &library,
             cache: &cache,
-            exclude: env::current_exe().ok().as_deref(),
+            exclude: crate::launch::own_file().as_deref(),
         });
         let mut warnings: Vec<String> = inventory
             .failures

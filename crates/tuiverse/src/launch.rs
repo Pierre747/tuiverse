@@ -68,12 +68,32 @@ impl Request {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.args(&self.args);
+        // They describe our own AppImage, and confuse some programs.
+        if appimage().is_some() {
+            for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
+                command.env_remove(name);
+            }
+        }
         command.envs(self.env.iter().map(|(k, v)| (k, v)));
         if let Some(dir) = &self.dir {
             command.current_dir(dir);
         }
         command
     }
+}
+
+/// The AppImage this program runs from. The variables alone prove nothing: they
+/// may come from a terminal that is itself an AppImage.
+fn appimage() -> Option<PathBuf> {
+    let mounted = std::env::var_os("APPDIR").filter(|d| !d.is_empty())?;
+    let inside = std::env::current_exe().ok()?.starts_with(mounted);
+    let file = std::env::var_os("APPIMAGE").filter(|_| inside)?;
+    Some(PathBuf::from(file))
+}
+
+/// The file the user knows as TUIverse.
+pub fn own_file() -> Option<PathBuf> {
+    appimage().or_else(|| std::env::current_exe().ok())
 }
 
 /// Becomes the program. Only returns, with the reason, if that fails.

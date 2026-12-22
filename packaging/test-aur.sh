@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds and installs both AUR packages from local archives, as root in an Arch
-# Linux container that has the repository in /w.
+# Linux container that has the repository in /w. Puts the ready-made one in /out.
 # Usage: test-aur.sh <version>
 set -euo pipefail
 pacman -Syu --disable-sandbox --noconfirm --needed base-devel cargo
@@ -16,6 +16,9 @@ for package in tuiverse tuiverse-bin; do
   chown -R builder: "$dir"
   (cd "$dir" && runuser -u builder -- makepkg --noconfirm --skipchecksums)
   pacman -U --noconfirm --ask 4 "$dir/$package-$1-1-$(uname -m).pkg.tar.zst"
+  if [ "$package" = tuiverse-bin ]; then
+    cp "$dir/$package-$1-1-$(uname -m).pkg.tar.zst" "/out/tuiverse-$(uname -m).pkg.tar.zst"
+  fi
   pacman -Ql "$package"
   tuiverse --version
   # It leaves itself out of its list: ask a copy.

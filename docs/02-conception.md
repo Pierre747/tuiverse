@@ -336,3 +336,4 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Coût mesuré.** 1 % d'un cœur et 160 Kio/s en 90×24, 3 % et 510 Kio/s en 220×60, rien sans animations. Première image en moins de 20 ms.
 - **Couleurs.** 24 bits si le terminal l'annonce, sinon la plus proche parmi 256. Le contraste est vérifié aussi sur la ligne choisie et pour chaque catégorie.
 - **Anglais seul.** Le réglage `language` est accepté et ignoré. Les descriptions françaises du catalogue restent dans les données, et la recherche les trouve encore. Celles des paquets viennent du gestionnaire, dans la langue qu'il choisit.
+- **AppImage.** Le programme est déjà statique : l'AppImage n'ajoute qu'un fichier unique et une icône. Son lanceur vient du projet AppImage, à une version fixée et vérifiée par somme de contrôle. TUIverse ne transmet pas ses variables (`APPDIR`, `ARGV0`…) aux applications ouvertes, car certaines s'y trompent.

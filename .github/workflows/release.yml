@@ -23,7 +23,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - run: rustup toolchain install stable --profile minimal --target "${{ matrix.arch }}-unknown-linux-musl" && rustup default stable
-      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools squashfs-tools
       - run: cargo test --locked
       - run: cargo install --locked cargo-about@0.9.3 --features cli
       - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
@@ -33,6 +33,14 @@ jobs:
           for image in debian:stable-slim ubuntu:24.04 fedora:latest almalinux:9; do
             echo "== $image"
             docker run --rm --network none -v "$PWD:/w:ro" "$image" bash /w/packaging/test.sh /w/target/dist
+          done
+      - name: The AppImage, mounted here and unpacked elsewhere
+        run: |
+          packaging/test-appimage.sh target/dist
+          for image in debian:stable-slim fedora:latest opensuse/tumbleweed alpine:latest; do
+            echo "== $image"
+            docker run --rm --network none -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$PWD:/w:ro" "$image" \
+              sh /w/packaging/test-appimage.sh /w/target/dist
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -58,7 +66,13 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           git archive --prefix="tuiverse-$version/" -o "dist/tuiverse-$version.tar.gz" HEAD
-          docker run --rm -v "$PWD:/w:ro" archlinux bash /w/packaging/test-aur.sh "$version"
+          mkdir out
+          docker run --rm -v "$PWD:/w:ro" -v "$PWD/out:/out" archlinux bash /w/packaging/test-aur.sh "$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-x86_64
+          path: out
+          if-no-files-found: error
   draft:
     if: github.ref_type == 'tag'
     needs: [build, crates, aur]

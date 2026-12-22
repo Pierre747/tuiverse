@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TUIverse
+GenericName=Terminal Application Manager
+Comment=Find, launch, install, update and remove terminal applications
+Exec=tuiverse
+Icon=tuiverse
+Terminal=true
+Categories=System;PackageManager;ConsoleOnly;
+Keywords=tui;terminal;install;update;launcher;

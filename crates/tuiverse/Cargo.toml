@@ -1,6 +1,6 @@
 [package]
 name = "tuiverse"
-description = "Find out which terminal applications are installed, and where they come from"
+description = "Find, launch, install, update and remove terminal applications"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -44,6 +44,8 @@ which package manager they come from, and installs, updates and removes them
 through it."""
 assets = [
     ["target/release/tuiverse", "usr/bin/", "755"],
+    ["../../packaging/tuiverse.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/tuiverse.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["../../README.md", "usr/share/doc/tuiverse/", "644"],
     ["../../LICENSE-APACHE", "usr/share/doc/tuiverse/", "644"],
     ["../../LICENSE-MIT", "usr/share/doc/tuiverse/", "644"],
@@ -56,6 +58,8 @@ summary = "Find, launch and manage terminal applications"
 auto-req = "disabled"
 assets = [
     { source = "target/release/tuiverse", dest = "/usr/bin/tuiverse", mode = "755" },
+    { source = "../../packaging/tuiverse.desktop", dest = "/usr/share/applications/tuiverse.desktop", mode = "644" },
+    { source = "../../packaging/tuiverse.svg", dest = "/usr/share/icons/hicolor/scalable/apps/tuiverse.svg", mode = "644" },
     { source = "../../README.md", dest = "/usr/share/doc/tuiverse/README.md", mode = "644", doc = true },
     { source = "../../LICENSE-APACHE", dest = "/usr/share/licenses/tuiverse/LICENSE-APACHE", mode = "644" },
     { source = "../../LICENSE-MIT", dest = "/usr/share/licenses/tuiverse/LICENSE-MIT", mode = "644" },
