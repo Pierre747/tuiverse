@@ -11,4 +11,6 @@ en = "Log file navigator"
 fr = "Navigateur de fichiers journaux"
 
 [packages]
+apt = ["lnav"]
+brew = ["lnav"]
 pacman = ["lnav"]

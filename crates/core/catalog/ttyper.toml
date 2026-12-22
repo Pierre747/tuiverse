@@ -11,4 +11,5 @@ en = "Typing test"
 fr = "Test de dactylographie"
 
 [packages]
+cargo = ["ttyper"]
 pacman = ["ttyper"]

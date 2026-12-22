@@ -11,4 +11,5 @@ en = "Matrix chat client"
 fr = "Client de discussion Matrix"
 
 [packages]
+apt = ["gomuks"]
 pacman = ["gomuks"]

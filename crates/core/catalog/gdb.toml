@@ -11,4 +11,5 @@ en = "GNU debugger, with an optional text interface"
 fr = "Débogueur GNU, avec interface texte facultative"
 
 [packages]
+apt = ["gdb"]
 pacman = ["gdb"]

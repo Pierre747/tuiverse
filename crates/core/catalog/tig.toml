@@ -11,4 +11,6 @@ en = "Text-mode interface for Git"
 fr = "Interface en mode texte pour Git"
 
 [packages]
+apt = ["tig"]
+brew = ["tig"]
 pacman = ["tig"]

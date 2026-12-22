@@ -11,4 +11,6 @@ en = "Resource monitor for CPU, memory, disks, network and processes"
 fr = "Moniteur de ressources : processeur, mémoire, disques, réseau et processus"
 
 [packages]
+apt = ["btop"]
+brew = ["btop"]
 pacman = ["btop"]

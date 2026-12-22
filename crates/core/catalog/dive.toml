@@ -11,4 +11,6 @@ en = "Explore the layers of a container image"
 fr = "Exploration des couches d'une image de conteneur"
 
 [packages]
+brew = ["dive"]
+go = ["github.com/wagoodman/dive"]
 pacman = ["dive"]

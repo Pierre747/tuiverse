@@ -11,4 +11,6 @@ en = "File manager inspired by ranger"
 fr = "Gestionnaire de fichiers inspiré de ranger"
 
 [packages]
+brew = ["joshuto"]
+cargo = ["joshuto"]
 pacman = ["joshuto"]

@@ -11,4 +11,5 @@ en = "Modal editor with built-in language support"
 fr = "Éditeur modal avec prise en charge native des langages"
 
 [packages]
+brew = ["helix"]
 pacman = ["helix"]

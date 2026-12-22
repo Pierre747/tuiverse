@@ -11,4 +11,6 @@ en = "IRC client"
 fr = "Client IRC"
 
 [packages]
+apt = ["irssi"]
+brew = ["irssi"]
 pacman = ["irssi"]

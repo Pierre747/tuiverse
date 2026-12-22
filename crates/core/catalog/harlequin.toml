@@ -11,4 +11,8 @@ en = "SQL editor and client"
 fr = "Éditeur et client SQL"
 
 [packages]
+apt = ["harlequin"]
+brew = ["harlequin"]
 pacman = ["harlequin"]
+pipx = ["harlequin"]
+uv = ["harlequin"]

@@ -14,6 +14,16 @@ use crate::model::{ManagerId, Package};
 pub trait PackageManager: Send + Sync {
     fn id(&self) -> ManagerId;
 
+    /// Whether it installs the system itself, rather than one user's programs.
+    fn system(&self) -> bool {
+        false
+    }
+
+    /// Whether one operation can install several packages.
+    fn installs_many(&self) -> bool {
+        false
+    }
+
     /// Says which package owns each of the `wanted` files.
     ///
     /// Ownership must come from the manager's own file lists, never from a
@@ -41,23 +51,46 @@ pub trait PackageManager: Send + Sync {
 pub enum Operation {
     /// Also rebuilds or updates packages of the AUR. Never mixes the AUR and
     /// repositories: they are not installed by the same program.
-    Install { packages: Vec<Target> },
-    /// Everything at once: Arch does not support updating a single package of
-    /// its repositories.
-    Upgrade { aur: bool },
+    Install {
+        manager: ManagerId,
+        packages: Vec<Target>,
+    },
+    /// Everything, or one package if the manager supports it. Arch does not,
+    /// for packages of its repositories.
+    Upgrade {
+        manager: ManagerId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        /// Also the AUR. Means nothing to other managers.
+        aur: bool,
+    },
     /// `unneeded`: also the dependencies nothing else needs.
-    Remove { name: String, unneeded: bool },
+    Remove {
+        manager: ManagerId,
+        name: String,
+        unneeded: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Target {
+    /// Empty when the manager has only one source.
     pub repository: String,
     pub name: String,
 }
 
 impl Operation {
-    pub fn install(repository: &str, name: &str) -> Self {
+    pub fn manager(&self) -> &ManagerId {
+        match self {
+            Self::Install { manager, .. }
+            | Self::Upgrade { manager, .. }
+            | Self::Remove { manager, .. } => manager,
+        }
+    }
+
+    pub fn install(manager: &ManagerId, repository: &str, name: &str) -> Self {
         Self::Install {
+            manager: manager.clone(),
             packages: vec![Target {
                 repository: repository.to_owned(),
                 name: name.to_owned(),
@@ -73,6 +106,9 @@ pub struct Plan {
     /// The other form of this operation, if it makes sense here.
     #[serde(skip)]
     pub alternative: Option<Operation>,
+    /// Runs before `command`, which is given up if this fails.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first: Option<Vec<String>>,
     /// Program and arguments, started as they are, without a shell.
     pub command: Vec<String>,
     pub changes: Vec<PackageChange>,
@@ -85,7 +121,7 @@ pub struct PackageChange {
     pub repository: Option<String>,
     /// `None`: not installed yet.
     pub from: Option<String>,
-    /// `None`: removed.
+    /// `None`: removed. Empty: whatever the source offers then.
     pub to: Option<String>,
 }
 
@@ -102,6 +138,8 @@ pub enum PlanNote {
     OldDatabases(String),
     /// The manager could not foresee everything and will ask.
     Incomplete(String),
+    /// Anyone publishes there, and nobody reviews it.
+    OpenRegistry(String),
     /// Programs that disappear, when there are several.
     RemovedCommands(Vec<String>),
 }
@@ -116,6 +154,19 @@ pub enum PlanError {
         version: String,
     },
     NothingToDo,
+    NotInstalled(String),
+    /// Other packages would be removed along.
+    NeededBy(Vec<String>),
+    /// Updating one package of the repositories alone breaks the system.
+    PartialUpgrade,
+    /// This manager updates packages one at a time.
+    OneByOne,
+    /// Pinned to a version by whoever installed it.
+    Pinned(String),
+    /// Belongs to the system: these packages are never installed as root.
+    NotWritable(PathBuf),
+    NotAsRoot,
+    MissingTool(String),
     /// Neither `sudo` nor `doas`.
     NoPrivilege,
     NoAurHelper,
@@ -143,9 +194,10 @@ pub struct Search {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Found {
     pub manager: ManagerId,
-    /// `extra`, `aur`…
+    /// `extra`, `aur`, `flathub`…
     pub repository: String,
     pub name: String,
+    /// Empty when only the name could be checked.
     pub version: String,
     pub description: String,
     /// Installed version, whatever its origin.

@@ -11,4 +11,8 @@ en = "HTTP client"
 fr = "Client HTTP"
 
 [packages]
+apt = ["posting"]
+brew = ["posting"]
 pacman = ["posting"]
+pipx = ["posting"]
+uv = ["posting"]

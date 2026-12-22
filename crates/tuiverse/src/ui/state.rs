@@ -14,7 +14,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan},
     catalog::{Category, Entry},
-    model::{AppId, Application, Confidence, Interface, Repository},
+    model::{AppId, Application, Confidence, Interface, ManagerId, Repository},
     store::{Announced, AppChoices, Launch, Profile, Updates, Upstream, collection_names},
 };
 
@@ -245,6 +245,8 @@ pub struct Online {
 
 pub struct State {
     pub lang: Lang,
+    /// Manager that updates the whole system. Empty: there is none.
+    pub system: ManagerId,
     pub items: Vec<Item>,
     history: HashMap<String, u64>,
     /// Indexes in `items`, in display order.
@@ -282,6 +284,7 @@ impl State {
     pub fn new(lang: Lang, history: Vec<Launch>, updates: Updates) -> Self {
         Self {
             lang,
+            system: ManagerId(String::new()),
             items: Vec::new(),
             history: history.into_iter().map(|l| (l.id, l.at)).collect(),
             visible: Vec::new(),
@@ -540,7 +543,7 @@ impl State {
             KeyCode::Char('r') => return Action::Rescan,
             KeyCode::Char('v') => return Action::CheckUpdates,
             KeyCode::Char('i') => return self.install(),
-            KeyCode::Char('u') => return self.prepare(Operation::Upgrade { aur: true }),
+            KeyCode::Char('u') => return self.prepare(self.upgrade(true)),
             KeyCode::Char('d') => return self.remove(),
             KeyCode::Char('U') => {
                 if let Some(AppId::Catalog(id)) = self.selected_id() {
@@ -803,6 +806,9 @@ impl State {
     /// Keeps the search results right without asking the network again.
     pub fn performed(&mut self, plan: &Plan) {
         for h in &mut self.online.hits {
+            if h.found.manager != *plan.operation.manager() {
+                continue;
+            }
             if let Some(c) = plan.changes.iter().find(|c| c.name == h.found.name) {
                 h.found.installed = c.to.clone();
             }
@@ -811,8 +817,8 @@ impl State {
 
     fn install(&mut self) -> Action {
         if let Some(h) = self.selected_hit() {
-            let operation = Operation::install(&h.found.repository, &h.found.name);
-            return self.prepare(operation);
+            let f = &h.found;
+            return self.prepare(Operation::install(&f.manager, &f.repository, &f.name));
         }
         if let (None, Some(l)) = (self.selected(), self.selected_entry()) {
             let id = l.id.clone();
@@ -822,25 +828,45 @@ impl State {
         let Some(p) = self.selected().and_then(|i| i.app.package()) else {
             return Action::None;
         };
-        if p.repository == Repository::Foreign && self.updates.has_update(p) {
-            let operation = Operation::install("aur", &p.name);
-            return self.prepare(operation);
+        let arch = p.manager.0 == "pacman";
+        if arch && p.repository != Repository::Foreign {
+            self.message = Some(t(self.lang, Text::UpgradeInstead).into());
+            return Action::None;
         }
-        self.message = Some(t(self.lang, Text::UpgradeInstead).into());
-        Action::None
+        // The AUR would build the same version again.
+        if arch && !self.updates.has_update(p) {
+            self.message = Some(t(self.lang, Text::NoUpdateKnown).into());
+            return Action::None;
+        }
+        self.prepare(Operation::Upgrade {
+            manager: p.manager.clone(),
+            name: Some(p.name.clone()),
+            aur: true,
+        })
+    }
+
+    fn upgrade(&self, aur: bool) -> Operation {
+        Operation::Upgrade {
+            manager: self.system.clone(),
+            name: None,
+            aur,
+        }
     }
 
     fn remove(&mut self) -> Action {
-        let name = match (self.selected_hit(), self.selected()) {
-            (Some(h), _) if h.found.installed.is_some() => Some(h.found.name.clone()),
+        let package = match (self.selected_hit(), self.selected()) {
+            (Some(h), _) if h.found.installed.is_some() => {
+                Some((h.found.manager.clone(), h.found.name.clone()))
+            }
             (None, Some(i)) if self.filter != Filter::Online => {
-                i.app.package().map(|p| p.name.clone())
+                i.app.package().map(|p| (p.manager.clone(), p.name.clone()))
             }
             _ if self.count() == 0 || self.selected_entry().is_some() => return Action::None,
             _ => None,
         };
-        match name {
-            Some(name) => self.prepare(Operation::Remove {
+        match package {
+            Some((manager, name)) => self.prepare(Operation::Remove {
+                manager,
                 name,
                 unneeded: false,
             }),
@@ -1335,8 +1361,9 @@ pub mod tests {
         // Typed before the question appears: not an answer to it.
         assert_eq!(press(&mut s, "yo\n"), Action::None);
         let plan = Plan {
-            alternative: Some(Operation::Upgrade { aur: false }),
+            alternative: Some(s.upgrade(false)),
             operation,
+            first: None,
             command: vec!["/usr/bin/pacman".into(), "-Syu".into()],
             changes: vec![],
             notes: vec![],
@@ -1351,7 +1378,7 @@ pub mod tests {
         assert!(s.popup.is_none());
         press(&mut s, "u");
         s.planned(Ok(plan));
-        let other = Operation::Upgrade { aur: false };
+        let other = s.upgrade(false);
         assert_eq!(press(&mut s, "\t"), Action::Plan(other));
         s.planned(Err("no\nway".into()));
         assert_eq!(s.message.as_deref(), Some("no way"));

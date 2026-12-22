@@ -11,4 +11,5 @@ en = "Modern multi-panel file manager"
 fr = "Gestionnaire de fichiers moderne à plusieurs panneaux"
 
 [packages]
+brew = ["superfile"]
 pacman = ["superfile"]

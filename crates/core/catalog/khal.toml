@@ -11,4 +11,8 @@ en = "Interactive calendar with CalDAV synchronisation"
 fr = "Calendrier interactif synchronisable par CalDAV"
 
 [packages]
+apt = ["khal"]
+brew = ["khal"]
 pacman = ["khal"]
+pipx = ["khal"]
+uv = ["khal"]

@@ -45,7 +45,7 @@ pacman = ["bottom"]
 | `homepage` | Must use `https` |
 | `repository` | Optional. `https` address of the git repository, if `homepage` is not already one on GitHub, GitLab or Codeberg. Used to ask for the latest version |
 | `description` | One line in `en`, 120 bytes at most. `fr` is welcome, not required |
-| `packages` | Exact names for `pacman`, from the official repositories or the AUR. Look them up on [archlinux.org](https://archlinux.org/packages/) and [the AUR](https://aur.archlinux.org/packages). The only package manager so far |
+| `packages` | Exact names by manager. `pacman`: from the official repositories or the AUR. Others, all optional: `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (path of the main package). Only packages of the project itself: `python3 tests/names.py <file>` proposes those it can verify |
 
 Categories: `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. A small tool that fits nowhere else is in `utilities`.
 
@@ -65,7 +65,7 @@ Without TUIverse, `cargo test -p tuiverse-core` checks every entry, and `cargo r
 
 ## 4. Open a pull request
 
-The CI checks the entry again, then that the packages exist and ship the command. For the AUR, it can only check that the package exists.
+The CI checks the entry again, then that the packages exist and ship the command. For the AUR, it can only check that the package exists. Names for `dnf` and `flatpak` are not checked.
 
 Every week, the CI also checks the whole catalog, since packages get renamed or removed.
 

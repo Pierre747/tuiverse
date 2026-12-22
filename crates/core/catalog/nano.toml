@@ -11,4 +11,6 @@ en = "Small and friendly text editor"
 fr = "Petit éditeur de texte facile d'accès"
 
 [packages]
+apt = ["nano"]
+brew = ["nano"]
 pacman = ["nano"]

@@ -11,4 +11,5 @@ en = "ALSA sound card mixer"
 fr = "Table de mixage des cartes son ALSA"
 
 [packages]
+apt = ["alsa-utils"]
 pacman = ["alsa-utils"]

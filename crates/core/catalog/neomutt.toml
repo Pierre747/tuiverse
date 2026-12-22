@@ -11,4 +11,6 @@ en = "Mail client derived from Mutt"
 fr = "Client de courriel dérivé de Mutt"
 
 [packages]
+apt = ["neomutt"]
+brew = ["neomutt"]
 pacman = ["neomutt"]

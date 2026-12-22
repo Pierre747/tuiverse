@@ -11,4 +11,6 @@ en = "View and control Docker containers"
 fr = "Suivi et contrôle des conteneurs Docker"
 
 [packages]
+brew = ["oxker"]
+cargo = ["oxker"]
 pacman = ["oxker"]

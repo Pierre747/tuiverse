@@ -11,4 +11,5 @@ en = "Feature-rich text web browser"
 fr = "Navigateur web en mode texte, riche en fonctions"
 
 [packages]
+apt = ["elinks"]
 pacman = ["elinks"]

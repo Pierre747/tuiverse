@@ -10,4 +10,6 @@ en = "Disk usage analyzer"
 fr = "Analyseur d'occupation du disque"
 
 [packages]
+apt = ["ncdu"]
+brew = ["ncdu"]
 pacman = ["ncdu"]

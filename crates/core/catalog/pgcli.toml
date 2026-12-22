@@ -11,4 +11,7 @@ en = "PostgreSQL client with completion"
 fr = "Client PostgreSQL avec complétion"
 
 [packages]
+apt = ["pgcli"]
 pacman = ["pgcli"]
+pipx = ["pgcli"]
+uv = ["pgcli"]

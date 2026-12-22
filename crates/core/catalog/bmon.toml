@@ -11,4 +11,6 @@ en = "Bandwidth monitor"
 fr = "Moniteur de bande passante"
 
 [packages]
+apt = ["bmon"]
+brew = ["bmon"]
 pacman = ["bmon"]

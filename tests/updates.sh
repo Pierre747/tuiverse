@@ -66,7 +66,7 @@ before=$(state)
 check  "unknown before any check"        'Update +unknown' "$(run info bottom)"
 out=$(run updates --all)
 check  "update found"                    '^bottom +1\.0-1 +1\.10-1$' "$out"
-check  "ignored package is marked"       '^kept +1\.0-1 +2\.0-1 \(ignored' "$out"
+check  "ignored package is marked"       '^kept +1\.0-1 +2\.0-1 \(held back' "$out"
 refute "same version is not an update"   '^same' "$out"
 check  "AUR update, with an epoch"       '^other-bin +1\.0-1 +1:0\.9-1$' "$out"
 mine=$(tail -n +4 <<<"$out" | grep -vE '^(kept|other-bin) ' | awk '{print $1, $2, "->", $3}')

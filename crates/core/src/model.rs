@@ -82,7 +82,8 @@ impl<'de> Deserialize<'de> for AppId {
             Some(("path", p)) => Self::Path(p.into()),
             Some((manager, rest)) => {
                 let (package, command) = rest
-                    .split_once('/')
+                    // Commands have no slash; `@scope/name` and Go paths do.
+                    .rsplit_once('/')
                     .ok_or_else(|| serde::de::Error::custom("identifier without command"))?;
                 Self::Package {
                     manager: ManagerId(manager.into()),

@@ -11,4 +11,5 @@ en = "Browse systemd services and their logs"
 fr = "Consultation des services systemd et de leurs journaux"
 
 [packages]
+cargo = ["systemctl-tui"]
 pacman = ["systemctl-tui"]

@@ -11,4 +11,6 @@ en = "Display SIP call flows"
 fr = "Affichage des échanges d'appels SIP"
 
 [packages]
+apt = ["sngrep"]
+brew = ["sngrep"]
 pacman = ["sngrep"]

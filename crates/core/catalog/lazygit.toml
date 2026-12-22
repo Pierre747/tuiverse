@@ -11,4 +11,7 @@ en = "Simple interface for Git commands"
 fr = "Interface simple pour les commandes Git"
 
 [packages]
+apt = ["lazygit"]
+brew = ["lazygit"]
+go = ["github.com/jesseduffield/lazygit"]
 pacman = ["lazygit"]

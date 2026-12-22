@@ -274,7 +274,7 @@ impl Catalog {
         self.entries.iter().find(|e| e.id == id)
     }
 
-    /// Mere homonym, for programs no package owns.
+    /// Mere homonym, for programs of no package, or of one the catalog ignores.
     pub fn find_command(&self, command: &str) -> Option<&Entry> {
         self.by_command
             .get(command)
@@ -283,18 +283,24 @@ impl Catalog {
     }
 }
 
+/// Whether a manager could give this name to a package. `@scope/name` and
+/// `host/path` exist, but neither options, addresses nor relative paths.
+pub fn package_name(s: &str) -> bool {
+    let part = |p: &str| {
+        p.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '~' || c == '_')
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "@._+-~".contains(c))
+    };
+    !s.starts_with(['~', '_']) && s.strip_prefix('@').unwrap_or(s).split('/').all(part)
+}
+
 fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
     let slug = |s: &str| {
         !s.is_empty()
             && s.bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     };
-    let package = |s: &String| {
-        s.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && s.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c))
-    };
-    let command = |s: &String| package(s) && !s.contains('@');
+    let command = |s: &String| package_name(s) && !s.contains(['@', '/', '~']);
     // Given to `git`: neither credentials nor anything unusual.
     let repository = |s: &str| {
         s.strip_prefix("https://").is_some_and(|rest| {
@@ -330,7 +336,7 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
             "repository must be a plain https address",
         ),
         (
-            e.packages.values().flatten().all(package),
+            e.packages.values().flatten().all(|n| package_name(n)),
             "bad package name",
         ),
     ]

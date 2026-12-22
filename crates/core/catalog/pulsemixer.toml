@@ -11,4 +11,5 @@ en = "PulseAudio mixer"
 fr = "Table de mixage PulseAudio"
 
 [packages]
+apt = ["pulsemixer"]
 pacman = ["pulsemixer"]

@@ -11,4 +11,7 @@ en = "Network diagnosis combining traceroute and ping"
 fr = "Diagnostic réseau associant traceroute et ping"
 
 [packages]
+apt = ["trippy"]
+brew = ["trippy"]
+cargo = ["trippy"]
 pacman = ["trippy"]

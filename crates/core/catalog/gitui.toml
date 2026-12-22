@@ -11,4 +11,6 @@ en = "Fast Git interface"
 fr = "Interface Git rapide"
 
 [packages]
+brew = ["gitui"]
+cargo = ["gitui"]
 pacman = ["gitui"]

@@ -11,4 +11,7 @@ en = "Searchable shell history"
 fr = "Historique de shell consultable"
 
 [packages]
+apt = ["atuin"]
+brew = ["atuin"]
+cargo = ["atuin"]
 pacman = ["atuin"]

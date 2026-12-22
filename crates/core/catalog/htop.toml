@@ -11,4 +11,6 @@ en = "Interactive process viewer"
 fr = "Visualiseur de processus interactif"
 
 [packages]
+apt = ["htop"]
+brew = ["htop"]
 pacman = ["htop"]

@@ -11,4 +11,5 @@ en = "PipeWire mixer"
 fr = "Table de mixage PipeWire"
 
 [packages]
+cargo = ["wiremix"]
 pacman = ["wiremix"]

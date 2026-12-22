@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    catalog::package_name,
     model::Application,
     store::{AppChoices, Library},
 };
@@ -71,11 +72,8 @@ impl Selection {
         if s.version != Self::VERSION {
             return Err(format!("version {}", s.version));
         }
-        let name = |c: char| c.is_ascii_alphanumeric() || "@._+-".contains(c);
         for a in &s.applications {
-            let bad_name = a.package.is_empty()
-                || a.package.starts_with(['-', '.'])
-                || !a.package.chars().all(name);
+            let bad_name = !package_name(&a.package);
             let mut texts = a.collections.iter().chain([&a.id, &a.manager, &a.note]);
             if bad_name || a.id.is_empty() || texts.any(|t| t.chars().any(char::is_control)) {
                 return Err(format!("{:?}: {:?}", a.id, a.package));

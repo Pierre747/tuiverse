@@ -11,4 +11,6 @@ en = "Hackable file explorer"
 fr = "Explorateur de fichiers extensible"
 
 [packages]
+brew = ["xplr"]
+cargo = ["xplr"]
 pacman = ["xplr"]

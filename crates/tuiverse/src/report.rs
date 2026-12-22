@@ -5,7 +5,7 @@ use std::{collections::HashMap, fmt::Write};
 
 use serde::Serialize;
 use tuiverse_core::{
-    adapter::{Checked, Operation, Plan, PlanError, PlanNote},
+    adapter::{Checked, Found, Operation, Plan, PlanError, PlanNote},
     catalog::Entry,
     model::*,
     store::{Announced, AppChoices, Performed, Updates},
@@ -160,6 +160,15 @@ pub fn update(lang: Lang, updates: &Updates, p: &Package) -> Option<String> {
     Some(s)
 }
 
+/// Where a package comes from, in one word.
+pub fn origin(f: &Found) -> String {
+    match f.manager.0.as_str() {
+        // Their repositories are known by name.
+        "pacman" | "apt" | "dnf" => f.repository.clone(),
+        other => other.to_owned(),
+    }
+}
+
 pub fn hits(lang: Lang, hits: &[Hit]) -> String {
     if hits.is_empty() {
         return format!("{}\n", t(lang, Text::EmptySearch));
@@ -180,7 +189,7 @@ pub fn hits(lang: Lang, hits: &[Hit]) -> String {
             f.name.clone(),
             kind.into(),
             f.version.clone(),
-            f.repository.clone(),
+            origin(f),
             f.installed.clone().unwrap_or_default(),
             f.description.clone(),
         ]
@@ -402,10 +411,11 @@ pub fn date(epoch: i64) -> String {
 
 pub fn plan_title(lang: Lang, o: &Operation) -> String {
     match o {
-        Operation::Install { packages } => {
-            let mut names = packages
-                .iter()
-                .map(|p| format!("{}/{}", p.repository, p.name));
+        Operation::Install { packages, .. } => {
+            let mut names = packages.iter().map(|p| match p.repository.as_str() {
+                "" => p.name.clone(),
+                r => format!("{r}/{}", p.name),
+            });
             let first = names.next().unwrap_or_default();
             let more = match names.len() {
                 0 => String::new(),
@@ -413,8 +423,14 @@ pub fn plan_title(lang: Lang, o: &Operation) -> String {
             };
             format!("{} {first}{more}", t(lang, Text::Install))
         }
-        Operation::Upgrade { aur: true } => t(lang, Text::Upgrade).into(),
-        Operation::Upgrade { aur: false } => t(lang, Text::UpgradeNoAur).into(),
+        Operation::Upgrade {
+            name: Some(name), ..
+        } => format!("{} {name}", t(lang, Text::UpgradeOne)),
+        Operation::Upgrade { manager, aur, .. } => match (manager.0.as_str(), aur) {
+            ("pacman", false) => t(lang, Text::UpgradeNoAur).into(),
+            ("pacman" | "apt" | "dnf", _) => t(lang, Text::Upgrade).into(),
+            (other, _) => pair(lang, t(lang, Text::UpgradeAllOf), other),
+        },
         Operation::Remove { name, .. } => format!("{} {name}", t(lang, Text::Remove)),
     }
 }
@@ -422,7 +438,10 @@ pub fn plan_title(lang: Lang, o: &Operation) -> String {
 /// Everything to know before confirming: command, warnings, then packages.
 pub fn plan(lang: Lang, p: &Plan) -> Vec<String> {
     let l = |k| t(lang, k);
-    let mut out = vec![pair(lang, l(Text::CommandLine), p.command.join(" "))];
+    let first = p.first.iter().chain([&p.command]);
+    let mut out: Vec<String> = first
+        .map(|c| pair(lang, l(Text::CommandLine), c.join(" ")))
+        .collect();
     for n in &p.notes {
         out.push(match n {
             PlanNote::WithFullUpgrade => l(Text::NoteFullUpgrade).into(),
@@ -430,6 +449,7 @@ pub fn plan(lang: Lang, p: &Plan) -> Vec<String> {
             PlanNote::PendingUpdates(n) => pair(lang, l(Text::NotePending), n),
             PlanNote::OldDatabases(why) => pair(lang, l(Text::NoteOldDatabases), why),
             PlanNote::Incomplete(why) => pair(lang, l(Text::NoteIncomplete), why),
+            PlanNote::OpenRegistry(name) => pair(lang, l(Text::NoteOpen), name),
             PlanNote::RemovedCommands(c) => pair(lang, l(Text::NoteCommands), c.join(", ")),
         });
     }
@@ -440,6 +460,7 @@ pub fn plan(lang: Lang, p: &Plan) -> Vec<String> {
     out.push(pair(lang, l(Text::Changes), p.changes.len()));
     out.extend(p.changes.iter().map(|c| {
         let (mark, version) = match (&c.from, &c.to) {
+            (Some(from), Some(to)) if to.is_empty() => ('*', format!("{from} → …")),
             (Some(from), Some(to)) => ('*', format!("{from} → {to}")),
             (None, Some(to)) => ('+', to.clone()),
             (from, None) => ('-', from.clone().unwrap_or_default()),
@@ -461,6 +482,14 @@ pub fn plan_error(lang: Lang, e: &PlanError) -> String {
             pair(lang, l(Text::AlreadyInstalled), format!("{name} {version}"))
         }
         PlanError::NothingToDo => l(Text::NothingToDo).into(),
+        PlanError::NotInstalled(name) => pair(lang, l(Text::NotInstalledHere), name),
+        PlanError::NeededBy(names) => pair(lang, l(Text::NeededBy), names.join(", ")),
+        PlanError::PartialUpgrade => l(Text::UpgradeInstead).into(),
+        PlanError::OneByOne => l(Text::OneByOne).into(),
+        PlanError::Pinned(name) => pair(lang, l(Text::Pinned), name),
+        PlanError::NotWritable(path) => pair(lang, l(Text::NotWritable), path.display()),
+        PlanError::NotAsRoot => l(Text::NotAsRoot).into(),
+        PlanError::MissingTool(name) => pair(lang, l(Text::MissingTool), name),
         PlanError::NoPrivilege => l(Text::NoPrivilege).into(),
         PlanError::NoAurHelper => l(Text::NoAurHelper).into(),
         PlanError::AurAsRoot => l(Text::AurAsRoot).into(),

@@ -11,4 +11,6 @@ en = "Interface for Taskwarrior"
 fr = "Interface pour Taskwarrior"
 
 [packages]
+brew = ["taskwarrior-tui"]
+cargo = ["taskwarrior-tui"]
 pacman = ["taskwarrior-tui"]

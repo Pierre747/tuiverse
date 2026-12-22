@@ -11,4 +11,6 @@ en = "Mail client"
 fr = "Client de courriel"
 
 [packages]
+apt = ["mutt"]
+brew = ["mutt"]
 pacman = ["mutt"]

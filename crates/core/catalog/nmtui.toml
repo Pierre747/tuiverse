@@ -11,4 +11,5 @@ en = "Configure NetworkManager"
 fr = "Configuration de NetworkManager"
 
 [packages]
+apt = ["network-manager"]
 pacman = ["networkmanager"]

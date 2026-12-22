@@ -11,4 +11,5 @@ en = "AMD GPU usage viewer"
 fr = "Suivi de l'utilisation des cartes graphiques AMD"
 
 [packages]
+cargo = ["amdgpu_top"]
 pacman = ["amdgpu_top"]

@@ -11,4 +11,6 @@ en = "CSV file viewer"
 fr = "Visualiseur de fichiers CSV"
 
 [packages]
+brew = ["csvlens"]
+cargo = ["csvlens"]
 pacman = ["csvlens"]

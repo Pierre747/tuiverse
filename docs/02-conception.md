@@ -185,7 +185,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 | 4. Opérations | Installer, mettre à jour, supprimer ; aperçu, journal, `--dry-run` | Critères du §10 remplis. **MVP, version 0.2** |
 | 5. Catalogue | Vue Catalogue, validation en CI, contributions, versions amont | Une contribution externe suit le guide sans aide |
 | 6. Confort | Thèmes, symboles, touches, profils, notes, collections, import et export | Fait, sauf le panneau intégré et les logos graphiques (§ 18) |
-| 7. Autres gestionnaires | Cargo, pipx, uv, npm, Go, puis APT, DNF, Flatpak, Homebrew… | Chaque adaptateur a ses fixtures et un test en conteneur |
+| 7. Autres gestionnaires | Cargo, pipx, uv, npm, Go, APT, DNF, Flatpak, Homebrew | Fait : chaque adaptateur a ses fixtures et un test en conteneur (§ 19) |
 | 8. Publication | Fuzzing, performances, paquets AUR, deb, rpm, crates.io, ARM64 | Version 1.0 |
 
 ## 10. Critères d'acceptation du MVP
@@ -295,6 +295,21 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Touches.** Seules les commandes à une lettre changent. Deux commandes sur la même touche sont refusées, car l'une d'elles peut supprimer un logiciel. Les touches des fenêtres de confirmation ne changent pas.
 - **Profils.** Les variables sont lues comme `NOM=valeur`, sans shell ni substitution. Elles sont stockées en clair, dans un fichier lisible par vous seul. `info` et `export` n'en montrent au plus que le nom du profil.
 - **Import.** Le fichier nomme des paquets, jamais des commandes. Chaque nom est validé, puis cherché par le gestionnaire local. Dépôts et AUR donnent deux opérations, chacune avec son plan. Un refus arrête tout, favoris et notes compris. Sinon, ils s'ajoutent à ce qui existe, sans rien remplacer.
-- **Import entre gestionnaires.** Un paquet venu d'un autre gestionnaire est signalé, pas traduit : ce sera à revoir en phase 7.
+- **Import entre gestionnaires.** Un paquet venu d'un autre gestionnaire est signalé, pas traduit : fait en phase 7 (§ 19).
 - **Restent à faire.** Alias, sélection multiple, souris, lancement dans un nouveau terminal, notifications.
 - **Non vérifié.** Les icônes Nerd Fonts n'ont pas été vues dans un terminal équipé de cette police. L'import depuis l'AUR est testé avec un remplaçant de Paru.
+
+## 19. Écarts constatés en phase 7
+
+- **Un seul gestionnaire de système.** Pacman, sinon APT, sinon DNF. Un second, installé comme simple outil, n'est pas utilisé. `u` et `upgrade` sans précision s'adressent à lui.
+- **Le nom du gestionnaire se donne avec `:`.** `cargo:nom`, car `/` sert déjà aux dépôts, aux noms npm (`@portée/nom`) et aux modules Go.
+- **Deux familles d'adaptateurs.** Pacman, APT et DNF implémentent le contrat directement. Les sept autres partagent `source.rs`, qui applique les mêmes contrôles à tous : nom valide, paquet présent ou absent, version fixée, paquets dépendants.
+- **Programmes du `PATH` de l'utilisateur.** Cargo, npm, uv, pipx, Go et Homebrew s'installent souvent dans le répertoire personnel. L'exigence d'un chemin détenu par root (§ 8) ne vaut donc que pour ce qui obtient les droits de root. Pour les autres : le fichier et son répertoire doivent appartenir à root ou à l'utilisateur et n'être modifiables par personne d'autre. Ils tournent sans privilège, depuis `/`, pour ignorer les réglages d'un projet.
+- **Lecture sans exécution, sauf exceptions.** Go n'a pas de liste : `go version -m` lit les binaires de `GOBIN` sans les lancer. Flatpak et rpm sont interrogés par leurs propres commandes.
+- **APT.** La vérification télécharge les listes dans notre cache, sans toucher à celles du système. L'aperçu vient de `apt-get -s`. `apt-get update` précède toute mise à jour, dans le même plan : s'il échoue, rien ne suit. Un nom terminé par `-` est refusé, car APT y verrait une suppression.
+- **DNF.** La simulation demande root. L'aperçu se limite donc à la demande, et le dit. Les dépendants sont trouvés par `rpm -e --test`. DNF retire par défaut les dépendances devenues inutiles : TUIverse passe `--noautoremove`, sauf demande contraire.
+- **Homebrew.** Les dépendants sont lus dans les reçus d'installation. Lors d'un essai sans accès à son serveur, `brew uninstall` a commencé à supprimer une dépendance encore utilisée. La cause n'est pas établie ; TUIverse vérifie donc lui-même.
+- **npm.** Les versions sont comparées à l'étiquette `latest`. Les paquets de `/usr/lib` appartiennent au système et sont ignorés.
+- **Fixtures.** Elles reprennent la forme de réponses réelles, raccourcies.
+- **Noms du catalogue.** `tests/names.py` les propose et les revérifie. Un nom n'est retenu que si le paquet déclare le même projet et fournit la commande, avec deux exceptions : Homebrew ne publie pas ses commandes, et sous Ubuntu le même nom que sous Arch suffit si la commande y est. Les noms pour DNF et Flatpak restent à faire.
+- **Homonymes.** Un programme dont le catalogue ignore le paquet n'est plus écarté : sa commande donne un verdict *Probable*, jamais *Confirmé*.

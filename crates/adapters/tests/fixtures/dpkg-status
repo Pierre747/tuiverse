@@ -1,0 +1,31 @@
+Package: dpkg
+Status: install ok installed
+Architecture: amd64
+Version: 1.22.6ubuntu6.5
+Description: Debian package management system
+
+Package: btop
+Status: hold ok installed
+Priority: optional
+Section: universe/utils
+Installed-Size: 1452
+Architecture: amd64
+Version: 1.3.0-1
+Depends: libc6 (>= 2.38), libgcc-s1:any (>= 3.3), a | b
+Description: Modern and colorful command line resource monitor
+ Resource monitor that shows usage and stats for processor.
+ .
+ More: text
+Homepage: https://github.com/aristocratos/btop
+
+Package: nano
+Status: deinstall ok config-files
+Architecture: amd64
+Version: 7.2-2
+Description: small, friendly text editor
+
+Package: libc6
+Status: install ok installed
+Architecture: i386
+Version: 2.39-0ubuntu8
+Description: GNU C Library

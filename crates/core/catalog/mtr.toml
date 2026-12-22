@@ -11,4 +11,6 @@ en = "Network diagnosis combining traceroute and ping"
 fr = "Diagnostic réseau associant traceroute et ping"
 
 [packages]
+apt = ["mtr"]
+brew = ["mtr"]
 pacman = ["mtr"]

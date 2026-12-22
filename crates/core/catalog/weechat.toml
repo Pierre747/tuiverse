@@ -11,4 +11,5 @@ en = "Extensible chat client"
 fr = "Client de discussion extensible"
 
 [packages]
+brew = ["weechat"]
 pacman = ["weechat"]

@@ -11,4 +11,5 @@ en = "Calendar and to-do list"
 fr = "Calendrier et liste de tâches"
 
 [packages]
+apt = ["calcurse"]
 pacman = ["calcurse"]

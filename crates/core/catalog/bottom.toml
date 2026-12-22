@@ -11,4 +11,6 @@ en = "Graphical process and system monitor"
 fr = "Moniteur graphique de processus et du système"
 
 [packages]
+brew = ["bottom"]
+cargo = ["bottom"]
 pacman = ["bottom"]

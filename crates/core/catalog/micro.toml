@@ -11,4 +11,6 @@ en = "Modern and intuitive text editor"
 fr = "Éditeur de texte moderne et intuitif"
 
 [packages]
+apt = ["micro"]
+brew = ["micro"]
 pacman = ["micro"]

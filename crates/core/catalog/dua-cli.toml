@@ -11,4 +11,6 @@ en = "Disk usage analyzer with interactive clean-up"
 fr = "Analyseur d'occupation du disque avec nettoyage interactif"
 
 [packages]
+brew = ["dua-cli"]
+cargo = ["dua-cli"]
 pacman = ["dua-cli"]

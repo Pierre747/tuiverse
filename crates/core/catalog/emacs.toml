@@ -11,4 +11,5 @@ en = "Extensible editor, terminal build"
 fr = "Éditeur extensible, version terminal"
 
 [packages]
+brew = ["emacs"]
 pacman = ["emacs-nox"]

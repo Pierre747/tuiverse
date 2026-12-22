@@ -11,4 +11,6 @@ en = "Two-pane file manager driven like Vim"
 fr = "Gestionnaire de fichiers à deux panneaux piloté comme Vim"
 
 [packages]
+apt = ["vifm"]
+brew = ["vifm"]
 pacman = ["vifm"]

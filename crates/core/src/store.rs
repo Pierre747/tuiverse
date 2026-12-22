@@ -77,6 +77,8 @@ pub struct Config {
     /// Command to key: `remove = "D"`.
     pub keys: BTreeMap<String, char>,
     pub aur_helper: AurHelper,
+    /// Managers to leave alone, such as `npm`.
+    pub disabled_managers: Vec<String>,
 }
 
 /// Symbol of the category in lists.
@@ -131,6 +133,7 @@ impl Default for Config {
             icons: Icons::default(),
             keys: BTreeMap::new(),
             aur_helper: AurHelper::default(),
+            disabled_managers: Vec::new(),
         }
     }
 }

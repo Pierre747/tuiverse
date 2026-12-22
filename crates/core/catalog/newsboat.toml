@@ -11,4 +11,6 @@ en = "RSS and Atom feed reader"
 fr = "Lecteur de flux RSS et Atom"
 
 [packages]
+apt = ["newsboat"]
+brew = ["newsboat"]
 pacman = ["newsboat"]

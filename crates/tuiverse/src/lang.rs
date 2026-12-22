@@ -112,7 +112,7 @@ texts! {
     Commands: "Commands", "Commandes";
     Unknown: "unknown", "inconnu";
     Unmanaged: "no known package", "aucun paquet connu";
-    Foreign: "none (AUR or local package)", "aucun (AUR ou paquet local)";
+    Foreign: "none (AUR, local package, other source)", "aucun (AUR, paquet local, autre source)";
     ForeignShort: "foreign", "hors dépôt";
     Shadowed: "hidden by", "masqué par";
     OutsidePath: "not in PATH", "hors du PATH";
@@ -121,7 +121,7 @@ texts! {
     System: "System", "Système";
     Managers: "Package managers", "Gestionnaires de paquets";
     Supported: "supported", "pris en charge";
-    NotSupported: "detected, not supported yet", "détecté, pas encore pris en charge";
+    NotSupported: "detected, not used here", "détecté, non utilisé ici";
     Directories: "Directories searched", "Répertoires analysés";
     Catalog: "Catalog", "Catalogue";
     Entries: "entries", "entrées";
@@ -140,7 +140,7 @@ texts! {
     NeedsTerminal: "the interface needs a terminal; see `tuiverse --help` for commands", "l'interface a besoin d'un terminal ; voir « tuiverse --help » pour les commandes";
 
     FilterApps: "Applications", "Applications";
-    CmdSearch: "Search packages in the repositories and the AUR", "Chercher des paquets dans les dépôts et l'AUR";
+    CmdSearch: "Search packages in everything the package managers offer", "Chercher des paquets dans tout ce qu'offrent les gestionnaires";
     ArgTerms: "Words to find in names and descriptions", "Mots à trouver dans les noms et descriptions";
     CmdUpdates: "Check for updates, without changing the system", "Vérifier les mises à jour, sans modifier le système";
     ArgAllUpdates: "Also list packages that are not terminal applications", "Afficher aussi les paquets qui ne sont pas des applications terminal";
@@ -154,7 +154,7 @@ texts! {
     CheckedOn: "checked on", "vérifié le";
     NeverChecked: "Not checked yet. Press v to check.", "Pas encore vérifié. Appuyez sur v pour vérifier.";
     NoUpdateKnown: "No update among these applications.", "Aucune mise à jour parmi ces applications.";
-    Ignored: "ignored by the pacman configuration", "ignorée par la configuration de pacman";
+    Ignored: "held back by the package manager or its settings", "retenue par le gestionnaire ou ses réglages";
     NotRefreshed: "the databases of the system may be old, so updates may be missing; for a full check, install", "les bases du système peuvent être anciennes et des mises à jour manquer ; pour une vérification complète, installez";
     NoHelper: "packages from outside the repositories were not checked: neither paru nor yay is available", "paquets hors dépôts non vérifiés : ni paru ni yay n'est disponible";
     InstalledMark: "installed", "installé";
@@ -163,7 +163,7 @@ texts! {
     TypeUnknown: "unknown, not in catalog", "inconnu, hors catalogue";
     FilterUpdates: "Updates", "Mises à jour";
     FilterOnline: "Repositories", "Dépôts";
-    EmptyOnline: "Press / to search the repositories and the AUR.", "Appuyez sur / pour chercher dans les dépôts et l'AUR.";
+    EmptyOnline: "Press / to search what your package managers offer.", "Appuyez sur / pour chercher dans ce qu'offrent vos gestionnaires.";
     Checking: "checking updates…", "vérification des mises à jour…";
     SearchingOnline: "searching…", "recherche en cours…";
     KeyCheck: "check for updates (network)", "vérifier les mises à jour (réseau)";
@@ -214,7 +214,7 @@ texts! {
     LeftOut: "Left out, not from a package", "Non exportées, sans paquet";
     AllHere: "Everything on this list is already installed.", "Tout ce que contient cette liste est déjà installé.";
     OneLine: "a note is a single line", "une note tient sur une ligne";
-    NowhereFound: "Not found from here, in the repositories or the AUR", "Introuvables d'ici, dans les dépôts ou l'AUR";
+    NowhereFound: "Nothing here offers", "Aucun gestionnaire d'ici ne propose";
     ChoicesAdded: "Favorites, collections and notes added", "Favoris, collections et notes ajoutés";
     UnknownCommand: "Unknown command in [keys]", "Commande inconnue dans [keys]";
     BadKey: "Not a usable key in [keys]", "Touche inutilisable dans [keys]";
@@ -233,10 +233,12 @@ texts! {
     KeySaveProfile: "save the profile", "enregistrer le profil";
     KeyDeleteProfile: "delete it", "le supprimer";
     CmdInstall: "Install a package, after confirmation", "Installer un paquet, après confirmation";
-    CmdUpgrade: "Update the whole system, after confirmation", "Mettre à jour tout le système, après confirmation";
+    CmdUpgrade: "Update the whole system, or one application, after confirmation", "Mettre à jour tout le système, ou une application, après confirmation";
     CmdRemove: "Remove the package of an application, after confirmation", "Supprimer le paquet d'une application, après confirmation";
     CmdLog: "Show the operations done with TUIverse", "Afficher les opérations faites avec TUIverse";
-    ArgPackage: "Name, or repository/name", "Nom, ou dépôt/nom";
+    ArgPackage: "Name, repository/name, or manager:name", "Nom, dépôt/nom, ou gestionnaire:nom";
+    ArgUpgradeApp: "Only this application; not for the repositories of Arch", "Seulement cette application ; pas pour les dépôts d'Arch";
+    ArgManager: "Everything from this manager, instead of the system", "Tout ce qui vient de ce gestionnaire, au lieu du système";
     ArgNoAur: "Leave packages of the AUR as they are", "Ne pas toucher aux paquets de l'AUR";
     ArgUnneeded: "Also remove dependencies nothing else needs", "Supprimer aussi les dépendances devenues inutiles";
     ArgDryRun: "Only show what would be done", "Montrer seulement ce qui serait fait";
@@ -244,6 +246,8 @@ texts! {
     Install: "Install", "Installer";
     Upgrade: "Update the whole system", "Mettre à jour tout le système";
     UpgradeNoAur: "Update the system, without the AUR", "Mettre à jour le système, sans l'AUR";
+    UpgradeOne: "Update", "Mettre à jour";
+    UpgradeAllOf: "Update everything from", "Mettre à jour tout ce qui vient de";
     Remove: "Remove", "Supprimer";
     CommandLine: "Command", "Commande";
     Changes: "Packages changed", "Paquets modifiés";
@@ -251,13 +255,22 @@ texts! {
     NoteAur: "Recipes of the AUR are written by users. Read what the tool shows you before you accept; it may add dependencies. Tool", "Les recettes de l'AUR sont écrites par des utilisateurs. Lisez ce que l'outil affiche avant d'accepter ; il peut ajouter des dépendances. Outil";
     NotePending: "Updates of the repositories are waiting. Update the system first, or the build may fail. Number", "Des mises à jour des dépôts attendent. Mettez d'abord le système à jour, sinon la construction peut échouer. Nombre";
     NoteOldDatabases: "This list may be incomplete: updates could not be checked", "Cette liste peut être incomplète : vérification des mises à jour impossible";
-    NoteIncomplete: "pacman could not foresee everything and will ask you", "pacman n'a pas pu tout prévoir et vous posera la question";
+    NoteIncomplete: "This list is not complete: the package manager will show the rest", "Cette liste n'est pas complète : le gestionnaire montrera le reste";
+    NoteOpen: "Anyone can publish there, and installing may run code of the author. Check that it is the right project. Source", "N'importe qui peut y publier, et l'installation peut exécuter du code de l'auteur. Vérifiez que c'est le bon projet. Source";
     NoteCommands: "Commands that disappear", "Commandes qui disparaissent";
     NoteDataKept: "Your personal files and settings stay in place.", "Vos fichiers et réglages personnels restent en place.";
     PlanRefused: "Refused by the package manager", "Refusé par le gestionnaire de paquets";
     PlanLocked: "Another operation is running, or was interrupted. Lock", "Une autre opération est en cours, ou a été interrompue. Verrou";
     AlreadyInstalled: "Already installed", "Déjà installé";
     NothingToDo: "Everything is up to date.", "Tout est à jour.";
+    NotInstalledHere: "Not installed", "Pas installé";
+    NeededBy: "Refused: these packages need it", "Refusé : ces paquets en ont besoin";
+    OneByOne: "This package manager works on one package at a time: name it.", "Ce gestionnaire traite un paquet à la fois : nommez-le.";
+    Pinned: "Kept at its version by your own settings", "Maintenu à sa version par vos propres réglages";
+    NotWritable: "npm installs into a directory of the system, which TUIverse never changes as root. Choose one of yours with `npm config set prefix`. Now", "npm installe dans un répertoire du système, que TUIverse ne modifie jamais en root. Choisissez-en un à vous avec « npm config set prefix ». Actuel";
+    NotAsRoot: "Homebrew does not run as root", "Homebrew ne fonctionne pas en root";
+    MissingTool: "Program not found", "Programme introuvable";
+    ChooseManager: "For another source, write manager:name, such as cargo:name.", "Pour une autre source, écrivez gestionnaire:nom, par exemple cargo:nom.";
     NoPrivilege: "sudo or doas is needed", "sudo ou doas est nécessaire";
     NoAurHelper: "Paru or Yay is needed for the AUR", "Paru ou Yay est nécessaire pour l'AUR";
     AurAsRoot: "Packages of the AUR are not built as root", "Les paquets de l'AUR ne se construisent pas en tant que root";
@@ -273,7 +286,7 @@ texts! {
     LogDone: "done", "réussi";
     LogFailed: "failed", "échoué";
     Preparing: "preparing…", "préparation…";
-    KeyInstall: "install (catalog, repositories), or update an AUR package", "installer (Catalogue, Dépôts), ou mettre à jour un paquet AUR";
+    KeyInstall: "install (catalog, repositories), or update this application alone", "installer (Catalogue, Dépôts), ou mettre à jour cette seule application";
     KeyInstallShort: "install", "installer";
     KeyUpgrade: "update the whole system", "mettre à jour tout le système";
     KeyRemove: "remove", "supprimer";
@@ -283,7 +296,7 @@ texts! {
     KeyWithoutAur: "without the AUR", "sans l'AUR";
     KeyUnneeded: "also unneeded dependencies", "aussi les dépendances inutiles";
     KeyKeepDependencies: "keep dependencies", "garder les dépendances";
-    UpgradeInstead: "Already installed. `u` updates the whole system.", "Déjà installé. `u` met à jour tout le système.";
+    UpgradeInstead: "Arch updates its packages all at once: `u`, or `tuiverse upgrade`.", "Arch met à jour ses paquets tous ensemble : `u`, ou `tuiverse upgrade`.";
     FilterFavorites: "Favorites", "Favoris";
     FilterRecent: "Recent", "Récentes";
     FilterOutside: "Not in catalog", "Hors catalogue";

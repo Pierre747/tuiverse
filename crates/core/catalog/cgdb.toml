@@ -11,4 +11,6 @@ en = "Lightweight interface to the GNU debugger"
 fr = "Interface légère pour le débogueur GNU"
 
 [packages]
+apt = ["cgdb"]
+brew = ["cgdb"]
 pacman = ["cgdb"]

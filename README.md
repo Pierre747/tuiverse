@@ -6,7 +6,7 @@ Find and start the terminal applications installed on your machine, and see wher
 
 ![List of applications and details, in French](docs/interface.png)
 
-**Status: version 0.4, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, on Arch Linux and CachyOS. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
+**Status: version 0.5, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, with the [package managers](#package-managers) of Arch, Debian, Ubuntu and Fedora, and those of programming languages. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
 
 ## Interface
 
@@ -26,7 +26,7 @@ Find and start the terminal applications installed on your machine, and see wher
 | `D` | Dashboard |
 | `r` | Scan again |
 | `v` | Check for updates |
-| `i` | Install, from the Catalog and Repositories views. On an AUR package with an update: update it |
+| `i` | Install, from the Catalog and Repositories views. On an installed application: update it alone, except from the repositories of Arch |
 | `u` | Update the whole system |
 | `d` | Remove |
 | `U` | Ask the project itself for its latest version |
@@ -47,9 +47,9 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **No network unless you ask.** Searching repositories, checking for updates and installing go through pacman, Paru or Yay. The AUR then receives the words you search, or the names of your packages from outside the repositories. `U` asks the git repository of the chosen project. Nothing else leaves your machine.
-- **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. pacman, Paru or Yay then ask their own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
-- **Never a partial update.** If updates are waiting, installing a package updates the whole system, and says so.
+- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `U` asks the git repository of the chosen project. Nothing else leaves your machine.
+- **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. The package manager then asks its own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
+- **Never a partial update on Arch.** If updates are waiting, installing a package updates the whole system, and says so.
 
 | Command | Purpose |
 |---|---|
@@ -58,10 +58,10 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 | `note <app> [text]` | Show or write a note |
 | `tag`, `untag <app> <collection>` | Put in a collection, shown by `list --collection` |
 | `catalog [words]` | Applications of the catalog, installed or not |
-| `search <words>` | Search the repositories and the AUR |
+| `search <words>` | Search in everything your package managers offer |
 | `updates` | Check for updates. `--all` includes every package |
-| `install <package>` | Install. `repository/name` chooses the repository, `aur/name` the AUR |
-| `upgrade` | Update the whole system. `--no-aur` leaves the AUR aside |
+| `install <package>` | Install. `repository/name` chooses the repository, `aur/name` the AUR, `cargo:name` another manager |
+| `upgrade [application]` | Update the whole system, or one application. `--no-aur` leaves the AUR aside, `--manager flatpak` updates what comes from Flatpak |
 | `remove <application>` | Remove. `--unneeded` also removes dependencies nothing else needs |
 | `log` | Operations done with TUIverse |
 | `upstream <application>` | Latest version published by the project, read from its git tags |
@@ -76,6 +76,28 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 `scan`, `list`, `info`, `search`, `updates` and `doctor` accept `--json`.
 
 `install`, `upgrade`, `remove` and `import` accept `--dry-run`, which shows the plan and does nothing.
+
+## Package managers
+
+The manager of the system answers first. For another one, write its name: `tuiverse install npm:gtop`.
+
+| Manager | Reads and removes | Search | Update one | Update all |
+|---|---|---|---|---|
+| `pacman`, with Paru or Yay | yes | yes | AUR only | yes |
+| `apt` | yes | yes | yes | yes |
+| `dnf` 4 and 5 | yes | yes | yes | yes |
+| `flatpak` | yes | yes | yes | yes |
+| `brew`, formulae only | yes | yes | yes | yes |
+| `cargo` | yes | yes | yes | no |
+| `npm`, global packages | yes | yes | yes | no |
+| `pipx`, `uv` | yes | no: PyPI offers none | yes | yes |
+| `go` | yes | no: Go offers none | yes | no |
+
+- **Anyone can publish** on crates.io, PyPI, npm or as a Go module, and installing may run code of the author. TUIverse says so each time. Applications of the catalog are marked `TUI`: the names of their packages were checked.
+- What a program is needed for stays: if removing it would remove others, TUIverse refuses.
+- npm never installs into a directory of the system. Homebrew never runs as root.
+- Go cannot uninstall: TUIverse shows and runs `rm` on the program itself.
+- A version you pinned yourself, a package on hold, or a program from a git repository or a directory, is left alone.
 
 ## Launch profiles
 
@@ -95,7 +117,7 @@ tuiverse export > applications.toml
 tuiverse import applications.toml
 ```
 
-What is missing is installed after confirmation. Your favorites and collections are added to those already there.
+What is missing is installed after confirmation, from another manager if the catalog knows one there. Your favorites and collections are added to those already there.
 
 ## Appearance and keys
 
@@ -126,7 +148,11 @@ remove = "X"
 - Checking the repositories needs `pacman-contrib` (`checkupdates`). Without it, TUIverse says that updates may be missing.
 - The AUR needs Paru or Yay, installed in `/usr/bin`. **Neither has been tested for real yet**: the form of their answers comes from their source code.
 - A `-git` package stays "unknown" unless the AUR announces something newer.
-- Only **pacman** packages are read (Arch Linux, CachyOS). Elsewhere, programs are found but without version or origin.
+- DNF only simulates as root: the preview shows what you asked for, and DNF itself shows the rest before asking.
+- With `dnf` and `flatpak`, packages held back by their own settings are not marked.
+- Homebrew must belong to you or to root. Casks are not handled.
+- Cargo keeps the features you chose, not other options such as `--git`.
+- Zypper, apk, XBPS, Portage, Nix and Snap are not handled. There, programs are found but without version or origin.
 - Detection is not exhaustive. Static analysis says that a program *can* take over the screen, which is also true of some command-line tools. The [study](docs/01-etude.md) gives figures.
 
 ## Build
@@ -141,7 +167,7 @@ Rust 1.88 or later. For a fully static binary, add `--target x86_64-unknown-linu
 
 | Path | Content |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, [appearance and keys](#appearance-and-keys), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`) |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, [appearance and keys](#appearance-and-keys), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`), `disabled_managers = ["npm"]` |
 | `~/.local/share/tuiverse/library.toml` | Your favorites, corrections, notes, collections and profiles. The only file worth backing up |
 | `~/.local/state/tuiverse/history.jsonl` | Applications launched and when, without arguments |
 | `~/.local/state/tuiverse/operations.jsonl` | Log of installs, updates and removals |

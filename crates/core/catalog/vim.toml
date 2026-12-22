@@ -11,4 +11,5 @@ en = "Highly configurable text editor"
 fr = "Éditeur de texte très configurable"
 
 [packages]
+brew = ["vim"]
 pacman = ["vim"]

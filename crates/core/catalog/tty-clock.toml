@@ -12,4 +12,6 @@ en = "Large digital clock that fills the terminal"
 fr = "Grande horloge numérique dans le terminal"
 
 [packages]
+apt = ["tty-clock"]
+brew = ["tty-clock"]
 pacman = ["tty-clock"]

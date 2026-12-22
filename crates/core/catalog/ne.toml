@@ -11,4 +11,6 @@ en = "Easy to use yet powerful editor"
 fr = "Éditeur simple mais puissant"
 
 [packages]
+apt = ["ne"]
+brew = ["ne"]
 pacman = ["ne"]

@@ -11,4 +11,6 @@ en = "Music player"
 fr = "Lecteur de musique"
 
 [packages]
+apt = ["cmus"]
+brew = ["cmus"]
 pacman = ["cmus"]

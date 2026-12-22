@@ -11,4 +11,6 @@ en = "Tetris clone that picks the worst piece"
 fr = "Clone de Tetris qui choisit la pire pièce"
 
 [packages]
+apt = ["bastet"]
+brew = ["bastet"]
 pacman = ["bastet"]

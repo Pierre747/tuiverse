@@ -11,4 +11,5 @@ en = "Text web browser and pager"
 fr = "Navigateur web et afficheur en mode texte"
 
 [packages]
+apt = ["w3m"]
 pacman = ["w3m"]

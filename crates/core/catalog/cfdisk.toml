@@ -11,4 +11,6 @@ en = "Partition table editor"
 fr = "Éditeur de table de partitions"
 
 [packages]
+apt = ["fdisk"]
+brew = ["util-linux"]
 pacman = ["util-linux"]

@@ -34,8 +34,10 @@ jobs:
             git diff --name-only --diff-filter=d -z "$BASE" HEAD -- 'crates/core/catalog/*.toml' >changed
             [ -s changed ] || { echo "no entry changed"; exit 0; }
             xargs -0 python3 tests/catalog.py <changed >claims.tsv
+            xargs -0 python3 tests/names.py --check <changed
           else
             python3 tests/catalog.py >claims.tsv
+            python3 tests/names.py --check
           fi
           docker run --rm -v "$PWD/tests:/t:ro" -v "$PWD/claims.tsv:/claims.tsv:ro" archlinux bash /t/catalog.sh
   msrv:
@@ -72,3 +74,47 @@ jobs:
               -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
               with-contrib bash /t/operations.sh
           done
+  managers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:stable-slim
+            script: debian.sh
+            prepare: apt-get update && apt-get install -y --no-install-recommends sudo dpkg-dev
+            offline: true
+          - image: ubuntu:24.04
+            script: debian.sh
+            prepare: apt-get update && apt-get install -y --no-install-recommends sudo dpkg-dev
+            offline: true
+          - image: fedora:latest
+            script: fedora.sh
+            prepare: dnf -y install sudo createrepo_c rpm-build util-linux util-linux-script
+            offline: true
+          - image: almalinux:9
+            script: fedora.sh
+            prepare: dnf -y install sudo createrepo_c rpm-build util-linux
+            offline: true
+          - image: archlinux
+            script: flatpak.sh
+            prepare: pacman -Syu --disable-sandbox --noconfirm --needed flatpak
+            offline: true
+          - image: ghcr.io/homebrew/brew
+            script: brew.sh
+            prepare: "true"
+          - image: archlinux
+            script: languages.sh
+            prepare: pacman -Syu --disable-sandbox --noconfirm --needed rust gcc git python-pipx uv npm go
+    name: ${{ matrix.script }} (${{ matrix.image }})
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --locked --release --target "$TARGET"
+      - name: End-to-end
+        run: |
+          printf 'FROM %s\nUSER root\nRUN %s\n' "${{ matrix.image }}" "${{ matrix.prepare }}" | docker build -q -t prepared -
+          docker run --rm ${{ matrix.offline && '--network none' || '' }} -u root -v "$PWD/tests:/t:ro" \
+            -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
+            prepared bash "/t/${{ matrix.script }}"

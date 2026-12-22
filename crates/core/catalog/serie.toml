@@ -11,4 +11,6 @@ en = "Rich Git commit graph"
 fr = "Graphe détaillé des commits Git"
 
 [packages]
+brew = ["serie"]
+cargo = ["serie"]
 pacman = ["serie"]

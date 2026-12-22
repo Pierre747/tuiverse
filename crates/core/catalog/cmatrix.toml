@@ -11,4 +11,6 @@ en = "Scrolling lines like in \"The Matrix\""
 fr = "Défilement de lignes comme dans « Matrix »"
 
 [packages]
+apt = ["cmatrix"]
+brew = ["cmatrix"]
 pacman = ["cmatrix"]

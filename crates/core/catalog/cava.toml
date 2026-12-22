@@ -11,4 +11,6 @@ en = "Audio spectrum visualizer"
 fr = "Visualiseur de spectre audio"
 
 [packages]
+apt = ["cava"]
+brew = ["cava"]
 pacman = ["cava"]

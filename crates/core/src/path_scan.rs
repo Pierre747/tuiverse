@@ -18,6 +18,10 @@ const WELL_KNOWN: &[&str] = &[
     ".cargo/bin",
     ".npm-global/bin",
     "go/bin",
+    "/var/lib/flatpak/exports/bin",
+    ".local/share/flatpak/exports/bin",
+    "/home/linuxbrew/.linuxbrew/bin",
+    "/opt/homebrew/bin",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

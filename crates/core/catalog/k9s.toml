@@ -11,4 +11,6 @@ en = "Manage Kubernetes clusters"
 fr = "Gestion des grappes Kubernetes"
 
 [packages]
+brew = ["k9s"]
+go = ["github.com/derailed/k9s"]
 pacman = ["k9s"]

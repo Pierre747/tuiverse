@@ -45,7 +45,7 @@ pacman = ["bottom"]
 | `homepage` | En `https` |
 | `repository` | Facultatif. Adresse `https` du dépôt git, si `homepage` n'en est pas déjà un sur GitHub, GitLab ou Codeberg. Sert à demander la dernière version |
 | `description` | Une ligne en anglais (`en`), 120 octets au plus. `fr` est bienvenu, pas obligatoire |
-| `packages` | Noms exacts pour `pacman`, dépôts officiels ou AUR. À chercher sur [archlinux.org](https://archlinux.org/packages/) et [l'AUR](https://aur.archlinux.org/packages). Seul gestionnaire pour l'instant |
+| `packages` | Noms exacts, par gestionnaire. `pacman` : dépôts officiels ou AUR. Les autres, tous facultatifs : `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (chemin du paquet principal). Seulement les paquets du projet lui-même : `python3 tests/names.py <fichier>` propose ceux qu'il sait vérifier |
 
 Catégories : `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. Un petit outil qui n'entre nulle part ailleurs va dans `utilities`.
 
@@ -65,7 +65,7 @@ Sans TUIverse, `cargo test -p tuiverse-core` vérifie toutes les entrées, et `c
 
 ## 4. Ouvrir une pull request
 
-La CI vérifie à nouveau l'entrée, puis que les paquets existent et fournissent la commande. Pour l'AUR, elle vérifie seulement que le paquet existe.
+La CI vérifie à nouveau l'entrée, puis que les paquets existent et fournissent la commande. Pour l'AUR, elle vérifie seulement que le paquet existe. Les noms pour `dnf` et `flatpak` ne sont pas vérifiés.
 
 Chaque semaine, la CI contrôle aussi tout le catalogue, car des paquets sont renommés ou retirés.
 

@@ -11,4 +11,7 @@ en = "Fast disk usage analyzer"
 fr = "Analyseur rapide d'occupation du disque"
 
 [packages]
+apt = ["gdu"]
+brew = ["gdu"]
+go = ["github.com/dundee/gdu"]
 pacman = ["gdu"]

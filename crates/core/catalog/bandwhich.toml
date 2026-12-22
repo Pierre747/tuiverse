@@ -11,4 +11,6 @@ en = "Bandwidth use by process and connection"
 fr = "Bande passante par processus et par connexion"
 
 [packages]
+brew = ["bandwhich"]
+cargo = ["bandwhich"]
 pacman = ["bandwhich"]

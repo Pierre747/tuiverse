@@ -326,7 +326,7 @@ fn hit_row(lang: Lang, h: &Hit, selected: bool, th: &Theme, width: usize) -> Lin
     let mut spans = vec![
         Span::raw(format!("   {} ", fit(&printable(&f.name), name))),
         Span::styled(fit(kind, 4), plain(th.accent)),
-        Span::styled(fit(&printable(&f.repository), 9), plain(th.dim)),
+        Span::styled(fit(&printable(&report::origin(f)), 9), plain(th.dim)),
     ];
     let mut used = 3 + name + 1 + 4 + 9;
     if f.installed.is_some() {
@@ -418,6 +418,10 @@ fn hit_details(lang: Lang, keys: &Keymap, h: &Hit, th: &Theme, width: usize) -> 
         None => l(Text::TypeUnknown),
     };
     let package = format!("{} {}/{}", f.manager.0, f.repository, f.name);
+    let version = match f.version.as_str() {
+        "" => l(Text::Unknown),
+        v => v,
+    };
     let mut out = vec![
         (
             h.application.clone().unwrap_or_else(|| f.name.clone()),
@@ -427,7 +431,7 @@ fn hit_details(lang: Lang, keys: &Keymap, h: &Hit, th: &Theme, width: usize) -> 
         (String::new(), Style::new()),
         (pair(lang, l(Text::Type), kind), Style::new()),
         (pair(lang, l(Text::Package), package), Style::new()),
-        (pair(lang, l(Text::Version), &f.version), Style::new()),
+        (pair(lang, l(Text::Version), version), Style::new()),
     ];
     if let Some(v) = &f.installed {
         out.push((format!("{} ({v})", l(Text::InstalledMark)), th.good));
@@ -610,8 +614,8 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
             (
                 "Tab",
                 match plan.alternative {
-                    Some(Operation::Upgrade { aur: true }) => Text::KeyWithAur,
-                    Some(Operation::Upgrade { aur: false }) => Text::KeyWithoutAur,
+                    Some(Operation::Upgrade { aur: true, .. }) => Text::KeyWithAur,
+                    Some(Operation::Upgrade { aur: false, .. }) => Text::KeyWithoutAur,
                     Some(Operation::Remove { unneeded: true, .. }) => Text::KeyUnneeded,
                     Some(Operation::Remove { .. }) => Text::KeyKeepDependencies,
                     _ => Text::KeyMove,

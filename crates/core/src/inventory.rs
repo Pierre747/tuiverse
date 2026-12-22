@@ -27,6 +27,15 @@ const TUI_DEPENDENCIES: &[&str] = &[
     "python-urwid",
     "python-asciimatics",
     "python-npyscreen",
+    // Debian, then PyPI and npm.
+    "python3-textual",
+    "python3-urwid",
+    "textual",
+    "urwid",
+    "asciimatics",
+    "npyscreen",
+    "blessed",
+    "neo-blessed",
 ];
 
 pub struct Sources<'a> {
@@ -163,8 +172,12 @@ fn application(
         add(Evidence::CatalogMatch(e.id.clone()));
     }
     for p in &programs {
-        if p.package.is_none()
+        // A homonym only counts where the catalog could not have been certain.
+        if p.entry.is_none()
             && let Some(e) = sources.catalog.find_command(&p.exe.command)
+            && p.package
+                .as_ref()
+                .is_none_or(|p| !e.packages.contains_key(&p.manager.0))
         {
             add(Evidence::CatalogCommandName(e.id.clone()));
         }

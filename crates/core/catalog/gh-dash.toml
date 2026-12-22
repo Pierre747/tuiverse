@@ -11,4 +11,5 @@ en = "Dashboard for GitHub pull requests and issues"
 fr = "Tableau de bord des pull requests et tickets GitHub"
 
 [packages]
+go = ["github.com/dlvhdr/gh-dash/v4"]
 pacman = ["gh-dash"]

@@ -11,4 +11,5 @@ en = "Interface for TShark packet analysis"
 fr = "Interface d'analyse de paquets pour TShark"
 
 [packages]
+apt = ["termshark"]
 pacman = ["termshark"]

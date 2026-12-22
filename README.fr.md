@@ -6,7 +6,7 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 
 ![Liste des applications et fiche détaillée](docs/interface.png)
 
-**État : version 0.4, à essayer avec prudence.** TUIverse détecte, explique, lance, installe, met à jour et supprime, sous Arch Linux et CachyOS. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
+**État : version 0.5, à essayer avec prudence.** TUIverse détecte, explique, lance, installe, met à jour et supprime, avec les [gestionnaires de paquets](#gestionnaires-de-paquets) d'Arch, Debian, Ubuntu et Fedora, et ceux des langages de programmation. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
 
 ## Interface
 
@@ -26,7 +26,7 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 | `D` | Tableau de bord |
 | `r` | Relancer l'analyse |
 | `v` | Vérifier les mises à jour |
-| `i` | Installer, depuis les vues Catalogue et Dépôts. Sur un paquet AUR à mettre à jour : le mettre à jour |
+| `i` | Installer, depuis les vues Catalogue et Dépôts. Sur une application installée : la mettre à jour seule, sauf si elle vient des dépôts d'Arch |
 | `u` | Mettre à jour tout le système |
 | `d` | Supprimer |
 | `U` | Demander au projet lui-même sa dernière version |
@@ -37,9 +37,9 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 - **Aucun programme n'est exécuté pour savoir ce qu'il est.** Les fichiers sont seulement lus. Seul ce que vous lancez s'exécute, directement et sans shell.
 - **Chaque verdict est expliqué** : `tuiverse info <app>` montre les preuves, `tuiverse classify` corrige.
 - **L'inconnu reste inconnu.** Une version ou un dépôt manquant n'est jamais inventé.
-- **Pas de réseau sans demande.** Chercher dans les dépôts, vérifier les mises à jour et installer passent par pacman, Paru ou Yay. L'AUR reçoit alors les mots cherchés, ou les noms de vos paquets hors dépôts. `U` interroge le dépôt git du projet choisi. Rien d'autre ne quitte votre machine.
-- **Rien ne change sans confirmation.** Chaque opération montre d'abord la commande exacte et les paquets touchés. pacman, Paru ou Yay posent ensuite leurs propres questions, dans votre terminal, et `sudo` y demande le mot de passe. TUIverse ne le voit jamais.
-- **Jamais de mise à jour partielle.** Si des mises à jour attendent, installer un paquet met tout le système à jour, et l'annonce.
+- **Pas de réseau sans demande.** Chercher dans les dépôts, vérifier les mises à jour et installer passent par vos gestionnaires de paquets. L'AUR, crates.io, npm, le relais de Go et PyPI reçoivent alors les mots cherchés, ou les noms de ce que vous en avez installé. `disabled_managers` permet d'en écarter. `U` interroge le dépôt git du projet choisi. Rien d'autre ne quitte votre machine.
+- **Rien ne change sans confirmation.** Chaque opération montre d'abord la commande exacte et les paquets touchés. Le gestionnaire pose ensuite ses propres questions, dans votre terminal, et `sudo` y demande le mot de passe. TUIverse ne le voit jamais.
+- **Jamais de mise à jour partielle sous Arch.** Si des mises à jour attendent, installer un paquet met tout le système à jour, et l'annonce.
 
 ## Commandes
 
@@ -50,10 +50,10 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 | `note <app> [texte]` | Afficher ou écrire une note |
 | `tag`, `untag <app> <collection>` | Ranger dans une collection, montrée par `list --collection` |
 | `catalog [mots]` | Applications du catalogue, installées ou non |
-| `search <mots>` | Chercher dans les dépôts et l'AUR |
+| `search <mots>` | Chercher dans tout ce qu'offrent vos gestionnaires |
 | `updates` | Vérifier les mises à jour. `--all` inclut tous les paquets |
-| `install <paquet>` | Installer. `dépôt/nom` impose le dépôt, `aur/nom` l'AUR |
-| `upgrade` | Mettre à jour tout le système. `--no-aur` laisse l'AUR de côté |
+| `install <paquet>` | Installer. `dépôt/nom` impose le dépôt, `aur/nom` l'AUR, `cargo:nom` un autre gestionnaire |
+| `upgrade [application]` | Mettre à jour tout le système, ou une application. `--no-aur` laisse l'AUR de côté, `--manager flatpak` met à jour ce qui vient de Flatpak |
 | `remove <application>` | Supprimer. `--unneeded` retire aussi les dépendances devenues inutiles |
 | `log` | Opérations faites avec TUIverse |
 | `upstream <application>` | Dernière version publiée par le projet, lue dans ses étiquettes git |
@@ -68,6 +68,28 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 `scan`, `list`, `info`, `search`, `updates` et `doctor` acceptent `--json`.
 
 `install`, `upgrade`, `remove` et `import` acceptent `--dry-run`, qui montre le plan sans rien faire.
+
+## Gestionnaires de paquets
+
+Celui du système répond en premier. Pour un autre, donnez son nom : `tuiverse install npm:gtop`.
+
+| Gestionnaire | Lit et supprime | Recherche | Met à jour un paquet | Met tout à jour |
+|---|---|---|---|---|
+| `pacman`, avec Paru ou Yay | oui | oui | AUR seulement | oui |
+| `apt` | oui | oui | oui | oui |
+| `dnf` 4 et 5 | oui | oui | oui | oui |
+| `flatpak` | oui | oui | oui | oui |
+| `brew`, formules seulement | oui | oui | oui | oui |
+| `cargo` | oui | oui | oui | non |
+| `npm`, paquets globaux | oui | oui | oui | non |
+| `pipx`, `uv` | oui | non : PyPI n'en offre pas | oui | oui |
+| `go` | oui | non : Go n'en offre pas | oui | non |
+
+- **N'importe qui peut publier** sur crates.io, PyPI, npm ou comme module Go, et l'installation peut exécuter du code de l'auteur. TUIverse le rappelle à chaque fois. Les applications du catalogue portent la mention `TUI` : leurs noms de paquets ont été vérifiés.
+- Ce dont un programme a besoin reste en place : si une suppression en entraînait d'autres, TUIverse la refuse.
+- npm n'installe jamais dans un répertoire du système. Homebrew ne tourne jamais en root.
+- Go ne sait pas désinstaller : TUIverse montre puis exécute `rm` sur le programme lui-même.
+- Une version que vous avez fixée, un paquet retenu, ou un programme venu d'un dépôt git ou d'un répertoire, est laissé tel quel.
 
 ## Profils de lancement
 
@@ -87,7 +109,7 @@ tuiverse export > applications.toml
 tuiverse import applications.toml
 ```
 
-Ce qui manque est installé après confirmation. Vos favoris et collections s'ajoutent à ceux qui existent.
+Ce qui manque est installé après confirmation, par un autre gestionnaire si le catalogue en connaît un sur place. Vos favoris et collections s'ajoutent à ceux qui existent.
 
 ## Apparence et touches
 
@@ -118,7 +140,11 @@ remove = "X"
 - Vérifier les dépôts demande `pacman-contrib` (`checkupdates`). Sans lui, TUIverse signale que des mises à jour peuvent manquer.
 - L'AUR demande Paru ou Yay, installé dans `/usr/bin`. **Aucun des deux n'a encore été testé pour de vrai** : le format de leurs réponses vient de leur code source.
 - Un paquet `-git` reste « inconnu » si l'AUR n'annonce rien de plus récent.
-- Seuls les paquets **pacman** sont lus (Arch Linux, CachyOS). Ailleurs, les programmes sont trouvés, mais sans version ni origine.
+- DNF ne simule qu'en root : l'aperçu montre ce que vous avez demandé, et DNF affiche lui-même le reste avant de poser sa question.
+- Avec `dnf` et `flatpak`, les paquets retenus par leurs propres réglages ne sont pas signalés.
+- Homebrew doit vous appartenir, ou appartenir à root. Les casks ne sont pas gérés.
+- Cargo garde les fonctionnalités choisies (« features »), pas les autres options comme `--git`.
+- Zypper, apk, XBPS, Portage, Nix et Snap ne sont pas gérés. Les programmes y sont trouvés, mais sans version ni origine.
 - La détection n'est pas exhaustive. L'analyse statique dit qu'un programme *peut* occuper l'écran, ce qui est aussi vrai de certaines commandes. L'[étude](docs/01-etude.md) donne des chiffres.
 
 ## Compilation
@@ -133,7 +159,7 @@ Rust 1.88 ou plus récent. Pour un binaire entièrement statique, ajoutez `--tar
 
 | Emplacement | Contenu |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/outils"]`, `language = "fr"`, [apparence et touches](#apparence-et-touches), `standard_paths = false` pour s'en tenir au `PATH`, `aur_helper = "yay"` (ou `"paru"`, `"none"`) |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/outils"]`, `language = "fr"`, [apparence et touches](#apparence-et-touches), `standard_paths = false` pour s'en tenir au `PATH`, `aur_helper = "yay"` (ou `"paru"`, `"none"`), `disabled_managers = ["npm"]` |
 | `~/.local/share/tuiverse/library.toml` | Vos favoris, corrections, notes, collections et profils. Le seul fichier à sauvegarder |
 | `~/.local/state/tuiverse/history.jsonl` | Applications lancées et dates, sans les arguments |
 | `~/.local/state/tuiverse/operations.jsonl` | Journal des installations, mises à jour et suppressions |

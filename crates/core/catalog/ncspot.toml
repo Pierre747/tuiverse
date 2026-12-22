@@ -11,4 +11,6 @@ en = "Spotify client"
 fr = "Client Spotify"
 
 [packages]
+brew = ["ncspot"]
+cargo = ["ncspot"]
 pacman = ["ncspot"]

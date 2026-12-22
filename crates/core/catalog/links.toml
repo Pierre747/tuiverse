@@ -11,4 +11,6 @@ en = "Text web browser"
 fr = "Navigateur web en mode texte"
 
 [packages]
+apt = ["links"]
+brew = ["links"]
 pacman = ["links"]

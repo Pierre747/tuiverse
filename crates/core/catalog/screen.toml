@@ -11,4 +11,6 @@ en = "Terminal multiplexer"
 fr = "Multiplexeur de terminaux"
 
 [packages]
+apt = ["screen"]
+brew = ["screen"]
 pacman = ["screen"]

@@ -11,4 +11,5 @@ en = "Two-pane file manager"
 fr = "Gestionnaire de fichiers à deux panneaux"
 
 [packages]
+apt = ["mc"]
 pacman = ["mc"]

@@ -11,4 +11,5 @@ en = "Power consumption diagnosis"
 fr = "Diagnostic de la consommation électrique"
 
 [packages]
+apt = ["powertop"]
 pacman = ["powertop"]

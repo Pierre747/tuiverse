@@ -11,4 +11,7 @@ en = "CPU temperature, frequency and stress monitor"
 fr = "Suivi de la température et de la fréquence du processeur"
 
 [packages]
+apt = ["s-tui"]
 pacman = ["s-tui"]
+pipx = ["s-tui"]
+uv = ["s-tui"]

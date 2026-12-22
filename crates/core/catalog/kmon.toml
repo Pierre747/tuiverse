@@ -11,4 +11,6 @@ en = "Linux kernel module manager and activity monitor"
 fr = "Gestion des modules du noyau Linux et suivi de son activité"
 
 [packages]
+apt = ["kmon"]
+cargo = ["kmon"]
 pacman = ["kmon"]

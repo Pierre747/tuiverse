@@ -11,4 +11,5 @@ en = "Gemini protocol browser"
 fr = "Navigateur pour le protocole Gemini"
 
 [packages]
+apt = ["amfora"]
 pacman = ["amfora"]

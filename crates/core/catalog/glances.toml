@@ -11,4 +11,8 @@ en = "Cross-platform system monitor"
 fr = "Moniteur système multiplateforme"
 
 [packages]
+apt = ["glances"]
+brew = ["glances"]
 pacman = ["glances"]
+pipx = ["glances"]
+uv = ["glances"]

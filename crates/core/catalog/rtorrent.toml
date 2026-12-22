@@ -11,4 +11,6 @@ en = "BitTorrent client"
 fr = "Client BitTorrent"
 
 [packages]
+apt = ["rtorrent"]
+brew = ["rtorrent"]
 pacman = ["rtorrent"]

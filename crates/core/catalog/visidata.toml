@@ -11,4 +11,7 @@ en = "Explore and arrange tabular data"
 fr = "Exploration et mise en forme de données tabulaires"
 
 [packages]
+apt = ["visidata"]
 pacman = ["visidata"]
+pipx = ["visidata"]
+uv = ["visidata"]

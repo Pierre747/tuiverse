@@ -73,6 +73,9 @@ pub fn run(engine: Engine) -> Result<()> {
         History::load(&engine.dirs),
         Updates::load(&engine.dirs),
     );
+    if let Some(m) = engine.system() {
+        state.system = m.id();
+    }
     state.keys = Keymap::new(engine.lang, &engine.config.keys)?;
     let theme = Theme::new(engine.lang, &engine.config)?;
     state.choices.clone_from(&library.apps);

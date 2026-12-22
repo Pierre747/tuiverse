@@ -11,4 +11,6 @@ en = "File manager with Vi key bindings"
 fr = "Gestionnaire de fichiers aux raccourcis de Vi"
 
 [packages]
+apt = ["ranger"]
+brew = ["ranger"]
 pacman = ["ranger"]

@@ -11,4 +11,7 @@ en = "File manager inspired by ranger"
 fr = "Gestionnaire de fichiers inspiré de ranger"
 
 [packages]
+apt = ["lf"]
+brew = ["lf"]
+go = ["github.com/gokcehan/lf"]
 pacman = ["lf"]

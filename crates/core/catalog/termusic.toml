@@ -11,4 +11,6 @@ en = "Music and podcast player"
 fr = "Lecteur de musique et de podcasts"
 
 [packages]
+brew = ["termusic"]
+cargo = ["termusic"]
 pacman = ["termusic"]

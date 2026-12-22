@@ -11,4 +11,6 @@ en = "Modal editor built around selections"
 fr = "Éditeur modal centré sur les sélections"
 
 [packages]
+apt = ["kakoune"]
+brew = ["kakoune"]
 pacman = ["kakoune"]

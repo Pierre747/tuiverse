@@ -11,4 +11,6 @@ en = "Fuzzy finder with channels"
 fr = "Recherche floue organisée en canaux"
 
 [packages]
+brew = ["television"]
+cargo = ["television"]
 pacman = ["television"]

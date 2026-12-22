@@ -11,4 +11,5 @@ en = "Dungeon exploration game"
 fr = "Jeu d'exploration de donjons"
 
 [packages]
+brew = ["nethack"]
 pacman = ["nethack"]

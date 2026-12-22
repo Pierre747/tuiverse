@@ -11,4 +11,5 @@ en = "Manage Wi-Fi connections"
 fr = "Gestion des connexions Wi-Fi"
 
 [packages]
+cargo = ["impala"]
 pacman = ["impala"]

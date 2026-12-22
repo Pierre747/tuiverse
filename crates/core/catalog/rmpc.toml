@@ -11,4 +11,6 @@ en = "MPD client with album art"
 fr = "Client MPD avec pochettes d'album"
 
 [packages]
+brew = ["rmpc"]
+cargo = ["rmpc"]
 pacman = ["rmpc"]

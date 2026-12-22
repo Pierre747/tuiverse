@@ -25,7 +25,7 @@ use tuiverse_core::{
 
 use crate::{
     aur::{Aur, follows_a_repository},
-    command::{output, output_with, system_program, text},
+    command::{output, output_with, privileged, system_program, text, words},
 };
 
 const DEFAULT_DB: &str = "/var/lib/pacman";
@@ -49,6 +49,9 @@ impl Pacman {
             .map(|s| PathBuf::from(s.trim()))
             .filter(|p| p.is_absolute())
             .unwrap_or_else(|| DEFAULT_DB.into());
+        // Installed as an ordinary program on another distribution.
+        let mut packages = fs::read_dir(db.join("local")).ok()?.flatten();
+        packages.find(|e| e.path().is_dir())?;
         Some(Self {
             program,
             db,
@@ -193,8 +196,9 @@ impl Pacman {
         };
         let args = with_targets(&[action, "--"], &targets);
         Ok(Plan {
-            operation: Operation::Install { packages: missing },
+            operation: self.installing(missing),
             alternative: None,
+            first: None,
             command: words(&self.privileged()?, &args),
             changes: changes(found, &installed),
             notes,
@@ -232,6 +236,7 @@ impl Pacman {
         let args = with_targets(&["-S", "--"], &targets);
         Ok(Plan {
             alternative: None,
+            first: None,
             command: words(&[aur.program.as_os_str()], &args),
             changes: missing
                 .iter()
@@ -242,7 +247,7 @@ impl Pacman {
                     to: Some(found[t.name.as_str()].to_owned()),
                 })
                 .collect(),
-            operation: Operation::Install { packages: missing },
+            operation: self.installing(missing),
             notes,
         })
     }
@@ -305,10 +310,9 @@ impl Pacman {
             return Err(PlanError::NothingToDo);
         }
         Ok(Plan {
-            operation: Operation::Upgrade {
-                aur: chosen.is_some(),
-            },
-            alternative: helper.map(|_| Operation::Upgrade { aur: !aur }),
+            operation: self.upgrading(chosen.is_some()),
+            alternative: helper.map(|_| self.upgrading(!aur)),
+            first: None,
             command: match chosen {
                 Some(aur) => words(&[aur.program.as_os_str()], &["-Syu"]),
                 None => words(&self.privileged()?, &["-Syu"]),
@@ -327,14 +331,9 @@ impl Pacman {
             .preview(&self.db, &[action, "--", name])
             .map_err(PlanError::Refused)?;
         Ok(Plan {
-            operation: Operation::Remove {
-                name: name.to_owned(),
-                unneeded,
-            },
-            alternative: Some(Operation::Remove {
-                name: name.to_owned(),
-                unneeded: !unneeded,
-            }),
+            operation: self.removing(name, unneeded),
+            alternative: Some(self.removing(name, !unneeded)),
+            first: None,
             command: words(&self.privileged()?, &[action, "--", name]),
             changes: found
                 .into_iter()
@@ -349,14 +348,46 @@ impl Pacman {
         })
     }
 
+    /// A package alone: only what comes from the AUR.
+    fn plan_upgrade_one(&self, name: &str) -> Result<Plan, PlanError> {
+        if !valid_name(name) {
+            return Err(PlanError::InvalidName(name.to_owned()));
+        }
+        let foreign = self.read(&self.db, &["-Qm"]).map_err(PlanError::Refused)?;
+        let mut foreign = foreign.lines().filter_map(name_and_version);
+        if !foreign.any(|(n, _)| n == name) {
+            return Err(PlanError::PartialUpgrade);
+        }
+        self.plan_build(&[Target {
+            repository: AUR.into(),
+            name: name.to_owned(),
+        }])
+    }
+
+    fn installing(&self, packages: Vec<Target>) -> Operation {
+        let manager = self.id();
+        Operation::Install { manager, packages }
+    }
+
+    fn upgrading(&self, aur: bool) -> Operation {
+        Operation::Upgrade {
+            manager: self.id(),
+            name: None,
+            aur,
+        }
+    }
+
+    fn removing(&self, name: &str, unneeded: bool) -> Operation {
+        Operation::Remove {
+            manager: self.id(),
+            name: name.to_owned(),
+            unneeded,
+        }
+    }
+
     /// How to start pacman as root.
     fn privileged(&self) -> Result<Vec<PathBuf>, PlanError> {
-        if geteuid().is_root() {
-            return Ok(vec![self.program.clone()]);
-        }
-        let mut tools = ["sudo", "doas"].iter().filter_map(|n| system_program(n));
-        let tool = tools.next().ok_or(PlanError::NoPrivilege)?;
-        Ok(vec![tool, self.program.clone()])
+        privileged(&self.program)
     }
 
     fn installed(&self) -> BTreeMap<String, String> {
@@ -368,6 +399,14 @@ impl Pacman {
 impl PackageManager for Pacman {
     fn id(&self) -> ManagerId {
         ManagerId("pacman".into())
+    }
+
+    fn system(&self) -> bool {
+        true
+    }
+
+    fn installs_many(&self) -> bool {
+        true
     }
 
     fn owners(&self, wanted: &HashSet<PathBuf>) -> Result<Ownership, AdapterError> {
@@ -518,9 +557,12 @@ impl PackageManager for Pacman {
             return Err(PlanError::Locked(lock));
         }
         match operation {
-            Operation::Install { packages } => self.plan_install(packages),
-            Operation::Upgrade { aur } => self.plan_upgrade(*aur),
-            Operation::Remove { name, unneeded } => self.plan_remove(name, *unneeded),
+            Operation::Install { packages, .. } => self.plan_install(packages),
+            Operation::Upgrade {
+                name: Some(name), ..
+            } => self.plan_upgrade_one(name),
+            Operation::Upgrade { aur, .. } => self.plan_upgrade(*aur),
+            Operation::Remove { name, unneeded, .. } => self.plan_remove(name, *unneeded),
         }
     }
 }
@@ -577,13 +619,6 @@ fn changes(
             repository: Some(repository),
             name,
         })
-        .collect()
-}
-
-fn words<P: AsRef<OsStr>>(programs: &[P], args: &[&str]) -> Vec<String> {
-    let programs = programs.iter().map(|p| p.as_ref().to_string_lossy().into());
-    programs
-        .chain(args.iter().map(|a| (*a).to_owned()))
         .collect()
 }
 

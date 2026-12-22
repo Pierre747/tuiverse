@@ -11,4 +11,6 @@ en = "Bandwidth use by connection"
 fr = "Bande passante par connexion"
 
 [packages]
+apt = ["iftop"]
+brew = ["iftop"]
 pacman = ["iftop"]

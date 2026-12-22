@@ -11,4 +11,6 @@ en = "Spotify player"
 fr = "Lecteur Spotify"
 
 [packages]
+brew = ["spotify_player"]
+cargo = ["spotify_player"]
 pacman = ["spotify-player"]

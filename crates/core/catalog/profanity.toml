@@ -11,4 +11,6 @@ en = "XMPP chat client"
 fr = "Client de discussion XMPP"
 
 [packages]
+apt = ["profanity"]
+brew = ["profanity"]
 pacman = ["profanity"]

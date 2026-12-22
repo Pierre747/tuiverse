@@ -11,4 +11,6 @@ en = "Text editor with WordStar-like keys"
 fr = "Éditeur de texte aux touches proches de WordStar"
 
 [packages]
+apt = ["joe"]
+brew = ["joe"]
 pacman = ["joe"]

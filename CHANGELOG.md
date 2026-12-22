@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Nine more package managers: APT, DNF 4 and 5, Flatpak, Homebrew, Cargo, pipx, uv, npm and Go. Their programs are read, searched where possible, installed, updated and removed.
+- `install manager:name`, `upgrade <application>`, `upgrade --manager <name>`, and `i` to update one application.
+- `import` translates packages of another system through the catalog, which now has 204 more package names.
+- Removing a package that others need is refused everywhere.
+- `disabled_managers` leaves a manager alone.
+- Changed: a program of a package the catalog does not name is *probable* when its command is in the catalog.
+- Changed: in `--dry-run --json`, an operation names its `manager`, and a plan may have a command to run `first`.
+
 ## 0.4.0 (unreleased)
 
 - Launch profiles: arguments, directory and environment variables, saved from the launch form (`a`, then Ctrl-S) and used with `launch --profile`. Their content never appears in logs, exports or JSON.

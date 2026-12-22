@@ -11,4 +11,5 @@ en = "Text pager"
 fr = "Afficheur de texte page par page"
 
 [packages]
+apt = ["less"]
 pacman = ["less"]

@@ -11,4 +11,5 @@ en = "Fast asynchronous file manager"
 fr = "Gestionnaire de fichiers rapide et asynchrone"
 
 [packages]
+brew = ["yazi"]
 pacman = ["yazi"]

@@ -11,4 +11,6 @@ en = "Featureful MPD client"
 fr = "Client MPD complet"
 
 [packages]
+apt = ["ncmpcpp"]
+brew = ["ncmpcpp"]
 pacman = ["ncmpcpp"]

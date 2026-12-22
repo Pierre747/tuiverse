@@ -11,4 +11,6 @@ en = "Spreadsheet driven like Vim"
 fr = "Tableur piloté comme Vim"
 
 [packages]
+apt = ["sc-im"]
+brew = ["sc-im"]
 pacman = ["sc-im"]

@@ -11,4 +11,6 @@ en = "Bandwidth use by process"
 fr = "Bande passante par processus"
 
 [packages]
+apt = ["nethogs"]
+brew = ["nethogs"]
 pacman = ["nethogs"]

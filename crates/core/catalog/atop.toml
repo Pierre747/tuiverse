@@ -11,4 +11,6 @@ en = "System and process monitor that keeps a history"
 fr = "Moniteur du système et des processus avec historique"
 
 [packages]
+apt = ["atop"]
+brew = ["atop"]
 pacman = ["atop"]

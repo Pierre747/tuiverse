@@ -11,4 +11,6 @@ en = "Monitor for GPUs and accelerators"
 fr = "Moniteur de cartes graphiques et d'accélérateurs"
 
 [packages]
+apt = ["nvtop"]
+brew = ["nvtop"]
 pacman = ["nvtop"]

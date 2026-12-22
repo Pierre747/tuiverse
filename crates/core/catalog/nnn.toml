@@ -11,4 +11,6 @@ en = "Tiny and fast file manager"
 fr = "Gestionnaire de fichiers minuscule et rapide"
 
 [packages]
+apt = ["nnn"]
+brew = ["nnn"]
 pacman = ["nnn"]

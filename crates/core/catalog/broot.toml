@@ -11,4 +11,7 @@ en = "Navigate directory trees"
 fr = "Navigation dans les arborescences de répertoires"
 
 [packages]
+apt = ["broot"]
+brew = ["broot"]
+cargo = ["broot"]
 pacman = ["broot"]

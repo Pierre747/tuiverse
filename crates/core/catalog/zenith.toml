@@ -11,4 +11,5 @@ en = "System monitor with zoomable charts"
 fr = "Moniteur système avec graphiques zoomables"
 
 [packages]
+brew = ["zenith"]
 pacman = ["zenith"]

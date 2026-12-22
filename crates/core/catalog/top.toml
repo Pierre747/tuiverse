@@ -11,4 +11,5 @@ en = "Classic process viewer"
 fr = "Visualiseur de processus classique"
 
 [packages]
+apt = ["procps"]
 pacman = ["procps-ng"]

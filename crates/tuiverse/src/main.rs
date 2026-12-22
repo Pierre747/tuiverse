@@ -25,10 +25,10 @@ use signal_hook::{
     flag,
 };
 use tuiverse_core::{
-    adapter::Operation,
+    adapter::{Operation, PackageManager},
     catalog::{self, Entry},
-    model::{AppId, Application, Interface},
-    selection::Selection,
+    model::{AppId, Application, Interface, ManagerId},
+    selection::{Selected, Selection},
     store::{
         AppChoices, Config, Dirs, Journal, Library, Snapshot, Updates, Upstream, collection_names,
     },
@@ -233,14 +233,31 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         "install" | "upgrade" | "remove" => {
             let operation = match name {
                 "install" => engine.to_install(text("package"))?,
-                "upgrade" => Operation::Upgrade {
-                    aur: !flag("no-aur"),
-                },
+                "upgrade" if text("app").is_empty() => {
+                    let manager = match text("manager") {
+                        "" => engine.system().map(PackageManager::id),
+                        name => Some(ManagerId(name.to_owned())),
+                    };
+                    Operation::Upgrade {
+                        manager: manager.ok_or(t(lang, Text::NoManager))?,
+                        name: None,
+                        aur: !flag("no-aur"),
+                    }
+                }
                 _ => {
                     let apps = scan(true)?.inventory.applications;
-                    Operation::Remove {
-                        name: engine.to_remove(&apps, text("app"))?,
-                        unneeded: flag("unneeded"),
+                    let (manager, package) = engine.installed(&apps, text("app"))?;
+                    match name {
+                        "upgrade" => Operation::Upgrade {
+                            manager,
+                            name: Some(package),
+                            aur: true,
+                        },
+                        _ => Operation::Remove {
+                            manager,
+                            name: package,
+                            unneeded: flag("unneeded"),
+                        },
                     }
                 }
             };
@@ -448,36 +465,22 @@ fn import(
         .flat_map(|a| a.installations.iter().filter_map(|i| i.package.as_ref()))
         .map(|p| (p.manager.0.as_str(), p.name.as_str()))
         .collect();
-    let known: Vec<String> = engine.managers().iter().map(|m| m.id().0).collect();
-    let mut missing: Vec<String> = Vec::new();
-    let mut nowhere = Vec::new();
-    for a in &selection.applications {
-        if installed.contains(&(a.manager.as_str(), a.package.as_str())) {
-            continue;
-        }
-        if known.contains(&a.manager) {
-            missing.push(a.package.clone());
-        } else {
-            nowhere.push(format!("{} ({})", a.package, a.manager));
-        }
-    }
-    missing.sort_unstable();
-    missing.dedup();
+    let here: HashSet<String> = apps.iter().map(|a| a.id.to_string()).collect();
+    let mut missing: Vec<&Selected> = selection.applications.iter().collect();
+    // Installed in another way counts too.
+    missing.retain(|a| {
+        !installed.contains(&(a.manager.as_str(), a.package.as_str())) && !here.contains(&a.id)
+    });
+    missing.sort_by_key(|a| &a.package);
     let mut out = String::new();
-    if missing.is_empty() && nowhere.is_empty() {
+    if missing.is_empty() {
         out = format!("{}\n", t(l, Text::AllHere));
     }
-    if !missing.is_empty() {
-        let (repositories, aur, absent) = engine.locate(&missing)?;
-        nowhere.extend(absent);
-        for packages in [repositories, aur] {
-            if packages.is_empty() {
-                continue;
-            }
-            match operate(engine, &Operation::Install { packages }, dry_run, false)? {
-                Some(text) => out += &text,
-                None => return Ok(format!("{}\n", t(l, Text::Cancelled))),
-            }
+    let (operations, nowhere) = engine.locate(&missing);
+    for operation in &operations {
+        match operate(engine, operation, dry_run, false)? {
+            Some(text) => out += &text,
+            None => return Ok(format!("{}\n", t(l, Text::Cancelled))),
         }
     }
     if !nowhere.is_empty() {

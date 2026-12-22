@@ -11,4 +11,7 @@ en = "Markdown reader"
 fr = "Lecteur de Markdown"
 
 [packages]
+apt = ["glow"]
+brew = ["glow"]
+go = ["github.com/charmbracelet/glow/v2"]
 pacman = ["glow"]

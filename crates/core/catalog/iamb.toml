@@ -11,4 +11,6 @@ en = "Matrix client driven like Vim"
 fr = "Client Matrix piloté comme Vim"
 
 [packages]
+brew = ["iamb"]
+cargo = ["iamb"]
 pacman = ["iamb"]

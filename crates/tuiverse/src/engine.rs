@@ -2,9 +2,11 @@
 
 use std::{
     cmp::Reverse,
+    collections::BTreeMap,
     env, io,
     path::{Path, PathBuf},
     sync::OnceLock,
+    thread,
     time::SystemTime,
 };
 
@@ -15,8 +17,9 @@ use tuiverse_core::{
     catalog::{Catalog, Entry},
     desktop,
     inventory::{self, Inventory, Sources},
-    model::{AppId, Application, Interface},
+    model::{AppId, Application, Interface, ManagerId},
     path_scan::{self, PathIssue, SearchDir},
+    selection::Selected,
     store::{
         AnalysisCache, Announced, AppChoices, AurHelper, Config, Dirs, History, Journal, Launch,
         Library, Performed, Snapshot, Updates, Upstream,
@@ -24,7 +27,10 @@ use tuiverse_core::{
     text::printable,
 };
 
-use tuiverse_adapters::upstream::{self, UpstreamError};
+use tuiverse_adapters::{
+    Places,
+    upstream::{self, UpstreamError},
+};
 
 use crate::{
     doctor,
@@ -81,8 +87,52 @@ impl Engine {
     }
 
     pub fn managers(&self) -> &[Box<dyn PackageManager>] {
-        self.managers
-            .get_or_init(|| tuiverse_adapters::available(&self.dirs.cache, self.aur_helper))
+        self.managers.get_or_init(|| {
+            let dirs: Vec<PathBuf> = self.search.iter().map(|d| d.path.clone()).collect();
+            let env = tuiverse_adapters::VARIABLES.iter().filter_map(|name| {
+                let path = PathBuf::from(env::var_os(name)?);
+                path.is_absolute().then_some((*name, path))
+            });
+            let places = Places {
+                cache: &self.dirs.cache,
+                home: self.dirs.home.as_deref(),
+                data: &self.dirs.data_home,
+                dirs: &dirs,
+                env: env.collect(),
+            };
+            let mut all = tuiverse_adapters::available(&places, self.aur_helper);
+            all.retain(|m| !self.config.disabled_managers.contains(&m.id().0));
+            all
+        })
+    }
+
+    pub fn manager(&self, id: &str) -> Option<&dyn PackageManager> {
+        let mut all = self.managers().iter();
+        all.find(|m| m.id().0 == id).map(|m| &**m)
+    }
+
+    /// The one that installs the system itself.
+    pub fn system(&self) -> Option<&dyn PackageManager> {
+        let mut all = self.managers().iter();
+        all.find(|m| m.system()).map(|m| &**m)
+    }
+
+    /// Asks all managers at the same time: most answers come from a network.
+    fn ask<T: Send>(
+        &self,
+        question: impl Fn(&dyn PackageManager) -> T + Sync,
+    ) -> Vec<(ManagerId, T)> {
+        thread::scope(|scope| {
+            let question = &question;
+            let all = self.managers().iter();
+            let all: Vec<_> = all
+                .map(|m| (m.id(), scope.spawn(move || question(&**m))))
+                .collect();
+            let answers = all
+                .into_iter()
+                .filter_map(|(id, a)| Some((id, a.join().ok()?)));
+            answers.collect()
+        })
     }
 
     /// Searches everything the managers offer, applications of the catalog
@@ -94,13 +144,15 @@ impl Engine {
             false => self.catalog.search(&terms),
         };
         let (mut hits, mut notices) = (Vec::new(), Vec::new());
-        for m in self.managers() {
+        let answers = self.ask(|m| {
             let id = m.id().0;
             let packages = entries.iter().filter_map(|e| e.packages.get(&id));
-            let result = m.search(&Query {
+            m.search(&Query {
                 terms: terms.clone(),
                 names: packages.flatten().cloned().collect(),
-            });
+            })
+        });
+        for (ManagerId(id), result) in answers {
             notices.extend(result.notices.iter().map(|n| doctor::notice(self.lang, n)));
             hits.extend(result.found.into_iter().map(|mut found| {
                 let entry = self.catalog.by_package(&id, &found.name);
@@ -137,10 +189,9 @@ impl Engine {
     pub fn check_updates(&self) -> Result<(Updates, Vec<String>)> {
         let mut updates = Updates::load(&self.dirs);
         let mut notices = Vec::new();
-        for m in self.managers() {
-            let check = m.check_updates();
+        for (id, check) in self.ask(|m| m.check_updates()) {
             notices.extend(check.notices.iter().map(|n| doctor::notice(self.lang, n)));
-            updates.record(&m.id(), &check, now());
+            updates.record(&id, &check, now());
         }
         if may_write()
             && let Err(e) = updates.save(&self.dirs)
@@ -196,8 +247,9 @@ impl Engine {
 
     /// Prepares an operation. Nothing is changed.
     pub fn plan(&self, operation: &Operation) -> Result<Plan> {
-        let managers = self.managers().first();
-        let manager = managers.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
+        let id = operation.manager();
+        let manager = self.manager(&id.0);
+        let manager = manager.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
         let plan = manager.plan(operation);
         let mut plan = plan.map_err(|e| report::plan_error(self.lang, &e))?;
         if let Operation::Remove { .. } = plan.operation {
@@ -207,8 +259,10 @@ impl Engine {
                 .flatten()
                 .flat_map(|a| &a.installations)
                 .filter(|i| {
-                    let name = i.package.as_ref().map(|p| &p.name);
-                    plan.changes.iter().any(|c| Some(&c.name) == name)
+                    let mut changes = plan.changes.iter();
+                    i.package
+                        .as_ref()
+                        .is_some_and(|p| p.manager == *id && changes.any(|c| c.name == p.name))
                 })
                 .flat_map(|i| i.executables.iter().map(|e| e.command.clone()))
                 .collect();
@@ -223,7 +277,17 @@ impl Engine {
 
     /// Runs a confirmed plan on the current terminal, and writes it down.
     pub fn perform(&self, plan: &Plan) -> io::Result<Outcome> {
-        let mut command = plan.command.iter().cloned();
+        if let Some(first) = &plan.first {
+            let result = self.start(first)?;
+            if !result.status.success() {
+                return Ok(result);
+            }
+        }
+        self.start(&plan.command)
+    }
+
+    fn start(&self, words: &[String]) -> io::Result<Outcome> {
+        let mut command = words.iter().cloned();
         let result = launch::run(&Request {
             program: command.next().unwrap_or_default().into(),
             args: command.map(Into::into).collect(),
@@ -233,7 +297,7 @@ impl Engine {
         if may_write() {
             let performed = Performed {
                 at: now(),
-                command: plan.command.clone(),
+                command: words.to_owned(),
                 exit_code: result.as_ref().ok().and_then(|o| o.status.code()),
             };
             if let Err(e) = Journal::add(&self.dirs, &performed) {
@@ -243,94 +307,189 @@ impl Engine {
         result
     }
 
-    /// What to install for `query`: `repository/name`, a package, or an
-    /// application of the catalog. The repositories win over the AUR.
+    /// What to install for `query`: `manager:name`, `repository/name`, a package,
+    /// or an application of the catalog. The manager of the system wins, and
+    /// there the repositories win over the AUR.
     pub fn to_install(&self, query: &str) -> Result<Operation> {
         let l = self.lang;
-        if let Some((repository, name)) = query.split_once('/') {
-            return Ok(Operation::install(repository, name));
+        let (chosen, query) = self.split(query);
+        if let Some(m) = chosen.filter(|m| !m.system()) {
+            return Ok(Operation::install(&m.id(), "", query));
         }
-        let manager = self.managers().first();
-        let manager = manager.ok_or_else(|| t(l, Text::NoManager).to_owned())?;
         let entry = self.catalog.get(query);
-        let names = entry.and_then(|e| e.packages.get(&manager.id().0).cloned());
-        let names = names.unwrap_or_default();
-        let search = manager.search(&Query {
-            terms: vec![query.to_owned()],
-            names: names.clone(),
-        });
-        let candidates = std::iter::once(query).chain(names.iter().map(String::as_str));
-        // The answers follow the order in which pacman would choose.
-        let found = candidates
-            .flat_map(|n| search.found.iter().filter(move |f| f.name == n))
-            .min_by_key(|f| f.repository == "aur");
-        if let (None, [name, ..]) = (found, names.as_slice()) {
-            // Known to exist, but not in the repositories: the plan says what
-            // is missing, such as a tool for the AUR.
-            return Ok(Operation::install("aur", name));
+        let mut why = vec![pair(l, t(l, Text::PackageNotFound), query)];
+        if let Some(manager) = chosen.or(self.system()) {
+            let id = manager.id();
+            if let Some((repository, name)) = query.split_once('/') {
+                return Ok(Operation::install(&id, repository, name));
+            }
+            let names = entry.and_then(|e| e.packages.get(&id.0).cloned());
+            let names = names.unwrap_or_default();
+            let search = manager.search(&Query {
+                terms: Vec::new(),
+                names: std::iter::once(query.to_owned())
+                    .chain(names.iter().cloned())
+                    .collect(),
+            });
+            let candidates = std::iter::once(query).chain(names.iter().map(String::as_str));
+            // The answers follow the order in which pacman would choose.
+            let found = candidates
+                .flat_map(|n| search.found.iter().filter(move |f| f.name == n))
+                .min_by_key(|f| f.repository == "aur");
+            if let Some(f) = found {
+                return Ok(Operation::install(&id, &f.repository, &f.name));
+            }
+            if let ("pacman", [name, ..]) = (id.0.as_str(), names.as_slice()) {
+                // Known to exist, but not in the repositories: the plan says
+                // what is missing, such as a tool for the AUR.
+                return Ok(Operation::install(&id, "aur", name));
+            }
+            // Why the search was incomplete only matters when it finds nothing.
+            why.extend(search.notices.iter().map(|n| doctor::notice(l, n)));
         }
-        // Why the search was incomplete only matters when it finds nothing.
-        let found = found.ok_or_else(|| {
-            let why = search.notices.iter().map(|n| doctor::notice(l, n));
-            let first = pair(l, t(l, Text::PackageNotFound), query);
-            let all: Vec<String> = std::iter::once(first).chain(why).collect();
-            all.join("\n")
-        })?;
-        Ok(Operation::install(&found.repository, &found.name))
+        if let (None, Some(entry)) = (chosen, entry)
+            && let Some((manager, name)) = self.elsewhere(entry)
+        {
+            return Ok(Operation::install(&manager, "", name));
+        }
+        why.push(t(l, Text::ChooseManager).to_owned());
+        Err(why.join("\n"))
     }
 
-    /// Where packages named by a selection can be installed from here: from the
-    /// repositories, from the AUR, and those nothing offers.
-    pub fn locate(&self, names: &[String]) -> Result<(Vec<Target>, Vec<Target>, Vec<String>)> {
-        let manager = self.managers().first();
-        let manager = manager.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
-        let found = manager.search(&Query {
-            terms: Vec::new(),
-            names: names.to_vec(),
+    /// `manager:rest`, if there is such a manager here.
+    fn split<'a>(&self, query: &'a str) -> (Option<&dyn PackageManager>, &'a str) {
+        let parts = query.split_once(':');
+        let known = parts.and_then(|(m, rest)| Some((self.manager(m)?, rest)));
+        match known {
+            Some((m, rest)) => (Some(m), rest),
+            None => (None, query),
+        }
+    }
+
+    /// Where an application can come from, besides the system.
+    fn elsewhere<'a>(&self, entry: &'a Entry) -> Option<(ManagerId, &'a str)> {
+        let all = self.managers().iter().filter(|m| !m.system());
+        let mut found = all.filter_map(|m| {
+            let names = entry.packages.get(&m.id().0)?;
+            Some((m.id(), names.first()?.as_str()))
         });
-        let (mut repositories, mut aur, mut missing) = (Vec::new(), Vec::new(), Vec::new());
-        for n in names {
-            let offers = found.found.iter().filter(|f| f.name == *n);
-            let Some(f) = offers.min_by_key(|f| f.repository == "aur") else {
-                missing.push(n.clone());
+        found.next()
+    }
+
+    /// How to install from here what a selection names, and what nothing offers.
+    /// A package of another system is looked for through the catalog.
+    pub fn locate(&self, wanted: &[&Selected]) -> (Vec<Operation>, Vec<String>) {
+        let mut missing = Vec::new();
+        // By manager, then whether the AUR is needed.
+        let mut groups: BTreeMap<(String, bool), Vec<Target>> = BTreeMap::new();
+        let mut left: Vec<&Selected> = wanted.to_vec();
+        for m in self.managers().iter().filter(|m| m.system()) {
+            let ManagerId(id) = m.id();
+            let names = |s: &Selected| match s.manager == id {
+                true => vec![s.package.clone()],
+                false => {
+                    let entry = self.catalog.get(&s.id);
+                    let names = entry.and_then(|e| e.packages.get(&id));
+                    names.cloned().unwrap_or_default()
+                }
+            };
+            let all: Vec<String> = left.iter().flat_map(|s| names(s)).collect();
+            if all.is_empty() {
                 continue;
-            };
-            let target = Target {
-                repository: f.repository.clone(),
-                name: n.clone(),
-            };
-            match f.repository.as_str() {
-                "aur" => aur.push(target),
-                _ => repositories.push(target),
+            }
+            let answer = m.search(&Query {
+                terms: Vec::new(),
+                names: all,
+            });
+            left.retain(|s| {
+                // What came from elsewhere goes back there if it can.
+                if s.manager != id && self.manager(&s.manager).is_some() {
+                    return true;
+                }
+                let names = names(s);
+                let offers = names
+                    .iter()
+                    .flat_map(|n| answer.found.iter().filter(move |f| f.name == *n));
+                let Some(f) = offers.min_by_key(|f| f.repository == "aur") else {
+                    return true;
+                };
+                let target = Target {
+                    repository: f.repository.clone(),
+                    name: f.name.clone(),
+                };
+                let group = groups
+                    .entry((id.clone(), f.repository == "aur"))
+                    .or_default();
+                if f.installed.is_none() && !group.contains(&target) {
+                    group.push(target);
+                }
+                false
+            });
+        }
+        let mut operations: Vec<Operation> = groups
+            .into_iter()
+            .filter(|(_, packages)| !packages.is_empty())
+            .map(|((manager, _), packages)| Operation::Install {
+                manager: ManagerId(manager),
+                packages,
+            })
+            .collect();
+        for s in left {
+            let same = self.manager(&s.manager).filter(|m| !m.system());
+            let same = same.map(|m| (m.id(), s.package.as_str()));
+            let entry = self.catalog.get(&s.id);
+            match same.or_else(|| self.elsewhere(entry?)) {
+                Some((m, name)) => {
+                    let operation = Operation::install(&m, "", name);
+                    if !operations.contains(&operation) {
+                        operations.push(operation);
+                    }
+                }
+                None => missing.push(format!("{} ({})", s.package, s.manager)),
             }
         }
-        Ok((repositories, aur, missing))
+        (operations, missing)
     }
 
-    /// Package to remove for an application, or for a package name.
-    pub fn to_remove(&self, apps: &[Application], query: &str) -> Result<String> {
+    /// Installed package behind an application, or named as `manager:name` or
+    /// `name`.
+    pub fn installed(&self, apps: &[Application], query: &str) -> Result<(ManagerId, String)> {
         let l = self.lang;
-        let owns = |a: &&Application| {
-            let mut packages = a.installations.iter().filter_map(|i| i.package.as_ref());
-            packages.any(|p| p.name == query)
+        let packages = |a: &Application| -> Vec<(ManagerId, String)> {
+            let all = a.installations.iter().filter_map(|i| i.package.as_ref());
+            all.map(|p| (p.manager.clone(), p.name.clone())).collect()
         };
-        if apps.iter().any(|a| owns(&a)) || matching(apps, query).is_empty() {
-            return Ok(query.to_owned());
+        let (chosen, name) = self.split(query);
+        let mut found: Vec<_> = apps.iter().flat_map(packages).collect();
+        found.retain(|(m, n)| n == name && chosen.is_none_or(|c| c.id() == *m));
+        if found.is_empty() {
+            match (matching(apps, query).is_empty(), chosen) {
+                (true, Some(m)) => return Ok((m.id(), name.to_owned())),
+                (true, None) => {
+                    let m = self.system().map(PackageManager::id);
+                    let m = m.ok_or_else(|| pair(l, t(l, Text::NotFound), query))?;
+                    return Ok((m, name.to_owned()));
+                }
+                (false, _) => {
+                    let app = self.find(apps, query)?;
+                    found = packages(app);
+                    if found.is_empty() {
+                        return Err(pair(l, t(l, Text::NotFromPackage), &app.name));
+                    }
+                }
+            }
         }
-        let app = self.find(apps, query)?;
-        let packages = app.installations.iter().filter_map(|i| i.package.as_ref());
-        let mut names: Vec<&str> = packages.map(|p| p.name.as_str()).collect();
-        names.sort_unstable();
-        names.dedup();
-        match names.as_slice() {
-            [] => Err(pair(l, t(l, Text::NotFromPackage), &app.name)),
-            [one] => Ok((*one).to_owned()),
-            many => Err(format!(
-                "{}\n  {}",
-                t(l, Text::Ambiguous),
-                many.join("\n  ")
-            )),
+        found.sort();
+        found.dedup();
+        if let [one] = &found[..] {
+            return Ok(one.clone());
         }
+        let all = found.iter().map(|(m, n)| format!("\n  {}:{n}", m.0));
+        Err(format!(
+            "{}{}",
+            t(l, Text::Ambiguous),
+            all.collect::<String>()
+        ))
     }
 
     pub fn scan(&self, use_cache: bool) -> Result<Scan> {

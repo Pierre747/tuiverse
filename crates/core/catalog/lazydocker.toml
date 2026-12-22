@@ -11,4 +11,6 @@ en = "Manage Docker containers and images"
 fr = "Gestion des conteneurs et images Docker"
 
 [packages]
+brew = ["lazydocker"]
+go = ["github.com/jesseduffield/lazydocker"]
 pacman = ["lazydocker"]

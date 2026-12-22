@@ -11,4 +11,5 @@ en = "Manage Bluetooth devices"
 fr = "Gestion des appareils Bluetooth"
 
 [packages]
+cargo = ["bluetui"]
 pacman = ["bluetui"]

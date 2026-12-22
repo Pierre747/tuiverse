@@ -11,4 +11,7 @@ en = "General-purpose fuzzy finder"
 fr = "Recherche floue polyvalente"
 
 [packages]
+apt = ["fzf"]
+brew = ["fzf"]
+go = ["github.com/junegunn/fzf"]
 pacman = ["fzf"]

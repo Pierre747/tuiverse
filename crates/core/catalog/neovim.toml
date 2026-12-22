@@ -11,4 +11,6 @@ en = "Extensible editor based on Vim"
 fr = "Éditeur extensible issu de Vim"
 
 [packages]
+apt = ["neovim"]
+brew = ["neovim"]
 pacman = ["neovim"]

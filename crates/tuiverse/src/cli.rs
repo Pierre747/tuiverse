@@ -116,6 +116,8 @@ pub fn command(lang: Lang) -> Command {
         )
         .subcommand(
             sub("upgrade", Text::CmdUpgrade)
+                .arg(app().required(false).help(h(Text::ArgUpgradeApp)))
+                .arg(value("manager", Text::ArgManager).conflicts_with("app"))
                 .arg(flag("no-aur", Text::ArgNoAur))
                 .args([dry_run(), plan_json()]),
         )

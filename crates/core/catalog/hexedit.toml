@@ -11,4 +11,6 @@ en = "View and edit files in hexadecimal"
 fr = "Consultation et modification de fichiers en hexadécimal"
 
 [packages]
+apt = ["hexedit"]
+brew = ["hexedit"]
 pacman = ["hexedit"]
