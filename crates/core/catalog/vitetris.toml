@@ -11,4 +11,5 @@ en = "Falling blocks, alone or for two"
 fr = "Blocs qui tombent, seul ou à deux"
 
 [packages]
+brew = ["vitetris"]
 pacman = ["vitetris"]

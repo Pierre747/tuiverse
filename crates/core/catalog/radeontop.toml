@@ -11,4 +11,5 @@ en = "Load of AMD graphics cards"
 fr = "Charge des cartes graphiques AMD"
 
 [packages]
+apt = ["radeontop"]
 pacman = ["radeontop"]

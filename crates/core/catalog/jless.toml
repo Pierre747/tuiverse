@@ -12,4 +12,6 @@ en = "JSON viewer"
 fr = "Visionneuse de JSON"
 
 [packages]
+brew = ["jless"]
+cargo = ["jless"]
 pacman = ["jless"]

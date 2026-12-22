@@ -11,4 +11,5 @@ en = "Network statistics by connection"
 fr = "Statistiques réseau par connexion"
 
 [packages]
+apt = ["iptraf-ng"]
 pacman = ["iptraf-ng"]

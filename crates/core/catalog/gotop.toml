@@ -11,4 +11,5 @@ en = "Activity monitor with graphs"
 fr = "Moniteur d'activité avec graphiques"
 
 [packages]
+brew = ["gotop"]
 pacman = ["gotop"]

@@ -11,4 +11,6 @@ en = "Client for the Music Player Daemon"
 fr = "Client pour Music Player Daemon"
 
 [packages]
+apt = ["ncmpc"]
+brew = ["ncmpc"]
 pacman = ["ncmpc"]

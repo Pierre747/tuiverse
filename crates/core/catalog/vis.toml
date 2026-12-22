@@ -11,4 +11,6 @@ en = "Editor joining vi and structural expressions"
 fr = "Éditeur entre vi et expressions structurelles"
 
 [packages]
+apt = ["vis"]
+brew = ["vis"]
 pacman = ["vis"]

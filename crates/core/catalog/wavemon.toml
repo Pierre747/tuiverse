@@ -11,4 +11,6 @@ en = "Signal and quality of Wi-Fi"
 fr = "Signal et qualité du Wi-Fi"
 
 [packages]
+apt = ["wavemon"]
+brew = ["wavemon"]
 pacman = ["wavemon"]

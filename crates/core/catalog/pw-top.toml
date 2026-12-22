@@ -11,4 +11,5 @@ en = "What PipeWire is playing, live"
 fr = "Activité de PipeWire en direct"
 
 [packages]
+brew = ["pipewire"]
 pacman = ["pipewire"]

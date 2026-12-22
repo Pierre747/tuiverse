@@ -11,4 +11,5 @@ en = "Search and install Arch packages"
 fr = "Recherche et installation de paquets Arch"
 
 [packages]
+go = ["github.com/moson-mo/pacseek"]
 pacman = ["pacseek"]

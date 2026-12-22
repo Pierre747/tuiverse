@@ -11,4 +11,6 @@ en = "Interrupts of the kernel, live"
 fr = "Interruptions du noyau en direct"
 
 [packages]
+apt = ["irqtop"]
+brew = ["util-linux"]
 pacman = ["util-linux"]

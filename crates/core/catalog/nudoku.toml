@@ -11,4 +11,6 @@ en = "Sudoku"
 fr = "Sudoku"
 
 [packages]
+apt = ["nudoku"]
+brew = ["nudoku"]
 pacman = ["nudoku"]

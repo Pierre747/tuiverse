@@ -293,7 +293,7 @@ texts! {
     TabCatalog: "Catalog";
     TabUpdates: "Updates";
     MarkInstalled: "Installed";
-    NeedsArguments: "This app opens something: write what in Arguments, like a file or an address";
+    NeedsArguments: "Write what to open in Arguments: a file, an address";
     MarkUpdate: "Update";
     MarkAvailable: "Available";
     DoOpen: "Open";

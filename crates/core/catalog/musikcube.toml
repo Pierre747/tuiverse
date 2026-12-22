@@ -11,4 +11,5 @@ en = "Music player and library"
 fr = "Lecteur et bibliothèque de musique"
 
 [packages]
+brew = ["musikcube"]
 pacman = ["musikcube"]

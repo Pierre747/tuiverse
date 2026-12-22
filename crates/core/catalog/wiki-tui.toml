@@ -11,4 +11,5 @@ en = "Wikipedia reader"
 fr = "Lecteur de Wikipédia"
 
 [packages]
+cargo = ["wiki-tui"]
 pacman = ["wiki-tui"]

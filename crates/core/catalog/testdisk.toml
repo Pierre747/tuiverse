@@ -11,4 +11,5 @@ en = "Recover lost partitions"
 fr = "Récupération de partitions perdues"
 
 [packages]
+apt = ["testdisk"]
 pacman = ["testdisk"]

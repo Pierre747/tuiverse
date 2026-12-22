@@ -11,4 +11,7 @@ en = "NVIDIA GPU processes, live"
 fr = "Processus des GPU NVIDIA en direct"
 
 [packages]
+apt = ["nvitop"]
 pacman = ["nvitop"]
+pipx = ["nvitop"]
+uv = ["nvitop"]

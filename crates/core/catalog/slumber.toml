@@ -11,4 +11,6 @@ en = "HTTP and REST client"
 fr = "Client HTTP et REST"
 
 [packages]
+brew = ["slumber"]
+cargo = ["slumber"]
 pacman = ["slumber"]

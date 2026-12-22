@@ -11,4 +11,5 @@ en = "Memory caches of the kernel, live"
 fr = "Caches mémoire du noyau en direct"
 
 [packages]
+apt = ["procps"]
 pacman = ["procps-ng"]

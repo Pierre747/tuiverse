@@ -12,4 +12,7 @@ en = "Ping with a graph"
 fr = "Ping avec un graphique"
 
 [packages]
+apt = ["gping"]
+brew = ["gping"]
+cargo = ["gping"]
 pacman = ["gping"]

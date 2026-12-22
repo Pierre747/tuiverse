@@ -11,4 +11,6 @@ en = "System dashboard"
 fr = "Tableau de bord du système"
 
 [packages]
+brew = ["gtop"]
+npm = ["gtop"]
 pacman = ["gtop"]

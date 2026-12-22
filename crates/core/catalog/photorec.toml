@@ -11,4 +11,5 @@ en = "Recover deleted files"
 fr = "Récupération de fichiers supprimés"
 
 [packages]
+apt = ["testdisk"]
 pacman = ["testdisk"]

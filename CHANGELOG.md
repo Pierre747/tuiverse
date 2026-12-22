@@ -6,6 +6,7 @@
 - The catalog grows to 145 applications. GDB, pgcli and Atuin left it: they are command-line tools.
 - An application that needs a file or an address, like `csvlens` or `less`, asks for it instead of failing.
 - `list`, `scan` and `export` follow the same rule. `list --all` shows every program.
+- Made a terminal app? A short [form](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml) suggests it for the catalog.
 
 ## 1.0.0
 

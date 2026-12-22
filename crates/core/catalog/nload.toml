@@ -11,4 +11,5 @@ en = "Live graphs of network traffic"
 fr = "Graphiques en direct du trafic réseau"
 
 [packages]
+apt = ["nload"]
 pacman = ["nload"]

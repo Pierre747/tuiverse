@@ -11,4 +11,5 @@ en = "Interface for Jujutsu"
 fr = "Interface pour Jujutsu"
 
 [packages]
+brew = ["jjui"]
 pacman = ["jjui"]
