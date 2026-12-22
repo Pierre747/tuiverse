@@ -1,0 +1,865 @@
+//! State of the interface and reaction to keys. No terminal access.
+
+use std::{cmp::Reverse, collections::HashMap, path::PathBuf};
+
+use nucleo_matcher::{
+    Config, Matcher, Utf32Str,
+    pattern::{CaseMatching, Normalization, Pattern},
+};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use tuiverse_core::{
+    model::{AppId, Application, Confidence, Interface},
+    store::Launch,
+};
+
+use super::input::Input;
+use crate::{
+    engine::Engine,
+    lang::{Lang, Text, t},
+    launch::{Request, split_args},
+};
+
+pub struct Item {
+    pub app: Application,
+    pub description: String,
+    /// Commands and packages: fuzzy search, in each one separately.
+    names: Vec<String>,
+    /// Everything else, in lowercase: search by whole words or parts of them.
+    details: String,
+    pub last_launch: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Filter {
+    Apps,
+    Favorites,
+    Recent,
+    Outside,
+    Hidden,
+    All,
+}
+
+impl Filter {
+    pub const LIST: [Self; 6] = [
+        Self::Apps,
+        Self::Favorites,
+        Self::Recent,
+        Self::Outside,
+        Self::Hidden,
+        Self::All,
+    ];
+
+    pub fn label(self) -> Text {
+        match self {
+            Self::Apps => Text::FilterApps,
+            Self::Favorites => Text::FilterFavorites,
+            Self::Recent => Text::FilterRecent,
+            Self::Outside => Text::FilterOutside,
+            Self::Hidden => Text::FilterHidden,
+            Self::All => Text::FilterAll,
+        }
+    }
+
+    pub fn accepts(self, i: &Item) -> bool {
+        let terminal = i.app.classification.interface.is_terminal_ui();
+        match self {
+            Self::Hidden => i.app.hidden,
+            Self::All => true,
+            _ if i.app.hidden => false,
+            Self::Apps => terminal,
+            Self::Favorites => i.app.favorite,
+            Self::Recent => i.last_launch.is_some(),
+            Self::Outside => terminal && !matches!(i.app.id, AppId::Catalog(_)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sort {
+    Name,
+    Recent,
+    Category,
+    Installed,
+    Size,
+}
+
+impl Sort {
+    const LIST: [Self; 5] = [
+        Self::Name,
+        Self::Recent,
+        Self::Category,
+        Self::Installed,
+        Self::Size,
+    ];
+
+    pub fn label(self) -> Text {
+        match self {
+            Self::Name => Text::SortName,
+            Self::Recent => Text::SortRecent,
+            Self::Category => Text::SortCategory,
+            Self::Installed => Text::SortInstalled,
+            Self::Size => Text::SortSize,
+        }
+    }
+}
+
+/// Launch with choices: which copy, which arguments, where.
+#[derive(Debug, Clone)]
+pub struct Form {
+    pub id: AppId,
+    pub programs: Vec<PathBuf>,
+    pub program: usize,
+    pub args: Input,
+    pub dir: Input,
+    /// 0: program, 1: arguments, 2: directory.
+    pub field: usize,
+    pub error: Option<Text>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Popup {
+    Help,
+    Classify(AppId, usize),
+    Launch(Form),
+}
+
+pub const TYPES: [Option<Interface>; 5] = [
+    None,
+    Some(Interface::Tui),
+    Some(Interface::Hybrid),
+    Some(Interface::Cli),
+    Some(Interface::Gui),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    Favorite(bool),
+    Hidden(bool),
+    Interface(Option<Interface>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Action {
+    None,
+    Quit,
+    Suspend,
+    Rescan,
+    Change(AppId, Change),
+    Run(AppId, Request),
+}
+
+pub struct State {
+    pub lang: Lang,
+    pub items: Vec<Item>,
+    history: HashMap<String, u64>,
+    /// Indexes in `items`, in display order.
+    pub visible: Vec<usize>,
+    /// Index in `visible`.
+    pub cursor: usize,
+    pub filter: Filter,
+    pub sort: Sort,
+    pub query: Input,
+    /// Keys go to the search field.
+    pub searching: bool,
+    /// Keys scroll the details; on a narrow terminal, they replace the list.
+    pub reading: bool,
+    pub detail_scroll: u16,
+    pub popup: Option<Popup>,
+    pub message: Option<String>,
+    pub scanning: bool,
+    /// Height of the list, set by the view.
+    pub page: usize,
+}
+
+impl State {
+    pub fn new(lang: Lang, history: Vec<Launch>) -> Self {
+        Self {
+            lang,
+            items: Vec::new(),
+            history: history.into_iter().map(|l| (l.id, l.at)).collect(),
+            visible: Vec::new(),
+            cursor: 0,
+            filter: Filter::Apps,
+            sort: Sort::Name,
+            query: Input::default(),
+            searching: false,
+            reading: false,
+            detail_scroll: 0,
+            popup: None,
+            message: None,
+            scanning: false,
+            page: 10,
+        }
+    }
+
+    pub fn set_apps(&mut self, apps: Vec<Application>, engine: &Engine) {
+        let selected = self.selected().map(|i| i.app.id.clone());
+        self.items = apps
+            .into_iter()
+            .map(|app| {
+                let description = engine.description(&app).unwrap_or_default().to_owned();
+                let extra = match &app.id {
+                    AppId::Catalog(id) => engine.catalog.get(id),
+                    _ => None,
+                };
+                let extra = extra
+                    .into_iter()
+                    .flat_map(|e| e.tags.iter().cloned().chain(e.language.clone()));
+                Item::new(app, description, extra, &self.history)
+            })
+            .collect();
+        self.refresh(selected);
+    }
+
+    pub fn selected(&self) -> Option<&Item> {
+        self.visible.get(self.cursor).map(|&i| &self.items[i])
+    }
+
+    /// A choice was saved: show it without waiting for a scan.
+    pub fn apply(&mut self, id: &AppId, change: Change) {
+        if let Some(i) = self.items.iter_mut().find(|i| i.app.id == *id) {
+            match change {
+                Change::Favorite(on) => i.app.favorite = on,
+                Change::Hidden(on) => i.app.hidden = on,
+                Change::Interface(Some(interface)) => {
+                    i.app.classification.interface = interface;
+                    i.app.classification.confidence = Confidence::Manual;
+                }
+                Change::Interface(None) => {}
+            }
+        }
+        self.refresh(Some(id.clone()));
+    }
+
+    pub fn launched(&mut self, launch: &Launch) {
+        self.history.insert(launch.id.clone(), launch.at);
+        let item = self
+            .items
+            .iter_mut()
+            .find(|i| i.app.id.to_string() == launch.id);
+        if let Some(i) = item {
+            i.last_launch = Some(launch.at);
+            let id = i.app.id.clone();
+            self.refresh(Some(id));
+        }
+    }
+
+    pub fn paste(&mut self, text: &str) -> Action {
+        match &mut self.popup {
+            Some(Popup::Launch(f)) => {
+                if let Some(input) = f.input() {
+                    input.paste(text);
+                }
+            }
+            None if self.searching => {
+                self.query.paste(text);
+                self.refresh(None);
+            }
+            // Elsewhere, every character would be a command.
+            _ => {}
+        }
+        Action::None
+    }
+
+    pub fn key(&mut self, key: KeyEvent) -> Action {
+        self.message = None;
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            match key.code {
+                KeyCode::Char('c') => return Action::Quit,
+                KeyCode::Char('z') => return Action::Suspend,
+                _ => {}
+            }
+        }
+        match self.popup.take() {
+            Some(popup) => self.popup_key(popup, key),
+            None if self.searching => self.search_key(key),
+            None => self.list_key(key),
+        }
+    }
+
+    fn list_key(&mut self, key: KeyEvent) -> Action {
+        if key
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+        {
+            return Action::None;
+        }
+        match key.code {
+            KeyCode::Char('q') => return Action::Quit,
+            KeyCode::Char('?') => self.popup = Some(Popup::Help),
+            KeyCode::Char('/') => {
+                self.searching = true;
+                self.reading = false;
+            }
+            KeyCode::Char('j') | KeyCode::Down if self.reading => self.detail_scroll += 1,
+            KeyCode::Char('k') | KeyCode::Up if self.reading => {
+                self.detail_scroll = self.detail_scroll.saturating_sub(1);
+            }
+            KeyCode::Char('g') => self.go(0),
+            KeyCode::Char('G') => self.go(usize::MAX),
+            KeyCode::Char('l') | KeyCode::Right => self.reading = self.selected().is_some(),
+            KeyCode::Char('h') | KeyCode::Left => self.reading = false,
+            KeyCode::Esc => {
+                if self.reading {
+                    self.reading = false;
+                } else if !self.query.0.is_empty() {
+                    self.query.0.clear();
+                    self.refresh_same();
+                }
+            }
+            KeyCode::Char('s') => {
+                let i = Sort::LIST.iter().position(|s| *s == self.sort).unwrap_or(0);
+                self.sort = Sort::LIST[(i + 1) % Sort::LIST.len()];
+                self.refresh_same();
+            }
+            KeyCode::Char('r') => return Action::Rescan,
+            KeyCode::Char('f') => {
+                return self.change(|a| Change::Favorite(!a.favorite));
+            }
+            KeyCode::Char('x') => return self.change(|a| Change::Hidden(!a.hidden)),
+            KeyCode::Char('c') => {
+                self.popup = self
+                    .selected()
+                    .map(|i| Popup::Classify(i.app.id.clone(), 0));
+            }
+            KeyCode::Char('a') => self.popup = self.selected().map(Form::popup),
+            KeyCode::Enter => return self.launch(),
+            _ => self.move_key(key),
+        }
+        Action::None
+    }
+
+    fn search_key(&mut self, key: KeyEvent) -> Action {
+        match key.code {
+            // First keep the results, then forget them.
+            KeyCode::Esc => self.searching = false,
+            KeyCode::Enter => {
+                self.searching = false;
+                return self.launch();
+            }
+            _ if self.query.key(key) => self.refresh(None),
+            _ => self.move_key(key),
+        }
+        Action::None
+    }
+
+    fn move_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Char('j') | KeyCode::Down => self.go(self.cursor + 1),
+            KeyCode::Char('k') | KeyCode::Up => self.go(self.cursor.saturating_sub(1)),
+            KeyCode::PageDown => self.go(self.cursor + self.page),
+            KeyCode::PageUp => self.go(self.cursor.saturating_sub(self.page)),
+            KeyCode::Home => self.go(0),
+            KeyCode::End => self.go(usize::MAX),
+            KeyCode::Tab => self.turn(1),
+            KeyCode::BackTab => self.turn(Filter::LIST.len() - 1),
+            _ => {}
+        }
+    }
+
+    fn popup_key(&mut self, popup: Popup, key: KeyEvent) -> Action {
+        // `self.popup` was emptied: closing is the default.
+        match popup {
+            Popup::Help => Action::None,
+            Popup::Classify(id, i) => {
+                let n = TYPES.len();
+                let i = match key.code {
+                    KeyCode::Char('j') | KeyCode::Down | KeyCode::Tab => (i + 1) % n,
+                    KeyCode::Char('k') | KeyCode::Up | KeyCode::BackTab => (i + n - 1) % n,
+                    KeyCode::Enter => return Action::Change(id, Change::Interface(TYPES[i])),
+                    KeyCode::Esc | KeyCode::Char('q') => return Action::None,
+                    _ => i,
+                };
+                self.popup = Some(Popup::Classify(id, i));
+                Action::None
+            }
+            Popup::Launch(mut form) => {
+                form.error = None;
+                let n = form.programs.len();
+                match key.code {
+                    KeyCode::Esc => return Action::None,
+                    KeyCode::Tab | KeyCode::Down => form.field = (form.field + 1) % 3,
+                    KeyCode::BackTab | KeyCode::Up => form.field = (form.field + 2) % 3,
+                    KeyCode::Right | KeyCode::Char('l') if form.field == 0 => {
+                        form.program = (form.program + 1) % n;
+                    }
+                    KeyCode::Left | KeyCode::Char('h') if form.field == 0 => {
+                        form.program = (form.program + n - 1) % n;
+                    }
+                    KeyCode::Enter => match form.request() {
+                        Ok(request) => return Action::Run(form.id, request),
+                        Err(e) => form.error = Some(e),
+                    },
+                    _ => {
+                        if let Some(input) = form.input() {
+                            input.key(key);
+                        }
+                    }
+                }
+                self.popup = Some(Popup::Launch(form));
+                Action::None
+            }
+        }
+    }
+
+    fn launch(&mut self) -> Action {
+        let Some(item) = self.selected() else {
+            return Action::None;
+        };
+        if !item.app.classification.interface.is_terminal_ui() {
+            // The list of all programs also holds `reboot`: never on a single key.
+            self.popup = Some(Form::popup(item));
+            return Action::None;
+        }
+        let request = Request {
+            program: item.app.default_executable.clone(),
+            args: Vec::new(),
+            dir: None,
+        };
+        Action::Run(item.app.id.clone(), request)
+    }
+
+    fn change(&self, f: impl Fn(&Application) -> Change) -> Action {
+        self.selected().map_or(Action::None, |i| {
+            Action::Change(i.app.id.clone(), f(&i.app))
+        })
+    }
+
+    fn turn(&mut self, by: usize) {
+        let list = Filter::LIST;
+        let i = list.iter().position(|f| *f == self.filter).unwrap_or(0);
+        self.filter = list[(i + by) % list.len()];
+        self.reading = false;
+        self.refresh_same();
+    }
+
+    fn go(&mut self, to: usize) {
+        self.cursor = to.min(self.visible.len().saturating_sub(1));
+        self.detail_scroll = 0;
+    }
+
+    fn refresh_same(&mut self) {
+        let id = self.selected().map(|i| i.app.id.clone());
+        self.refresh(id);
+    }
+
+    /// Computes the visible list, then selects `id` if it is there. Without
+    /// `id`, the best result is selected. An entry that has just left the list
+    /// hands the cursor to its neighbour.
+    fn refresh(&mut self, id: Option<AppId>) {
+        let kept = self.items.iter().enumerate();
+        let kept = kept.filter(|(_, i)| self.filter.accepts(i));
+        let query = self.query.0.trim();
+        self.visible = if query.is_empty() {
+            let mut v: Vec<usize> = kept.map(|(n, _)| n).collect();
+            let sort = match self.filter {
+                Filter::Recent => Sort::Recent,
+                _ => self.sort,
+            };
+            // `items` is sorted by name and these sorts keep that order for ties.
+            let items = &self.items;
+            match sort {
+                Sort::Name => {}
+                Sort::Recent => v.sort_by_key(|&n| Reverse(items[n].last_launch)),
+                Sort::Category => v.sort_by_key(|&n| {
+                    let c = items[n].app.categories.first();
+                    (c.is_none(), c)
+                }),
+                Sort::Installed => {
+                    v.sort_by_key(|&n| {
+                        Reverse(items[n].app.package().and_then(|p| p.installed_at))
+                    });
+                }
+                Sort::Size => v.sort_by_key(|&n| {
+                    Reverse(items[n].app.package().and_then(|p| p.installed_size))
+                }),
+            }
+            v
+        } else {
+            let mut search = Search::new(query);
+            let mut scored: Vec<(u32, usize)> = kept
+                .filter_map(|(n, i)| Some((search.score(i)?, n)))
+                .collect();
+            scored.sort_by_key(|&(score, n)| (Reverse(score), n));
+            scored.into_iter().map(|(_, n)| n).collect()
+        };
+        match id {
+            None => self.go(0),
+            Some(id) => {
+                let found = self
+                    .visible
+                    .iter()
+                    .position(|&n| self.items[n].app.id == id);
+                let same = found == Some(self.cursor);
+                let scroll = self.detail_scroll;
+                self.go(found.unwrap_or(self.cursor));
+                if same {
+                    self.detail_scroll = scroll;
+                }
+            }
+        }
+        self.reading &= !self.visible.is_empty();
+    }
+
+    pub fn empty_text(&self) -> &'static str {
+        let text = match self.filter {
+            _ if !self.query.0.trim().is_empty() => Text::EmptySearch,
+            _ if self.scanning && self.items.is_empty() => Text::Scanning,
+            Filter::Favorites => Text::EmptyFavorites,
+            Filter::Recent => Text::EmptyRecent,
+            _ => Text::NoneFound,
+        };
+        t(self.lang, text)
+    }
+}
+
+impl Item {
+    fn new(
+        app: Application,
+        description: String,
+        extra: impl Iterator<Item = String>,
+        history: &HashMap<String, u64>,
+    ) -> Self {
+        let mut names: Vec<String> = app.executables().map(|e| e.command.clone()).collect();
+        let mut details = vec![description.clone()];
+        for p in app.installations.iter().filter_map(|i| i.package.as_ref()) {
+            names.push(p.name.clone());
+            details.push(p.manager.0.clone());
+            details.extend(p.description.clone());
+        }
+        names.sort();
+        names.dedup();
+        details.extend(app.categories.iter().cloned());
+        details.extend(extra);
+        Self {
+            last_launch: history.get(&app.id.to_string()).copied(),
+            names,
+            details: details.join(" ").to_lowercase(),
+            description,
+            app,
+        }
+    }
+}
+
+struct Search {
+    matcher: Matcher,
+    pattern: Pattern,
+    words: Vec<String>,
+    buffer: Vec<char>,
+}
+
+impl Search {
+    fn new(query: &str) -> Self {
+        Self {
+            matcher: Matcher::new(Config::DEFAULT),
+            pattern: Pattern::parse(query, CaseMatching::Ignore, Normalization::Smart),
+            words: query
+                .to_lowercase()
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            buffer: Vec::new(),
+        }
+    }
+
+    /// Names first. Fuzzy search in a sentence would match nearly anything.
+    fn score(&mut self, i: &Item) -> Option<u32> {
+        let mut fuzzy = |text: &str| {
+            let text = Utf32Str::new(text, &mut self.buffer);
+            self.pattern.score(text, &mut self.matcher)
+        };
+        // Among equals, the shortest name is the closest one.
+        let short = 100u32.saturating_sub(i.app.name.len() as u32);
+        if let Some(s) = fuzzy(&i.app.name) {
+            return Some(1_000_000 + s * 100 + short);
+        }
+        if let Some(s) = i.names.iter().filter_map(|n| fuzzy(n)).max() {
+            return Some(100_000 + s * 10 + short);
+        }
+        self.words
+            .iter()
+            .all(|w| i.details.contains(w))
+            .then_some(short)
+    }
+}
+
+impl Form {
+    fn popup(item: &Item) -> Popup {
+        let mut programs = vec![item.app.default_executable.clone()];
+        for e in item.app.executables() {
+            if !programs.contains(&e.path) {
+                programs.push(e.path.clone());
+            }
+        }
+        let dir = std::env::current_dir().unwrap_or_default();
+        Popup::Launch(Self {
+            id: item.app.id.clone(),
+            programs,
+            program: 0,
+            args: Input::default(),
+            dir: Input(dir.to_string_lossy().into_owned()),
+            field: 1,
+            error: None,
+        })
+    }
+
+    fn input(&mut self) -> Option<&mut Input> {
+        match self.field {
+            1 => Some(&mut self.args),
+            2 => Some(&mut self.dir),
+            _ => None,
+        }
+    }
+
+    fn request(&self) -> Result<Request, Text> {
+        let args = split_args(&self.args.0).ok_or(Text::UnclosedQuote)?;
+        let dir = self.dir.0.trim();
+        let home = std::env::home_dir().unwrap_or_default();
+        let dir = match dir.strip_prefix('~') {
+            Some("") => home,
+            Some(rest) if rest.starts_with('/') => home.join(&rest[1..]),
+            _ => PathBuf::from(dir),
+        };
+        if !dir.is_dir() {
+            return Err(Text::NotDirectory);
+        }
+        Ok(Request {
+            program: self.programs[self.program].clone(),
+            args,
+            dir: Some(dir),
+        })
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use tuiverse_core::model::*;
+
+    use super::*;
+
+    fn app(id: AppId, name: &str, interface: Interface) -> Application {
+        let path = PathBuf::from("/usr/bin").join(name);
+        Application {
+            id,
+            name: name.into(),
+            description: None,
+            categories: vec![],
+            homepage: None,
+            classification: Classification {
+                interface,
+                confidence: Confidence::Probable,
+                evidence: vec![Evidence::AlternateScreen],
+            },
+            hidden: false,
+            favorite: false,
+            default_executable: path.clone(),
+            installations: vec![Installation {
+                package: None,
+                executables: vec![Executable {
+                    command: name.into(),
+                    canonical: path.clone(),
+                    path,
+                    in_path: true,
+                    shadowed_by: None,
+                }],
+            }],
+        }
+    }
+
+    pub fn state() -> State {
+        let mut s = State::new(
+            Lang::Fr,
+            vec![Launch {
+                at: 1_700_000_000,
+                id: "lazygit".into(),
+                program: "/usr/bin/lazygit".into(),
+            }],
+        );
+        let catalog = |n: &str| AppId::Catalog(n.into());
+        let path = |n: &str| AppId::Path(format!("/usr/bin/{n}").into());
+        for (id, name, interface, description) in [
+            (
+                catalog("btop"),
+                "btop",
+                Interface::Tui,
+                "Moniteur de ressources",
+            ),
+            (
+                catalog("gitui"),
+                "gitui",
+                Interface::Tui,
+                "Interface Git rapide",
+            ),
+            (
+                catalog("lazygit"),
+                "lazygit",
+                Interface::Tui,
+                "Interface simple pour Git",
+            ),
+            (path("reboot"), "reboot", Interface::Unknown, ""),
+            (
+                path("watch"),
+                "watch",
+                Interface::Tui,
+                "Répète une commande",
+            ),
+        ] {
+            s.items.push(Item::new(
+                app(id, name, interface),
+                description.into(),
+                std::iter::empty(),
+                &s.history,
+            ));
+        }
+        s.refresh(None);
+        s
+    }
+
+    pub fn press(s: &mut State, keys: &str) -> Action {
+        let mut last = Action::None;
+        for c in keys.chars() {
+            let code = match c {
+                '\n' => KeyCode::Enter,
+                '\t' => KeyCode::Tab,
+                '\x1b' => KeyCode::Esc,
+                '\x08' => KeyCode::Backspace,
+                c => KeyCode::Char(c),
+            };
+            last = s.key(KeyEvent::from(code));
+        }
+        last
+    }
+
+    fn names(s: &State) -> Vec<&str> {
+        s.visible
+            .iter()
+            .map(|&i| s.items[i].app.name.as_str())
+            .collect()
+    }
+
+    fn program(a: Action) -> String {
+        match a {
+            Action::Run(_, r) => r.program.display().to_string(),
+            a => panic!("{a:?}"),
+        }
+    }
+
+    #[test]
+    fn type_a_name_and_press_enter() {
+        let mut s = state();
+        assert_eq!(names(&s), ["btop", "gitui", "lazygit", "watch"]);
+        assert_eq!(program(press(&mut s, "/lzg\n")), "/usr/bin/lazygit");
+        // Keys that are commands elsewhere are plain letters here.
+        let mut s = state();
+        press(&mut s, "/q");
+        assert_eq!(s.query.0, "q");
+        // Names before descriptions.
+        press(&mut s, "\x08git");
+        assert_eq!(names(&s), ["gitui", "lazygit"]);
+        press(&mut s, "\x08\x08\x08moniteur");
+        assert_eq!(names(&s), ["btop"]);
+        press(&mut s, "\x1b");
+        assert_eq!(names(&s), ["btop"], "first Esc keeps the results");
+        press(&mut s, "\x1b");
+        assert_eq!(names(&s).len(), 4);
+    }
+
+    #[test]
+    fn a_match_never_spans_two_names() {
+        let mut s = state();
+        let names = ["pinentry-gtk", "pinentry"].map(str::to_owned);
+        s.items[0].names = names.into();
+        press(&mut s, "/git");
+        assert_eq!(super::tests::names(&s), ["gitui", "lazygit"]);
+    }
+
+    #[test]
+    fn views() {
+        let mut s = state();
+        press(&mut s, "\t");
+        assert!(names(&s).is_empty());
+        press(&mut s, "\t");
+        assert_eq!(names(&s), ["lazygit"]);
+        press(&mut s, "\t");
+        assert_eq!(names(&s), ["watch"]);
+        press(&mut s, "\t\t");
+        assert_eq!(names(&s).len(), 5);
+    }
+
+    #[test]
+    fn choices_are_applied_and_the_cursor_stays_close() {
+        let mut s = state();
+        press(&mut s, "j");
+        let Action::Change(id, change) = press(&mut s, "x") else {
+            panic!()
+        };
+        assert_eq!(
+            (id.to_string().as_str(), change),
+            ("gitui", Change::Hidden(true))
+        );
+        s.apply(&id, change);
+        assert_eq!(s.selected().unwrap().app.name, "lazygit");
+        let Action::Change(id, change) = press(&mut s, "f") else {
+            panic!()
+        };
+        s.apply(&id, change);
+        press(&mut s, "\t");
+        assert_eq!(names(&s), ["lazygit"]);
+        assert_eq!(
+            press(&mut s, "cj\n"),
+            Action::Change(id, Change::Interface(Some(Interface::Tui)))
+        );
+    }
+
+    #[test]
+    fn a_program_that_is_not_a_tui_asks_first() {
+        let mut s = state();
+        s.filter = Filter::All;
+        s.refresh(None);
+        assert_eq!(press(&mut s, "/reboot\n"), Action::None);
+        assert!(matches!(s.popup, Some(Popup::Launch(_))));
+        press(&mut s, "\x1b");
+        assert!(s.popup.is_none());
+    }
+
+    #[test]
+    fn launch_form() {
+        let mut s = state();
+        press(&mut s, "a-x 'a b");
+        assert_eq!(press(&mut s, "\n"), Action::None);
+        let Some(Popup::Launch(f)) = &s.popup else {
+            panic!()
+        };
+        assert!(matches!(f.error, Some(Text::UnclosedQuote)));
+        press(&mut s, "'\t");
+        s.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        press(&mut s, "/nonexistent");
+        assert_eq!(press(&mut s, "\n"), Action::None);
+        s.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        let Action::Run(_, r) = press(&mut s, "/\n") else {
+            panic!()
+        };
+        assert_eq!(r.args, ["-x", "a b"]);
+        assert_eq!(r.dir, Some("/".into()));
+    }
+
+    #[test]
+    fn pasted_text_is_never_a_command() {
+        let mut s = state();
+        assert_eq!(s.paste("q\nx"), Action::None);
+        assert_eq!(names(&s).len(), 4);
+        press(&mut s, "/");
+        s.paste("btop\nq\x1b");
+        assert_eq!(s.query.0, "btop");
+    }
+
+    #[test]
+    fn nothing_selected_is_not_a_crash() {
+        let mut s = State::new(Lang::En, vec![]);
+        for k in [
+            "\n", "f", "x", "c", "a", "l", "j", "k", "G", "s", "\t", "/z\n",
+        ] {
+            assert_eq!(press(&mut s, k), Action::None);
+        }
+    }
+}

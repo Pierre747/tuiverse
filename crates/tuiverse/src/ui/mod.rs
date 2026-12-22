@@ -1,0 +1,315 @@
+//! Full-screen interface: event loop and terminal ownership.
+//!
+//! [`state`] decides, without touching the terminal; [`view`] draws. No thread
+//! reads the keyboard: while an application runs, all keys are for it.
+
+mod input;
+mod state;
+mod view;
+
+use std::{
+    io::{self, BufRead, Write},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, TryRecvError},
+    },
+    thread,
+    time::Duration,
+};
+
+use ratatui::{
+    DefaultTerminal,
+    crossterm::{
+        cursor::Show,
+        event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind},
+        execute,
+        terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    },
+    layout::Position,
+};
+use rustix::termios::{OptionalActions, QueueSelector, Termios, tcflush, tcgetattr, tcsetattr};
+use rustix::{
+    event::{PollFd, PollFlags, poll},
+    io::Errno,
+};
+use signal_hook::{
+    consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM},
+    flag,
+};
+use std::os::unix::process::ExitStatusExt;
+use tuiverse_core::{
+    store::{History, Library, Snapshot},
+    text::printable,
+};
+
+use crate::{
+    engine::{Engine, Result, Scan},
+    lang::{Text, pair, t},
+    launch::{self, Outcome, Request},
+};
+use state::{Action, Change, State};
+use view::Theme;
+
+/// Shorter than this, output was probably meant to be read.
+const BRIEF: Duration = Duration::from_secs(1);
+
+pub fn run(engine: Engine) -> Result<()> {
+    let library = Library::load(&engine.dirs).map_err(|e| e.to_string())?;
+    let engine = Arc::new(engine);
+    let mut state = State::new(engine.lang, History::load(&engine.dirs));
+    if let Some(snapshot) = Snapshot::load(&engine.dirs) {
+        let mut apps = snapshot.applications;
+        for a in &mut apps {
+            let c = library.apps.get(&a.id.to_string());
+            a.favorite = c.is_some_and(|c| c.favorite);
+            a.hidden = c.is_some_and(|c| c.hidden);
+        }
+        state.set_apps(apps, &engine);
+    }
+    let error = |e: io::Error| e.to_string();
+    let signals = Signals::register().map_err(error)?;
+    watch_window(signals.stop.clone());
+    let theme = Theme::new(engine.colors);
+    let mut screen = Screen::enter().map_err(error)?;
+    event_loop(&engine, &mut state, &theme, &signals, &mut screen).map_err(error)
+}
+
+fn event_loop(
+    engine: &Arc<Engine>,
+    state: &mut State,
+    theme: &Theme,
+    signals: &Signals,
+    screen: &mut Screen,
+) -> io::Result<()> {
+    let mut scan = Some(start_scan(engine));
+    state.scanning = true;
+    let mut dirty = true;
+    loop {
+        if let Some(result) = scan.as_ref().and_then(finished) {
+            scan = None;
+            state.scanning = false;
+            dirty = true;
+            match result {
+                Ok(s) => {
+                    state.set_apps(s.inventory.applications, engine);
+                    if let Some(w) = s.warnings.first() {
+                        state.message = Some(w.clone());
+                    }
+                }
+                Err(e) => state.message = Some(e),
+            }
+        }
+        if signals.stop.load(Ordering::Relaxed) || signals.interrupt.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        if dirty {
+            screen.terminal.draw(|f| view::draw(f, state, theme))?;
+            dirty = false;
+        }
+        // Also how often a finished scan and signals are noticed.
+        let wait = if scan.is_some() { 50 } else { 250 };
+        if !event::poll(Duration::from_millis(wait))? {
+            continue;
+        }
+        dirty = true;
+        let action = match event::read()? {
+            Event::Key(key) if key.kind != KeyEventKind::Release => state.key(key),
+            Event::Paste(text) => state.paste(&text),
+            _ => Action::None,
+        };
+        match action {
+            Action::None => {}
+            Action::Quit => return Ok(()),
+            Action::Suspend => {
+                screen.leave()?;
+                launch::suspend_self();
+                screen.resume()?;
+            }
+            Action::Rescan => {
+                if scan.is_none() {
+                    scan = Some(start_scan(engine));
+                    state.scanning = true;
+                }
+            }
+            Action::Change(id, change) => {
+                let saved = engine.choose(&id, |c| match change {
+                    Change::Favorite(on) => c.favorite = on,
+                    Change::Hidden(on) => c.hidden = on,
+                    Change::Interface(i) => c.interface = i,
+                });
+                match saved {
+                    Ok(()) => state.apply(&id, change),
+                    Err(e) => state.message = Some(e),
+                }
+                if matches!(change, Change::Interface(_)) {
+                    // Only a scan knows what `automatic` gives. One already
+                    // running may have read the old choice: replace it.
+                    scan = Some(start_scan(engine));
+                    state.scanning = true;
+                }
+            }
+            Action::Run(id, request) => {
+                match engine.record(&id, &request.program) {
+                    Ok(l) => state.launched(&l),
+                    Err(e) => state.message = Some(e.to_string()),
+                }
+                screen.leave()?;
+                let result = launch::run(&request);
+                screen.recover(result.as_ref().is_ok_and(|o| o.status.signal().is_some()))?;
+                signals.interrupt.store(false, Ordering::Relaxed);
+                if !signals.stop.load(Ordering::Relaxed) {
+                    report_end(engine, &request, result)?;
+                }
+                screen.resume()?;
+            }
+        }
+    }
+}
+
+/// Ends the program once the window is closed. Crossterm would read from it
+/// forever, at full speed. Nothing is consumed here: only the hang-up is awaited.
+fn watch_window(stop: Arc<AtomicBool>) {
+    thread::spawn(move || {
+        let stdin = io::stdin();
+        loop {
+            let mut fds = [PollFd::new(&stdin, PollFlags::empty())];
+            match poll(&mut fds, None) {
+                Ok(_) => break,
+                Err(Errno::INTR) => {}
+                Err(_) => return,
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+        // Time to finish normally, for instance to save a choice.
+        thread::sleep(Duration::from_millis(500));
+        std::process::exit(128 + SIGHUP);
+    });
+}
+
+/// Leaves output on the screen when there is probably something to read.
+fn report_end(engine: &Engine, request: &Request, result: io::Result<Outcome>) -> io::Result<()> {
+    let l = engine.lang;
+    let text = match result {
+        Ok(o) if o.status.success() && o.duration >= BRIEF => return Ok(()),
+        Ok(o) => match (o.status.code(), o.status.signal()) {
+            (Some(0), _) => None,
+            (Some(code), _) => Some(pair(l, t(l, Text::Exited), code)),
+            (_, Some(signal)) => Some(format!("{} {signal}", t(l, Text::Killed))),
+            _ => None,
+        },
+        Err(e) => Some(pair(l, t(l, Text::LaunchFailed), e)),
+    };
+    let mut out = io::stdout().lock();
+    writeln!(out)?;
+    if let Some(text) = text {
+        let program = request.program.display().to_string();
+        writeln!(out, "{} – {text}", printable(&program))?;
+    }
+    write!(out, "{}", t(l, Text::PressEnter))?;
+    out.flush()?;
+    io::stdin().lock().read_line(&mut String::new())?;
+    Ok(())
+}
+
+fn start_scan(engine: &Arc<Engine>) -> Receiver<Result<Scan>> {
+    let (tx, rx) = mpsc::channel();
+    let engine = engine.clone();
+    thread::spawn(move || {
+        // The receiver is gone when the interface no longer wants this result.
+        let _ = tx.send(engine.scan(true));
+    });
+    rx
+}
+
+fn finished(rx: &Receiver<Result<Scan>>) -> Option<Result<Scan>> {
+    match rx.try_recv() {
+        Ok(result) => Some(result),
+        Err(TryRecvError::Empty) => None,
+        Err(TryRecvError::Disconnected) => Some(Err("scan failed".into())),
+    }
+}
+
+/// Handlers, unlike ignored signals, are not inherited by the programs we start.
+struct Signals {
+    stop: Arc<AtomicBool>,
+    /// Typed on the terminal while an application runs, meant for it.
+    interrupt: Arc<AtomicBool>,
+}
+
+impl Signals {
+    fn register() -> io::Result<Self> {
+        let s = Self {
+            stop: Arc::default(),
+            interrupt: Arc::default(),
+        };
+        for signal in [SIGTERM, SIGHUP] {
+            flag::register(signal, s.stop.clone())?;
+        }
+        for signal in [SIGINT, SIGQUIT] {
+            flag::register(signal, s.interrupt.clone())?;
+        }
+        Ok(s)
+    }
+}
+
+/// Owns the terminal; gives it back when dropped, whatever the reason.
+struct Screen {
+    terminal: DefaultTerminal,
+    /// State found at startup, in which applications are started too.
+    original: Termios,
+}
+
+impl Screen {
+    fn enter() -> io::Result<Self> {
+        let original = tcgetattr(io::stdin())?;
+        // Also installs a panic hook that restores the terminal.
+        let terminal = ratatui::try_init()?;
+        execute!(io::stdout(), EnableBracketedPaste)?;
+        Ok(Self { terminal, original })
+    }
+
+    fn leave(&mut self) -> io::Result<()> {
+        disable_raw_mode()?;
+        execute!(
+            io::stdout(),
+            DisableBracketedPaste,
+            LeaveAlternateScreen,
+            Show
+        )?;
+        tcsetattr(io::stdin(), OptionalActions::Now, &self.original)?;
+        Ok(())
+    }
+
+    /// Repairs what an application may have left behind.
+    fn recover(&self, killed: bool) -> io::Result<()> {
+        tcsetattr(io::stdin(), OptionalActions::Now, &self.original)?;
+        // Late answers from the terminal and keys typed too much.
+        tcflush(io::stdin(), QueueSelector::IFlush)?;
+        let mut out = io::stdout().lock();
+        if killed {
+            out.write_all(b"\x1b[?1049l")?;
+        }
+        // Mouse, focus and paste reports, key modes, attributes, cursor.
+        out.write_all(
+            b"\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1004l\x1b[?1005l\x1b[?1006l\x1b[?1015l\
+              \x1b[?2004l\x1b[?1l\x1b>\x1b[=0u\x1b[0m\x1b[?25h",
+        )?;
+        out.flush()
+    }
+
+    fn resume(&mut self) -> io::Result<()> {
+        enable_raw_mode()?;
+        execute!(io::stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+        // `clear` asks the terminal for the cursor position, and fails when the
+        // answer is late. This clears as well, without a question.
+        let size = self.terminal.size()?;
+        self.terminal.resize((Position::ORIGIN, size).into())
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = self.leave();
+    }
+}

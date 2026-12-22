@@ -8,7 +8,7 @@ use tuiverse_core::{
 };
 
 use crate::{
-    App,
+    engine::Engine,
     lang::{Lang, Text, pair, t},
     report::{self, Fields},
 };
@@ -33,7 +33,7 @@ struct Manager {
     supported: bool,
 }
 
-pub fn run(app: &App, inventory: &Inventory, json: bool) -> String {
+pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
     let lang = app.lang;
     let l = |k| t(lang, k);
     let os = os_release();

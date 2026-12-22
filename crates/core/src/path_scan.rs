@@ -40,17 +40,20 @@ pub fn search_dirs(
     path_var: Option<&OsStr>,
     home: Option<&Path>,
     extra: &[PathBuf],
+    standard: bool,
 ) -> (Vec<SearchDir>, Vec<PathIssue>) {
     let mut dirs: Vec<SearchDir> = Vec::new();
     let mut issues = Vec::new();
     let mut seen = HashSet::new();
     let from_path = path_var.map(std::env::split_paths).into_iter().flatten();
-    let known = WELL_KNOWN
-        .iter()
-        .filter_map(|d| match Path::new(d).is_absolute() {
-            true => Some(PathBuf::from(d)),
-            false => home.map(|h| h.join(d)),
-        });
+    let known =
+        WELL_KNOWN
+            .iter()
+            .filter(|_| standard)
+            .filter_map(|d| match Path::new(d).is_absolute() {
+                true => Some(PathBuf::from(d)),
+                false => home.map(|h| h.join(d)),
+            });
     let all = from_path
         .map(|p| (p, true, true))
         .chain(extra.iter().map(|p| (p.clone(), false, true)))
@@ -159,15 +162,11 @@ mod tests {
             &root.join("none"),
         ])
         .unwrap();
-        let (dirs, issues) = search_dirs(Some(&path), None, &[]);
+        let (dirs, issues) = search_dirs(Some(&path), None, &[], false);
         assert!(issues.contains(&PathIssue::Relative("rel".into())));
         assert!(issues.contains(&PathIssue::Missing(root.join("none"))));
 
-        let ours: Vec<_> = dirs
-            .into_iter()
-            .filter(|d| d.path.starts_with(&root))
-            .collect();
-        let found = executables(&ours);
+        let found = executables(&dirs);
         assert_eq!(found.len(), 2, "{found:?}");
         assert_eq!(found[0].shadowed_by, None);
         assert_eq!(found[1].shadowed_by, Some(a.join("tool")));

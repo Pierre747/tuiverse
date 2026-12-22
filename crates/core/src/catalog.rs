@@ -136,6 +136,10 @@ impl Catalog {
             .find(|e| e.commands.iter().any(|c| c == command))
     }
 
+    pub fn get(&self, id: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.id == id)
+    }
+
     /// Mere homonym, for programs no package owns.
     pub fn find_command(&self, command: &str) -> Option<&Entry> {
         self.by_command

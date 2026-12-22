@@ -44,11 +44,15 @@ macro_rules! texts {
 }
 
 texts! {
-    About: "Find out which terminal applications are installed, and where they come from",
-        "Trouve les applications terminal installées et indique d'où elles viennent";
+    About: "Find and start the terminal applications installed on this machine. Without a command, opens the interface",
+        "Trouve et lance les applications terminal installées sur cette machine. Sans commande, ouvre l'interface";
     CmdScan: "Analyse the system and print a summary", "Analyser le système et afficher un résumé";
     CmdList: "List detected applications", "Lister les applications détectées";
     CmdInfo: "Show everything known about an application", "Afficher tout ce qui est connu d'une application";
+    CmdLaunch: "Start an application", "Lancer une application";
+    ArgArgs: "Arguments given to the application", "Arguments transmis à l'application";
+    CmdFavorite: "Add an application to favorites", "Ajouter une application aux favoris";
+    CmdUnfavorite: "Remove an application from favorites", "Retirer une application des favoris";
     CmdDoctor: "Check the environment", "Vérifier l'environnement";
     CmdClassify: "Correct the classification of an application", "Corriger le classement d'une application";
     CmdHide: "Hide an application from lists", "Masquer une application dans les listes";
@@ -130,6 +134,56 @@ texts! {
     RepositoriesUnavailable: "repository list unavailable", "liste des dépôts indisponible";
     UnreadableEntry: "unreadable package entry", "entrée de paquet illisible";
     CacheNotSaved: "analysis cache not saved", "cache d'analyse non enregistré";
+    NeedsTerminal: "the interface needs a terminal; see `tuiverse --help` for commands", "l'interface a besoin d'un terminal ; voir « tuiverse --help » pour les commandes";
+
+    FilterApps: "Applications", "Applications";
+    FilterFavorites: "Favorites", "Favoris";
+    FilterRecent: "Recent", "Récentes";
+    FilterOutside: "Not in catalog", "Hors catalogue";
+    FilterHidden: "Hidden", "Masquées";
+    FilterAll: "All programs", "Tous les programmes";
+    SortName: "name", "nom";
+    SortRecent: "last launch", "dernier lancement";
+    SortSize: "package size", "taille du paquet";
+    SortCategory: "category", "catégorie";
+    SortInstalled: "install date", "date d'installation";
+    SortedBy: "sorted by", "tri par";
+    Relevance: "relevance", "pertinence";
+    Scanning: "scanning…", "analyse en cours…";
+    EmptyFavorites: "No favorite yet. Press f on an application.", "Aucun favori. Appuyez sur f sur une application.";
+    EmptyRecent: "Nothing launched yet.", "Rien n'a encore été lancé.";
+    EmptySearch: "No match.", "Aucun résultat.";
+    LastLaunch: "Last launch", "Dernier lancement";
+    KeyLaunch: "launch", "lancer";
+    KeySearch: "search", "rechercher";
+    KeyFavorite: "favorite", "favori";
+    KeyHelp: "help", "aide";
+    KeyQuit: "quit", "quitter";
+    KeyBack: "back", "retour";
+    KeyMove: "move", "se déplacer";
+    KeyEnds: "first, last", "première, dernière";
+    KeyPage: "previous, next page", "page précédente, suivante";
+    KeyDetails: "details, list", "fiche, liste";
+    KeyLaunchWith: "launch with arguments or in another directory", "lancer avec des arguments ou dans un autre répertoire";
+    KeyFilter: "next, previous view", "vue suivante, précédente";
+    KeySort: "change sort order", "changer le tri";
+    KeyClassify: "correct the type", "corriger le type";
+    KeyHide: "hide or show again", "masquer ou réafficher";
+    KeyRefresh: "scan again", "relancer l'analyse";
+    KeySuspend: "suspend TUIverse", "suspendre TUIverse";
+    KeyNextField: "next field", "champ suivant";
+    KeyChoose: "choose", "choisir";
+    Program: "Program", "Programme";
+    Arguments: "Arguments", "Arguments";
+    Directory: "Directory", "Répertoire";
+    UnclosedQuote: "a quote is not closed", "un guillemet n'est pas fermé";
+    NotDirectory: "not a directory", "ce n'est pas un répertoire";
+    Automatic: "automatic", "automatique";
+    Exited: "exit code", "code de sortie";
+    Killed: "ended by signal", "terminé par le signal";
+    LaunchFailed: "launch failed", "échec du lancement";
+    PressEnter: "Press Enter to go back to TUIverse.", "Appuyez sur Entrée pour revenir à TUIverse.";
+    TooSmall: "Terminal too small", "Terminal trop petit";
     NoHome: "HOME is not set to an absolute path", "HOME n'est pas défini avec un chemin absolu";
 }
 

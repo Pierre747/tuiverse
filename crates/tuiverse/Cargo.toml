@@ -8,15 +8,21 @@ license.workspace = true
 
 [dependencies]
 clap.workspace = true
+nucleo-matcher.workspace = true
+ratatui.workspace = true
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+signal-hook.workspace = true
 tuiverse-adapters.workspace = true
 tuiverse-core.workspace = true
 unicode-width.workspace = true
 
 [dev-dependencies]
+portable-pty.workspace = true
+rustix = { workspace = true, features = ["pty"] }
 tempfile.workspace = true
+vt100.workspace = true
 
 [lints]
 workspace = true

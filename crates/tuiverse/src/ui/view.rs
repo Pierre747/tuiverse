@@ -1,0 +1,632 @@
+//! Drawing. Reads the state, and only writes sizes and scroll limits back.
+
+use std::env;
+
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, Clear, Paragraph},
+};
+use tuiverse_core::{
+    model::{AppId, Confidence, Interface},
+    store::Colors,
+    text::printable,
+};
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+use super::state::{Filter, Form, Item, Popup, State, TYPES};
+use crate::{
+    lang::{Lang, Text, confidence, evidence, interface, pair, t},
+    report,
+};
+
+/// From this width, list and details are side by side.
+const WIDE: u16 = 100;
+
+pub struct Theme {
+    base: Style,
+    accent: Style,
+    dim: Style,
+    good: Style,
+    warn: Style,
+    selected: Style,
+    star: &'static str,
+}
+
+impl Theme {
+    pub fn new(colors: Colors) -> Self {
+        // https://no-color.org
+        let none = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
+        let mut theme = Self::with(if none { Colors::None } else { colors });
+        if env::var("TERM").is_ok_and(|t| t == "linux") {
+            theme.star = "*";
+        }
+        theme
+    }
+
+    fn with(colors: Colors) -> Self {
+        // Palette of 256 colors: works nearly everywhere, unlike 24-bit colors.
+        let base = match colors {
+            Colors::Dark => Style::new().fg(Color::Indexed(252)).bg(Color::Indexed(234)),
+            _ => Style::new(),
+        };
+        let star = "★";
+        if colors == Colors::None {
+            return Self {
+                base,
+                accent: Style::new().bold(),
+                dim: Style::new(),
+                good: Style::new(),
+                warn: Style::new().bold(),
+                selected: Style::new().add_modifier(Modifier::REVERSED),
+                star,
+            };
+        }
+        let fg = |n| Style::new().fg(Color::Indexed(n));
+        Self {
+            base,
+            accent: fg(141),
+            dim: fg(246),
+            good: fg(114),
+            warn: fg(215),
+            selected: Style::new()
+                .fg(Color::Indexed(231))
+                .bg(Color::Indexed(60))
+                .bold(),
+            star,
+        }
+    }
+}
+
+pub fn draw(f: &mut Frame, s: &mut State, th: &Theme) {
+    let area = f.area();
+    f.render_widget(Block::new().style(th.base), area);
+    if area.width < 30 || area.height < 8 {
+        f.render_widget(Paragraph::new(t(s.lang, Text::TooSmall)), area);
+        return;
+    }
+    let [tabs, search, _, body, footer] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Length(1),
+        Constraint::Min(1),
+        Constraint::Length(1),
+    ])
+    .areas(area.inner(ratatui::layout::Margin::new(1, 0)));
+
+    f.render_widget(tab_line(s, th, tabs.width), tabs);
+    draw_search(f, s, th, search);
+    let list = if area.width >= WIDE {
+        let [list, _, details] = Layout::horizontal([
+            Constraint::Percentage(50),
+            Constraint::Length(2),
+            Constraint::Min(1),
+        ])
+        .areas(body);
+        draw_details(f, s, th, details);
+        Some(list)
+    } else if s.reading {
+        draw_details(f, s, th, body);
+        None
+    } else {
+        Some(body)
+    };
+    if let Some(list) = list {
+        draw_list(f, s, th, list);
+    }
+    f.render_widget(footer_line(s, th), footer);
+    match &s.popup {
+        Some(Popup::Help) => draw_help(f, s.lang, th),
+        Some(Popup::Classify(_, i)) => {
+            let lines = TYPES.iter().enumerate().map(|(n, k)| {
+                let label = k.map_or(t(s.lang, Text::Automatic), |k| interface(s.lang, k));
+                let style = if n == *i { th.selected } else { Style::new() };
+                Line::styled(format!(" {label} "), style)
+            });
+            popup(f, th, t(s.lang, Text::KeyClassify), lines.collect(), 34);
+        }
+        Some(Popup::Launch(form)) => draw_form(f, s.lang, th, form),
+        None => {}
+    }
+}
+
+fn tab_line(s: &State, th: &Theme, width: u16) -> Line<'static> {
+    let count = |f: Filter| s.items.iter().filter(|i| f.accepts(i)).count();
+    let tab = |f: Filter| {
+        let text = format!("{} {}", t(s.lang, f.label()), count(f));
+        let style = if f == s.filter {
+            th.accent.bold().underlined()
+        } else {
+            th.dim
+        };
+        Span::styled(text, style)
+    };
+    let all: Vec<Span> = Filter::LIST.into_iter().map(tab).collect();
+    let needed: usize = all.iter().map(|s| s.width() + 3).sum();
+    let mut line = vec![];
+    // The brand first, tabs if they fit, else only the current one.
+    if needed + 11 <= width as usize {
+        line.extend([Span::styled("TUIverse", th.accent.bold()), "   ".into()]);
+    }
+    if needed <= width as usize + 3 {
+        for tab in all {
+            line.extend([tab, "   ".into()]);
+        }
+    } else {
+        line.extend(["‹ ".into(), tab(s.filter), " ›".into()]);
+    }
+    Line::from(line)
+}
+
+fn draw_search(f: &mut Frame, s: &State, th: &Theme, area: Rect) {
+    let query = printable(&s.query.0);
+    let sort = match (s.query.0.trim().is_empty(), s.filter) {
+        (false, _) => Text::Relevance,
+        (true, Filter::Recent) => Text::SortRecent,
+        _ => s.sort.label(),
+    };
+    let mut right = format!("{} {}", t(s.lang, Text::SortedBy), t(s.lang, sort));
+    if s.scanning {
+        right = format!("{} {right}", t(s.lang, Text::Scanning));
+    }
+    let left = if s.searching || !query.is_empty() {
+        let style = if s.searching { th.accent } else { th.dim };
+        let room = (area.width as usize).saturating_sub(3);
+        let shown = tail(&query, room);
+        if s.searching {
+            let x = area.x + 2 + shown.width() as u16;
+            f.set_cursor_position((x.min(area.right() - 1), area.y));
+        }
+        Line::from(vec![Span::styled("/ ", style), shown.into()])
+    } else {
+        Line::styled(format!("/ {}", t(s.lang, Text::KeySearch)), th.dim)
+    };
+    let free = (area.width as usize).saturating_sub(left.width() + 2);
+    f.render_widget(left, area);
+    if right.width() <= free {
+        f.render_widget(Line::styled(right, th.dim).right_aligned(), area);
+    }
+}
+
+fn draw_list(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
+    s.page = area.height as usize;
+    if s.visible.is_empty() {
+        f.render_widget(Paragraph::new(s.empty_text()).style(th.dim), area);
+        return;
+    }
+    // Keeps the selection in sight, with the neighbours it can have.
+    let height = area.height as usize;
+    let top = s
+        .cursor
+        .saturating_sub(height / 2)
+        .min(s.visible.len().saturating_sub(height));
+    let rows = s.visible.iter().enumerate().skip(top).take(height);
+    let lines: Vec<Line> = rows
+        .map(|(n, &i)| row(s.lang, &s.items[i], n == s.cursor, th, area.width as usize))
+        .collect();
+    f.render_widget(Paragraph::new(lines), area);
+}
+
+fn row(lang: Lang, i: &Item, selected: bool, th: &Theme, width: usize) -> Line<'static> {
+    let c = &i.app.classification;
+    let plain = |style: Style| if selected { Style::new() } else { style };
+    let star = if i.app.favorite { th.star } else { " " };
+    let name = (width / 3).clamp(12, 24);
+    let mut spans = vec![
+        Span::styled(format!("{star} "), plain(th.warn)),
+        Span::raw(fit(&printable(&i.app.name), name)),
+        Span::styled(
+            format!(" {}", fit(interface(lang, c.interface), 9)),
+            plain(th.accent),
+        ),
+    ];
+    let mut used = 2 + name + 10;
+    // The description says more; the details show both.
+    if width >= used + 40 {
+        let style = match c.confidence {
+            Confidence::Confirmed | Confidence::Manual => th.good,
+            _ => th.dim,
+        };
+        spans.push(Span::styled(
+            fit(confidence(lang, c.confidence), 11),
+            plain(style),
+        ));
+        used += 11;
+    }
+    let rest = if i.description.is_empty() {
+        i.app.default_executable.display().to_string()
+    } else {
+        i.description.clone()
+    };
+    let rest = fit(&printable(&rest), width.saturating_sub(used));
+    spans.push(Span::styled(rest, plain(th.dim)));
+    let line = Line::from(spans);
+    if selected {
+        line.style(th.selected)
+    } else {
+        line
+    }
+}
+
+fn draw_details(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
+    let Some(item) = s.selected() else {
+        return;
+    };
+    let lines = details(s.lang, item, th, area.width as usize);
+    let max = (lines.len() as u16).saturating_sub(area.height);
+    s.detail_scroll = s.detail_scroll.min(max);
+    f.render_widget(Paragraph::new(lines).scroll((s.detail_scroll, 0)), area);
+}
+
+fn details(lang: Lang, i: &Item, th: &Theme, width: usize) -> Vec<Line<'static>> {
+    let l = |k| t(lang, k);
+    let a = &i.app;
+    let c = &a.classification;
+    let mut out = vec![Line::styled(printable(&a.name), th.accent.bold())];
+    let mut text = |s: &str, style: Style| {
+        out.extend(
+            wrap(&printable(s), width)
+                .into_iter()
+                .map(|w| Line::styled(w, style)),
+        );
+    };
+    text(&i.description, Style::new());
+    text("", Style::new());
+    let kind = format!(
+        "{} ({})",
+        interface(lang, c.interface),
+        confidence(lang, c.confidence)
+    );
+    text(&pair(lang, l(Text::Type), kind), Style::new());
+    for e in &c.evidence {
+        text(&format!("· {}", evidence(lang, e)), th.dim);
+    }
+    if let Some(at) = i.last_launch {
+        text(
+            &pair(lang, l(Text::LastLaunch), report::date(at as i64)),
+            Style::new(),
+        );
+    }
+    if !a.categories.is_empty() {
+        text(
+            &pair(lang, l(Text::Categories), a.categories.join(", ")),
+            Style::new(),
+        );
+    }
+    if let Some(h) = &a.homepage {
+        text(&pair(lang, l(Text::Homepage), h), Style::new());
+    }
+    for (n, copy) in a.installations.iter().enumerate() {
+        text("", Style::new());
+        let title = match a.installations.len() {
+            1 => l(Text::Installation).to_owned(),
+            _ => format!("{} {}", l(Text::Installation), n + 1),
+        };
+        text(&title, th.accent);
+        match &copy.package {
+            Some(p) => {
+                text(
+                    &pair(lang, l(Text::Package), report::short_origin(lang, p)),
+                    Style::new(),
+                );
+                let version = p.version.as_deref().unwrap_or(l(Text::Unknown));
+                text(&pair(lang, l(Text::Version), version), Style::new());
+                if !p.licenses.is_empty() {
+                    text(
+                        &pair(lang, l(Text::License), p.licenses.join(", ")),
+                        Style::new(),
+                    );
+                }
+                if let Some(size) = p.installed_size {
+                    text(
+                        &pair(lang, l(Text::Size), report::size(lang, size)),
+                        Style::new(),
+                    );
+                }
+                if let Some(at) = p.installed_at {
+                    text(
+                        &pair(lang, l(Text::InstalledOn), report::date(at)),
+                        Style::new(),
+                    );
+                }
+            }
+            None => text(
+                &pair(lang, l(Text::Package), l(Text::Unmanaged)),
+                Style::new(),
+            ),
+        }
+        for e in &copy.executables {
+            text(&format!("· {}", report::executable(lang, e)), th.dim);
+        }
+    }
+    if let AppId::Catalog(_) = a.id {
+    } else if c.interface == Interface::Unknown && c.evidence.is_empty() {
+        text(&pair(lang, l(Text::Why), l(Text::NoEvidence)), th.dim);
+    }
+    out
+}
+
+fn footer_line(s: &State, th: &Theme) -> Line<'static> {
+    if let Some(m) = &s.message {
+        return Line::styled(printable(m), th.warn);
+    }
+    let hints: &[(&str, Text)] = match (&s.popup, s.searching, s.reading) {
+        (Some(Popup::Launch(_)), ..) => &[
+            ("Enter", Text::KeyLaunch),
+            ("Tab", Text::KeyNextField),
+            ("Esc", Text::KeyBack),
+        ],
+        (Some(Popup::Help), ..) => &[("Esc", Text::KeyBack)],
+        (Some(_), ..) => &[("Enter", Text::KeyChoose), ("Esc", Text::KeyBack)],
+        (_, true, _) => &[
+            ("Enter", Text::KeyLaunch),
+            ("↑↓", Text::KeyMove),
+            ("Esc", Text::KeyBack),
+        ],
+        (_, _, true) => &[
+            ("Enter", Text::KeyLaunch),
+            ("j k", Text::KeyMove),
+            ("h", Text::KeyBack),
+        ],
+        _ => &[
+            ("Enter", Text::KeyLaunch),
+            ("/", Text::KeySearch),
+            ("f", Text::KeyFavorite),
+            ("?", Text::KeyHelp),
+            ("q", Text::KeyQuit),
+        ],
+    };
+    let spans = hints.iter().flat_map(|(key, text)| {
+        [
+            Span::styled(key_name(s.lang, key), th.accent),
+            Span::styled(format!(" {}  ", t(s.lang, *text)), th.dim),
+        ]
+    });
+    Line::from_iter(spans)
+}
+
+fn key_name(lang: Lang, key: &'static str) -> &'static str {
+    match (lang, key) {
+        (Lang::Fr, "Enter") => "Entrée",
+        (Lang::Fr, "Esc") => "Échap",
+        _ => key,
+    }
+}
+
+fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
+    let keys = [
+        ("Enter", Text::KeyLaunch),
+        ("a", Text::KeyLaunchWith),
+        ("/", Text::KeySearch),
+        ("j k ↑ ↓", Text::KeyMove),
+        ("g G", Text::KeyEnds),
+        ("PgUp PgDn", Text::KeyPage),
+        ("l h → ←", Text::KeyDetails),
+        ("Tab S-Tab", Text::KeyFilter),
+        ("s", Text::KeySort),
+        ("f", Text::KeyFavorite),
+        ("c", Text::KeyClassify),
+        ("x", Text::KeyHide),
+        ("r", Text::KeyRefresh),
+        ("Ctrl-Z", Text::KeySuspend),
+        ("Esc", Text::KeyBack),
+        ("q", Text::KeyQuit),
+    ];
+    let lines = keys.into_iter().map(|(key, text)| {
+        Line::from(vec![
+            Span::styled(fit(key_name(lang, key), 11), th.accent),
+            t(lang, text).into(),
+        ])
+    });
+    popup(f, th, t(lang, Text::KeyHelp), lines.collect(), 72);
+}
+
+fn draw_form(f: &mut Frame, lang: Lang, th: &Theme, form: &Form) {
+    let program = printable(&form.programs[form.program].display().to_string());
+    let program = match form.programs.len() {
+        1 => program,
+        n => format!("{program}  ‹{}/{n}›", form.program + 1),
+    };
+    let fields = [
+        (Text::Program, program),
+        (Text::Arguments, printable(&form.args.0)),
+        (Text::Directory, printable(&form.dir.0)),
+    ];
+    let labels = fields.each_ref().map(|(k, _)| t(lang, *k).width());
+    let label = labels.into_iter().max().unwrap_or(0) + 2;
+    let width = 76.min(f.area().width);
+    let room = (width as usize).saturating_sub(label + 5);
+    let mut lines: Vec<Line> = Vec::new();
+    let mut cursor = None;
+    for (n, (key, value)) in fields.iter().enumerate() {
+        let active = n == form.field;
+        let shown = tail(value, room);
+        if active && n > 0 {
+            cursor = Some((label + shown.width(), n));
+        }
+        let style = if active { th.accent.bold() } else { th.dim };
+        let value = match active && n == 0 {
+            true => Span::styled(shown, th.selected),
+            false => Span::raw(shown),
+        };
+        lines.push(Line::from(vec![
+            Span::styled(fit(t(lang, *key), label), style),
+            value,
+        ]));
+    }
+    let error = form.error.map(|e| t(lang, e)).unwrap_or_default();
+    lines.push(Line::styled(error, th.warn));
+    let inside = popup(f, th, t(lang, Text::KeyLaunch), lines, width);
+    if let Some((x, y)) = cursor {
+        let at = (inside.x + x as u16, inside.y + y as u16);
+        f.set_cursor_position((at.0.min(inside.right().saturating_sub(1)), at.1));
+    }
+}
+
+/// Centered box; returns its inside.
+fn popup(f: &mut Frame, th: &Theme, title: &str, lines: Vec<Line>, width: u16) -> Rect {
+    let area = f.area();
+    let (w, h) = (
+        width.min(area.width),
+        (lines.len() as u16 + 2).min(area.height),
+    );
+    let rect = Rect::new((area.width - w) / 2, (area.height - h) / 2, w, h);
+    let block = Block::bordered()
+        .title(format!(" {title} "))
+        .border_style(th.accent)
+        .style(th.base)
+        .padding(ratatui::widgets::Padding::horizontal(1));
+    let inside = block.inner(rect);
+    f.render_widget(Clear, rect);
+    f.render_widget(Paragraph::new(lines).block(block), rect);
+    inside
+}
+
+/// Exactly `width` columns: cut with an ellipsis, or padded.
+fn fit(s: &str, width: usize) -> String {
+    if s.width() <= width {
+        return format!("{s}{}", " ".repeat(width - s.width()));
+    }
+    let mut out = String::new();
+    let mut used = 0;
+    for c in s.chars() {
+        let w = c.width().unwrap_or(0);
+        if used + w + 1 > width {
+            break;
+        }
+        out.push(c);
+        used += w;
+    }
+    if used < width {
+        out.push('…');
+        used += 1;
+    }
+    out.push_str(&" ".repeat(width.saturating_sub(used)));
+    out
+}
+
+/// The end of the text, which is where it is edited.
+fn tail(s: &str, width: usize) -> String {
+    let mut start = s.len();
+    let mut used = 0;
+    for (i, c) in s.char_indices().rev() {
+        used += c.width().unwrap_or(0);
+        if used > width {
+            break;
+        }
+        start = i;
+    }
+    s[start..].to_owned()
+}
+
+/// Word wrap; words longer than a line are cut.
+fn wrap(s: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines = vec![String::new()];
+    let mut used = 0;
+    for word in s.split(' ') {
+        let w = word.width();
+        if used > 0 && used + 1 + w > width {
+            lines.push(String::new());
+            used = 0;
+        } else if used > 0 {
+            lines.last_mut().expect("never empty").push(' ');
+            used += 1;
+        }
+        for c in word.chars() {
+            let cw = c.width().unwrap_or(0);
+            if used + cw > width {
+                lines.push(String::new());
+                used = 0;
+            }
+            lines.last_mut().expect("never empty").push(c);
+            used += cw;
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use ratatui::{Terminal, backend::TestBackend};
+
+    use super::super::state::tests::{press, state};
+    use super::*;
+
+    fn render(s: &mut State, w: u16, h: u16) -> String {
+        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let theme = Theme::with(Colors::None);
+        term.draw(|f| draw(f, s, &theme)).unwrap();
+        term.backend().to_string()
+    }
+
+    #[test]
+    fn eighty_columns() {
+        let mut s = state();
+        let out = render(&mut s, 80, 24);
+        assert!(out.contains("Applications 4"), "{out}");
+        assert!(out.contains("btop") && out.contains("Moniteur"), "{out}");
+        assert!(out.contains("Entrée lancer"), "{out}");
+        assert!(!out.contains("Installation"), "{out}");
+        press(&mut s, "l");
+        let out = render(&mut s, 80, 24);
+        assert!(
+            out.contains("Installation") && !out.contains("gitui"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn wide_shows_both() {
+        let out = render(&mut state(), 120, 30);
+        assert!(out.contains("TUIverse") && out.contains("Installation") && out.contains("gitui"));
+    }
+
+    #[test]
+    fn any_size_and_any_popup() {
+        for keys in ["", "?", "c", "a", "/gi", "l", "/zzz", "\t"] {
+            let mut s = state();
+            press(&mut s, keys);
+            for w in [1, 5, 29, 30, 31, 60, 99, 100, 200] {
+                for h in [1, 7, 8, 12, 50] {
+                    render(&mut s, w, h);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn help_fits_in_eighty_by_twenty_four() {
+        for lang in [Lang::Fr, Lang::En] {
+            let mut s = state();
+            s.lang = lang;
+            press(&mut s, "?");
+            let out = render(&mut s, 80, 24);
+            assert!(
+                out.contains("Ctrl-Z") && out.contains(t(lang, Text::KeyQuit)),
+                "{out}"
+            );
+            assert!(out.contains(t(lang, Text::KeyLaunchWith)), "{out}");
+        }
+    }
+
+    #[test]
+    fn selection_is_always_on_screen() {
+        let mut s = state();
+        press(&mut s, "G");
+        assert!(render(&mut s, 60, 8).contains("watch"));
+    }
+
+    #[test]
+    fn widths() {
+        assert_eq!(fit("abc", 5), "abc  ");
+        assert_eq!(fit("abcdef", 4), "abc…");
+        assert_eq!(fit("日本語", 4).width(), 4);
+        assert_eq!(fit("a", 0), "");
+        assert_eq!(tail("abcdef", 3), "def");
+        assert_eq!(wrap("un deux trois", 7), ["un deux", "trois"]);
+        assert_eq!(wrap("abcdefgh", 3), ["abc", "def", "gh"]);
+    }
+}

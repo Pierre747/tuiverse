@@ -1,11 +1,14 @@
 //! Data model. "Unknown" is always an explicit value, never a guess.
 
-use std::{fmt, path::PathBuf};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
 /// What the user sees as one line: a program, however many times it is installed.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Application {
     pub id: AppId,
     pub name: String,
@@ -14,8 +17,26 @@ pub struct Application {
     pub homepage: Option<String>,
     pub classification: Classification,
     pub hidden: bool,
+    pub favorite: bool,
+    /// What starts when nothing more precise is asked for.
+    pub default_executable: PathBuf,
     /// Never empty. The copy the `PATH` selects comes first.
     pub installations: Vec<Installation>,
+}
+
+impl Application {
+    pub fn executables(&self) -> impl Iterator<Item = &Executable> {
+        self.installations.iter().flat_map(|i| &i.executables)
+    }
+
+    /// Package of the copy that comes first.
+    pub fn package(&self) -> Option<&Package> {
+        self.installations.first()?.package.as_ref()
+    }
+
+    pub fn owns(&self, path: &Path) -> bool {
+        self.executables().any(|e| e.path == path)
+    }
 }
 
 /// Stable key, also used in `library.toml`.
@@ -53,11 +74,31 @@ impl Serialize for AppId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+impl<'de> Deserialize<'de> for AppId {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        Ok(match s.split_once(':') {
+            None => Self::Catalog(s),
+            Some(("path", p)) => Self::Path(p.into()),
+            Some((manager, rest)) => {
+                let (package, command) = rest
+                    .split_once('/')
+                    .ok_or_else(|| serde::de::Error::custom("identifier without command"))?;
+                Self::Package {
+                    manager: ManagerId(manager.into()),
+                    package: package.into(),
+                    command: command.into(),
+                }
+            }
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ManagerId(pub String);
 
 /// One concrete copy on disk.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Installation {
     /// `None`: no known package owns these files.
     pub package: Option<Package>,
@@ -74,7 +115,7 @@ impl Installation {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Executable {
     pub command: String,
     pub path: PathBuf,
@@ -87,7 +128,7 @@ pub struct Executable {
 }
 
 /// Package metadata as recorded by its manager.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Package {
     pub manager: ManagerId,
     pub name: String,
@@ -104,7 +145,7 @@ pub struct Package {
     pub installed_at: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "name", rename_all = "snake_case")]
 pub enum Repository {
     Known(String),
@@ -115,7 +156,7 @@ pub enum Repository {
 }
 
 /// Two independent axes: what the program is, and how sure we are.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Classification {
     pub interface: Interface,
     pub confidence: Confidence,
@@ -139,7 +180,7 @@ impl Interface {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
     Manual,
@@ -170,4 +211,25 @@ pub enum Evidence {
     TerminfoOnly,
     Script(String),
     Unreadable,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifiers_round_trip() {
+        for id in [
+            AppId::Catalog("lazygit".into()),
+            AppId::Path("/home/me/a:b/c".into()),
+            AppId::Package {
+                manager: ManagerId("pacman".into()),
+                package: "util-linux".into(),
+                command: "cfdisk".into(),
+            },
+        ] {
+            let json = serde_json::to_string(&id).unwrap();
+            assert_eq!(serde_json::from_str::<AppId>(&json).unwrap(), id);
+        }
+    }
 }

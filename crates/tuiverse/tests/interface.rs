@@ -1,0 +1,452 @@
+//! Drives the real binary in a pseudo-terminal, with programs written here.
+
+use std::{
+    fs,
+    io::{Read, Write},
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+
+use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+
+const BIN: &str = env!("CARGO_BIN_EXE_tuiverse");
+
+/// A home and a `PATH` of their own: nothing of the host is seen or changed.
+struct Sandbox(tempfile::TempDir);
+
+impl Sandbox {
+    fn new() -> Self {
+        let s = Self(tempfile::tempdir().unwrap());
+        fs::create_dir_all(s.path("bin")).unwrap();
+        fs::create_dir_all(s.path("config/tuiverse")).unwrap();
+        fs::write(
+            s.path("config/tuiverse/config.toml"),
+            "standard_paths = false\nlanguage = \"en\"\n",
+        )
+        .unwrap();
+        s
+    }
+
+    fn path(&self, p: &str) -> PathBuf {
+        self.0.path().canonicalize().unwrap().join(p)
+    }
+
+    fn env(&self) -> Vec<(&'static str, String)> {
+        let p = |n: &str| self.path(n).display().to_string();
+        vec![
+            ("HOME", p("")),
+            ("PATH", p("bin")),
+            ("TERM", "xterm-256color".into()),
+            ("XDG_CONFIG_HOME", p("config")),
+            ("XDG_DATA_HOME", p("data")),
+            ("XDG_DATA_DIRS", p("none")),
+            ("XDG_CACHE_HOME", p("cache")),
+            ("XDG_STATE_HOME", p("state")),
+            ("OUT", p("out")),
+        ]
+    }
+
+    fn cli(&self, args: &[&str]) -> std::process::Output {
+        let mut c = Command::new(BIN);
+        c.args(args).env_clear().envs(self.env()).output().unwrap()
+    }
+
+    /// Adds a script, declared as a terminal application.
+    fn program(&self, name: &str, body: &str) {
+        let path = self.path("bin").join(name);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let out = self.cli(&["add", path.to_str().unwrap()]);
+        assert!(out.status.success(), "{out:?}");
+    }
+
+    fn out(&self) -> String {
+        fs::read_to_string(self.path("out")).unwrap_or_default()
+    }
+
+    fn open(&self) -> Session {
+        self.start(&[BIN])
+    }
+
+    fn start(&self, command: &[&str]) -> Session {
+        let size = PtySize {
+            rows: 24,
+            cols: 90,
+            pixel_width: 0,
+            pixel_height: 0,
+        };
+        let pty = native_pty_system().openpty(size).unwrap();
+        let mut c = CommandBuilder::new(command[0]);
+        c.args(&command[1..]);
+        c.env_clear();
+        c.cwd(self.path(""));
+        for (k, v) in self.env() {
+            c.env(k, v);
+        }
+        let child = pty.slave.spawn_command(c).unwrap();
+        let screen = Arc::new(Mutex::new(vt100::Parser::new(24, 90, 0)));
+        let mut reader = pty.master.try_clone_reader().unwrap();
+        let parser = screen.clone();
+        thread::spawn(move || {
+            let mut buffer = [0; 4096];
+            while let Ok(n @ 1..) = reader.read(&mut buffer) {
+                parser.lock().unwrap().process(&buffer[..n]);
+            }
+        });
+        let writer = pty.master.take_writer().unwrap();
+        // The slave stays open so that the terminal can be examined afterwards.
+        Session {
+            child,
+            screen,
+            writer,
+            master: pty.master,
+            _slave: pty.slave,
+        }
+    }
+}
+
+struct Session {
+    child: Box<dyn Child + Send + Sync>,
+    screen: Arc<Mutex<vt100::Parser>>,
+    writer: Box<dyn Write + Send>,
+    master: Box<dyn MasterPty + Send>,
+    _slave: Box<dyn portable_pty::SlavePty + Send>,
+}
+
+impl Session {
+    fn text(&self) -> String {
+        self.screen.lock().unwrap().screen().contents()
+    }
+
+    /// `f` must release the screen before it returns.
+    fn wait(&self, what: &str, f: impl Fn() -> bool) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !f() {
+            assert!(Instant::now() < end, "timeout: {what}\n{}", self.text());
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn see(&self, text: &str) {
+        self.wait(text, || self.text().contains(text));
+    }
+
+    fn ready(&self) {
+        self.wait("interface", || {
+            let text = self.text();
+            text.contains("Enter launch") && !text.contains("scanning")
+        });
+    }
+
+    fn send(&mut self, keys: &str) {
+        self.writer.write_all(keys.as_bytes()).unwrap();
+        self.writer.flush().unwrap();
+    }
+
+    fn end(&mut self) {
+        let end = Instant::now() + Duration::from_secs(10);
+        while self.child.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < end, "still running\n{}", self.text());
+            thread::sleep(Duration::from_millis(10));
+        }
+        self.wait("normal screen", || !self.alternate());
+        self.assert_clean();
+    }
+
+    fn alternate(&self) -> bool {
+        self.screen.lock().unwrap().screen().alternate_screen()
+    }
+
+    /// Terminal as a shell expects to find it.
+    fn assert_clean(&self) {
+        let t = self.master.get_termios().unwrap();
+        let flags = format!("{:?}", t.local_flags);
+        assert!(
+            flags.contains("ICANON") && flags.contains("ECHO"),
+            "{flags}"
+        );
+        // Its last output may still be on the way.
+        self.wait("clean screen", || {
+            let p = self.screen.lock().unwrap();
+            let s = p.screen();
+            let modes = s.hide_cursor() || s.bracketed_paste() || s.application_cursor();
+            !modes && s.mouse_protocol_mode() == vt100::MouseProtocolMode::None
+        });
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+fn signal(pid: u32, name: &str) {
+    let ok = Command::new("kill").args([name, &pid.to_string()]).status();
+    assert!(ok.unwrap().success());
+}
+
+#[test]
+fn search_launch_and_come_back() {
+    let s = Sandbox::new();
+    // Reads a key itself: the interface must not steal it.
+    s.program(
+        "alpha",
+        "/usr/bin/stty -a >$OUT; echo ALPHA; read x; echo \"got=$x pwd=$PWD\" >>$OUT; exit 3",
+    );
+    s.program("beta", "echo BETA");
+    let mut t = s.open();
+    t.ready();
+    t.see("beta");
+    t.send("/alp\r");
+    t.see("ALPHA");
+    assert!(!t.alternate());
+    t.send("qxz\r");
+    t.see("exit code: 3");
+    let out = s.out();
+    assert!(out.contains("got=qxz"), "{out}");
+    assert!(
+        out.contains(
+            &format!("pwd={}", s.path("").display())
+                .trim_end_matches('/')
+                .to_owned()
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains(" icanon") && out.contains(" echo ") && out.contains("isig"),
+        "{out}"
+    );
+    t.send("\r");
+    t.ready_again();
+    t.send("q");
+    t.end();
+    let history = fs::read_to_string(s.path("state/tuiverse/history.jsonl")).unwrap();
+    assert!(history.contains("alpha") && history.lines().count() == 1);
+}
+
+impl Session {
+    fn ready_again(&self) {
+        self.wait("interface back", || self.alternate());
+        self.see("Enter launch");
+    }
+}
+
+#[test]
+fn quick_output_stays_readable_and_long_runs_return_at_once() {
+    let s = Sandbox::new();
+    s.program("quick", "echo READ-ME");
+    s.program("slow", "/usr/bin/sleep 1.2");
+    let mut t = s.open();
+    t.ready();
+    t.send("/quick\r");
+    t.see("Press Enter");
+    t.see("READ-ME");
+    t.send("\r");
+    t.ready_again();
+    t.send("/\x15slow\r");
+    t.wait("left", || !t.alternate());
+    t.ready_again();
+    t.send("q");
+    t.end();
+}
+
+#[test]
+fn terminal_is_repaired_after_a_crash() {
+    let s = Sandbox::new();
+    s.program(
+        "crash",
+        "/usr/bin/stty raw -echo; printf '\\033[?1049h\\033[?1000h\\033[?1006h\\033[?2004h\\033[?1h\\033[?25l'; kill -9 $$",
+    );
+    let mut t = s.open();
+    t.ready();
+    t.send("/crash\r");
+    t.see("ended by signal 9");
+    t.assert_clean();
+    assert!(!t.alternate());
+    t.send("\r");
+    t.ready_again();
+    t.send("q");
+    t.end();
+}
+
+#[test]
+fn interrupt_is_for_the_application() {
+    let s = Sandbox::new();
+    s.program(
+        "catch",
+        "trap 'echo CAUGHT; exit 0' INT; echo UP; while :; do /usr/bin/sleep 0.05; done",
+    );
+    let mut t = s.open();
+    t.ready();
+    t.send("/catch\r");
+    t.see("UP");
+    t.send("\x03");
+    t.see("CAUGHT");
+    // Under or over one second, the interface comes back.
+    t.send("\r");
+    t.ready_again();
+    t.send("\x03");
+    t.end();
+}
+
+#[test]
+fn termination_gives_the_terminal_back() {
+    let s = Sandbox::new();
+    s.program("alpha", "echo");
+    let mut t = s.open();
+    t.ready();
+    signal(t.child.process_id().unwrap(), "-TERM");
+    t.end();
+}
+
+#[test]
+fn suspend_from_a_shell_and_resume() {
+    let s = Sandbox::new();
+    s.program(
+        "app",
+        "echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
+    );
+    let mut t = s.start(&["/bin/bash", "--norc", "--noprofile", "-i"]);
+    t.send(&format!("PS1='$ '; {BIN}\r"));
+    t.ready();
+    // The interface itself.
+    t.send("\x1a");
+    t.see("Stopped");
+    assert!(!t.alternate());
+    t.send("fg\r");
+    t.ready_again();
+    // An application started from it: the shell gets both as one job.
+    t.send("/app\r");
+    t.see("RUNNING");
+    t.send("\x1a");
+    t.wait("second stop", || t.text().matches("Stopped").count() == 2);
+    t.send("fg\r");
+    thread::sleep(Duration::from_millis(200));
+    t.send("yes\r");
+    t.wait("resumed", || s.out().contains("resumed=yes"));
+    t.ready_again();
+    t.send("q");
+    t.wait("shell", || !t.alternate());
+    t.send("exit\r");
+    t.end();
+}
+
+#[test]
+fn launch_command_passes_arguments_untouched() {
+    let s = Sandbox::new();
+    s.program("args", "printf '%s|' \"$@\"; exit 7");
+    let out = s.cli(&["launch", "args", "--json", "$(id)", "a b", "--", ";"]);
+    assert_eq!(out.status.code(), Some(7), "{out:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "--json|$(id)|a b|--|;|"
+    );
+    assert!(!s.cli(&["launch", "missing"]).status.success());
+}
+
+#[test]
+fn favorites_are_shared_with_the_command_line() {
+    let s = Sandbox::new();
+    s.program("alpha", "echo");
+    s.program("beta", "echo");
+    let mut t = s.open();
+    t.ready();
+    t.send("jf");
+    t.see("Favorites 1");
+    t.send("q");
+    t.end();
+    let list = s.cli(&["list", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&list.stdout).unwrap();
+    let favorites: Vec<_> = v["applications"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["favorite"] == true)
+        .map(|a| a["name"].clone())
+        .collect();
+    assert_eq!(favorites, ["beta"]);
+    assert!(s.cli(&["unfavorite", "beta"]).status.success());
+}
+
+#[test]
+fn without_a_terminal_it_says_so() {
+    let s = Sandbox::new();
+    let out = s.cli(&[]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("needs a terminal"));
+    assert!(!Path::new(&s.path("state")).exists());
+}
+
+#[test]
+fn resizing_redraws() {
+    let s = Sandbox::new();
+    s.program("alpha", "echo");
+    let t = s.open();
+    t.ready();
+    assert!(!t.text().contains("Installation"));
+    let size = PtySize {
+        rows: 30,
+        cols: 120,
+        pixel_width: 0,
+        pixel_height: 0,
+    };
+    t.screen.lock().unwrap().screen_mut().set_size(30, 120);
+    t.master.resize(size).unwrap();
+    t.see("Installation");
+}
+
+/// No controlling terminal here, so no signal either: the worst case.
+#[test]
+fn closing_the_window_ends_it() {
+    use rustix::{
+        pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt},
+        termios::{Winsize, tcsetwinsize},
+    };
+    let s = Sandbox::new();
+    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC).unwrap();
+    grantpt(&master).unwrap();
+    unlockpt(&master).unwrap();
+    let size = Winsize {
+        ws_row: 24,
+        ws_col: 80,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    tcsetwinsize(&master, size).unwrap();
+    let name = ptsname(&master, Vec::new()).unwrap();
+    let slave = fs::File::options()
+        .read(true)
+        .write(true)
+        .open(name.to_str().unwrap())
+        .unwrap();
+    let mut command = Command::new(BIN);
+    command
+        .env_clear()
+        .envs(s.env())
+        .stdin(slave.try_clone().unwrap())
+        .stdout(slave.try_clone().unwrap())
+        .stderr(slave);
+    let mut child = command.spawn().unwrap();
+    drop(command);
+    let mut master = fs::File::from(master);
+    let mut seen = Vec::new();
+    while !String::from_utf8_lossy(&seen).contains("launch") {
+        let mut buffer = [0; 4096];
+        let n = master.read(&mut buffer).unwrap();
+        seen.extend_from_slice(&buffer[..n]);
+    }
+    drop(master);
+    let end = Instant::now() + Duration::from_secs(5);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > end {
+            child.kill().unwrap();
+            panic!("still running without a terminal");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+}

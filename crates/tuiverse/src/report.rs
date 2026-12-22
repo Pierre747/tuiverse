@@ -1,13 +1,16 @@
 //! Text and JSON output. Everything read from the system goes through
 //! [`printable`] before it reaches the terminal.
 
-use std::{fmt::Write, time::SystemTime};
+use std::fmt::Write;
 
 use serde::Serialize;
 use tuiverse_core::{model::*, text::printable};
 use unicode_width::UnicodeWidthStr;
 
-use crate::lang::{Lang, Text, confidence, evidence, interface, pair, t};
+use crate::{
+    engine::now,
+    lang::{Lang, Text, confidence, evidence, interface, pair, t},
+};
 
 /// Raised when a field changes meaning or disappears, not when one is added.
 const JSON_SCHEMA: u32 = 1;
@@ -21,9 +24,7 @@ struct Envelope<T> {
 }
 
 pub fn json<T: Serialize>(body: T) -> String {
-    let generated_at = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
+    let generated_at = now();
     let mut s = serde_json::to_string_pretty(&Envelope {
         schema: JSON_SCHEMA,
         generated_at,
@@ -99,7 +100,7 @@ fn table<const N: usize>(rows: &[[String; N]]) -> String {
     out
 }
 
-fn short_origin(lang: Lang, p: &Package) -> String {
+pub fn short_origin(lang: Lang, p: &Package) -> String {
     match &p.repository {
         Repository::Known(r) => format!("{} {r}/{}", p.manager.0, p.name),
         Repository::Foreign => {
@@ -137,13 +138,13 @@ pub fn summary(lang: Lang, apps: &[&Application], examined: usize) -> String {
     f.render(0)
 }
 
-pub fn info(lang: Lang, a: &Application) -> String {
+pub fn info(lang: Lang, a: &Application, description: Option<&str>) -> String {
     let l = |k| t(lang, k);
     let c = &a.classification;
     let mut out = format!("{}\n", printable(&a.name));
     let mut f = Fields::new();
     f.add(l(Text::Identifier), a.id.to_string());
-    f.add_opt(l(Text::Description), a.description.clone());
+    f.add_opt(l(Text::Description), description.map(str::to_owned));
     f.add(
         l(Text::Type),
         format!(
@@ -208,7 +209,7 @@ fn package(lang: Lang, p: &Package, f: &mut Fields) {
     );
 }
 
-fn executable(lang: Lang, e: &Executable) -> String {
+pub fn executable(lang: Lang, e: &Executable) -> String {
     let mut s = e.path.display().to_string();
     if e.canonical != e.path {
         let _ = write!(s, ", {} {}", t(lang, Text::LinkTo), e.canonical.display());
@@ -263,7 +264,7 @@ impl Fields {
     }
 }
 
-fn size(lang: Lang, bytes: u64) -> String {
+pub fn size(lang: Lang, bytes: u64) -> String {
     let units = match lang {
         Lang::En => ["B", "KiB", "MiB", "GiB"],
         Lang::Fr => ["o", "Kio", "Mio", "Gio"],
@@ -283,7 +284,7 @@ fn size(lang: Lang, bytes: u64) -> String {
 }
 
 /// UTC date, from the algorithm of Howard Hinnant (`civil_from_days`).
-fn date(epoch: i64) -> String {
+pub fn date(epoch: i64) -> String {
     let z = epoch.div_euclid(86_400) + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);

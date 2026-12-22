@@ -207,6 +207,7 @@ fn application(
     let active = |e: &Executable| e.in_path && e.shadowed_by.is_none();
     installations.sort_by_key(|i| !i.executables.iter().any(active));
 
+    let default_executable = default_executable(&installations[0], entry);
     let package = installations.iter().find_map(|i| i.package.as_ref());
     Application {
         name: match (&id, entry) {
@@ -227,9 +228,22 @@ fn application(
             evidence,
         ),
         hidden: choices.is_some_and(|c| c.hidden),
+        favorite: choices.is_some_and(|c| c.favorite),
+        default_executable,
         installations,
         id,
     }
+}
+
+/// The catalog lists the main command first; otherwise the real file is used.
+fn default_executable(installation: &Installation, entry: Option<&Entry>) -> PathBuf {
+    entry
+        .into_iter()
+        .flat_map(|e| &e.commands)
+        .find_map(|c| installation.executables.iter().find(|e| e.command == *c))
+        .unwrap_or_else(|| installation.main_executable())
+        .path
+        .clone()
 }
 
 /// Links each entry to the file it would start.

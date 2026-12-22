@@ -121,10 +121,10 @@ pacman = ["bottom"]
 
 ## 6. Lancement et terminal
 
-1. Arrêter le thread de lecture du clavier et attendre sa fin.
+1. Aucun thread ne lit le clavier : pendant l'exécution, toutes les touches vont au programme.
 2. Quitter l'écran alternatif et le mode raw, puis rétablir l'état du terminal enregistré au démarrage.
-3. Lancer le programme directement (chemin absolu, arguments séparés, dossier et variables du profil), sans shell.
-4. Ignorer Ctrl-C dans TUIverse pendant l'exécution. Ctrl-Z suspend les deux, `fg` les reprend.
+3. Lancer le programme directement (chemin absolu, arguments séparés, dossier choisi), sans shell. Les variables viendront avec les profils, en phase 6.
+4. Ignorer Ctrl-C et Ctrl-\ dans TUIverse pendant l'exécution. Ctrl-Z suspend les deux, `fg` les reprend.
 5. Au retour, désactiver souris et collage encadré laissés actifs, vider l'entrée, reprendre l'écran et afficher un code de sortie non nul.
 
 Un gestionnaire de panique et la gestion de SIGTERM assurent la même restauration. Les opérations de paquets passent par ce mécanisme au MVP : pacman et sudo ont le vrai terminal, donc TUIverse ne voit jamais le mot de passe et la progression est native. En contrepartie, l'interface est masquée pendant l'opération. Un panneau intégré (pseudo-terminal) est prévu en phase 6 pour lever cette limite.
@@ -139,8 +139,8 @@ Un gestionnaire de panique et la gestion de SIGTERM assurent la même restaurati
 | Base pacman installée | lire `/var/lib/pacman/local` | crate `alpm` : lie libalpm, donc plus de binaire statique, et ajoute une contrainte GPL |
 | Comparaison de versions | `vercmp` | comparaison sémantique, fausse avec les epochs |
 | CLI, configuration | `clap`, `serde`, `toml` | aucune |
-| Signaux, terminal | `rustix` | `nix` |
-| Traductions | clés français et anglais vérifiées à la compilation | à préciser en phase 2 |
+| Signaux, terminal | `rustix`, `signal-hook` | `nix` |
+| Traductions | clés français et anglais vérifiées à la compilation | fichiers Fluent : utiles seulement avec beaucoup de langues |
 
 Version minimale de Rust : 1.88, imposée par Ratatui 0.30. Le binaire statique `musl` a été vérifié (5,9 Mo).
 
@@ -229,3 +229,13 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Licence d'un logiciel.** Elle est lue dans le paquet installé et ne figure pas dans le catalogue, où elle finirait par devenir fausse.
 - **Scripts.** Un script est *Probable* si son paquet dépend d'une bibliothèque TUI connue, comme `python-urwid`.
 - **Inventaire en cache.** Seules les analyses de binaires sont conservées. Le cache d'inventaire viendra avec l'interface, qui en a besoin pour s'afficher aussitôt.
+
+## 13. Écarts constatés en phase 2
+
+- **Fermeture brutale de la fenêtre.** Crossterm 0.29 lit en boucle un terminal disparu et occupe un cœur entier. Un thread attend donc uniquement la fermeture du terminal, sans rien lire, et termine le programme.
+- **Retour au plein écran.** `Terminal::clear` demande la position du curseur au terminal et échoue si la réponse tarde. TUIverse passe par `resize`, qui efface sans rien demander.
+- **Sorties courtes.** Un programme qui se termine en moins d'une seconde, ou en erreur, laisse sa sortie à l'écran jusqu'à une pression sur Entrée.
+- **Programmes qui ne sont pas des TUI.** La vue « Tous les programmes » contient aussi `reboot`. Entrée y ouvre toujours le formulaire de lancement, jamais le programme.
+- **Arguments.** Le formulaire comprend guillemets et barres obliques inverses, mais ne développe ni variable, ni motif, ni commande. L'historique ne les enregistre pas : ils peuvent contenir un secret.
+- **Recherche.** Floue sur chaque nom, commande ou paquet ; par mots dans les descriptions, où une recherche floue trouverait presque tout.
+- **Reporté.** Touches configurables et notes : phase 6. Le numéro de version installée est affiché, mais pas encore de statut de mise à jour (phase 3).

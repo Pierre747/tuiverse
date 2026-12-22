@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
     binary::{ANALYZER_VERSION, Analysis},
-    model::Interface,
+    model::{Application, Interface},
 };
 
 #[derive(Debug, Clone)]
@@ -25,6 +25,7 @@ pub struct Dirs {
     pub data: PathBuf,
     pub data_home: PathBuf,
     pub cache: PathBuf,
+    pub state: PathBuf,
 }
 
 impl Dirs {
@@ -44,6 +45,7 @@ impl Dirs {
             data: data_home.join("tuiverse"),
             data_home,
             cache: base("XDG_CACHE_HOME", ".cache")?.join("tuiverse"),
+            state: base("XDG_STATE_HOME", ".local/state")?.join("tuiverse"),
             home,
         })
     }
@@ -58,13 +60,39 @@ pub enum StoreError {
 }
 
 /// `config.toml`: written by the user, only read here.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// More directories to look for executables in.
     pub extra_paths: Vec<PathBuf>,
+    /// Also look in usual directories that are missing from the `PATH`.
+    pub standard_paths: bool,
     /// `en` or `fr`; the locale decides when absent.
     pub language: Option<String>,
+    pub colors: Colors,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Colors {
+    /// Purple on a dark background, whatever the terminal uses.
+    #[default]
+    Dark,
+    /// Same accents on the background of the terminal.
+    Terminal,
+    /// Monochrome.
+    None,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            extra_paths: Vec::new(),
+            standard_paths: true,
+            language: None,
+            colors: Colors::default(),
+        }
+    }
 }
 
 impl Config {
@@ -93,6 +121,8 @@ pub struct AppChoices {
     pub interface: Option<Interface>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
 }
 
 impl Library {
@@ -185,6 +215,92 @@ impl AnalysisCache {
     }
 }
 
+/// Last known inventory, shown while a new scan runs. Can be lost at any time.
+#[derive(Serialize, Deserialize)]
+pub struct Snapshot {
+    version: u32,
+    pub applications: Vec<Application>,
+}
+
+impl Snapshot {
+    /// To be increased when [`Application`] changes in an incompatible way.
+    const VERSION: u32 = 1;
+
+    fn path(dirs: &Dirs) -> PathBuf {
+        dirs.cache.join("inventory.json")
+    }
+
+    pub fn load(dirs: &Dirs) -> Option<Self> {
+        let bytes = fs::read(Self::path(dirs)).ok()?;
+        serde_json::from_slice::<Self>(&bytes)
+            .ok()
+            .filter(|s| s.version == Self::VERSION)
+    }
+
+    pub fn save(dirs: &Dirs, applications: &[Application]) -> io::Result<()> {
+        fs::create_dir_all(&dirs.cache)?;
+        let body = serde_json::json!({ "version": Self::VERSION, "applications": applications });
+        let (path, bytes) = (Self::path(dirs), serde_json::to_vec(&body)?);
+        // Most scans find nothing new: spare the disk.
+        if fs::read(&path).is_ok_and(|old| old == bytes) {
+            return Ok(());
+        }
+        write_atomic(&path, &bytes)
+    }
+}
+
+/// One launch. Arguments are left out: they may contain secrets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Launch {
+    /// Seconds since the Unix epoch.
+    pub at: u64,
+    pub id: String,
+    pub program: PathBuf,
+}
+
+/// `history.jsonl`, oldest first.
+pub struct History;
+
+impl History {
+    const KEEP: usize = 2000;
+
+    fn path(dirs: &Dirs) -> PathBuf {
+        dirs.state.join("history.jsonl")
+    }
+
+    /// Damaged lines are skipped.
+    pub fn load(dirs: &Dirs) -> Vec<Launch> {
+        let bytes = fs::read(Self::path(dirs)).unwrap_or_default();
+        bytes
+            .split(|b| *b == b'\n')
+            .filter_map(|l| serde_json::from_slice(l).ok())
+            .collect()
+    }
+
+    pub fn add(dirs: &Dirs, launch: &Launch) -> io::Result<()> {
+        fs::create_dir_all(&dirs.state)?;
+        let mut line = serde_json::to_vec(launch)?;
+        line.push(b'\n');
+        // A single small write in append mode: concurrent instances do not mix lines.
+        fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .open(Self::path(dirs))?
+            .write_all(&line)?;
+        let all = Self::load(dirs);
+        if all.len() > 2 * Self::KEEP {
+            let mut kept = Vec::new();
+            for l in &all[all.len() - Self::KEEP..] {
+                serde_json::to_writer(&mut kept, l)?;
+                kept.push(b'\n');
+            }
+            write_atomic(&Self::path(dirs), &kept)?;
+        }
+        Ok(())
+    }
+}
+
 fn read_toml<T: DeserializeOwned + Default>(path: &Path) -> Result<T, StoreError> {
     match fs::read_to_string(path) {
         Ok(text) => {
@@ -262,6 +378,28 @@ mod tests {
             fs::read_to_string(Library::path(&d)).unwrap(),
             "notes = 'precious'"
         );
+    }
+
+    #[test]
+    fn history_survives_damage_and_stays_bounded() {
+        let t = tempfile::tempdir().unwrap();
+        let d = dirs(t.path());
+        let launch = |at| Launch {
+            at,
+            id: "x".into(),
+            program: "/x".into(),
+        };
+        History::add(&d, &launch(1)).unwrap();
+        let mut text = fs::read_to_string(History::path(&d)).unwrap();
+        text.push_str("{broken\n");
+        for at in 2..=4000 {
+            text.push_str(&serde_json::to_string(&launch(at)).unwrap());
+            text.push('\n');
+        }
+        fs::write(History::path(&d), text).unwrap();
+        History::add(&d, &launch(4001)).unwrap();
+        let all = History::load(&d);
+        assert_eq!((all.len(), all.last()), (2000, Some(&launch(4001))));
     }
 
     #[test]

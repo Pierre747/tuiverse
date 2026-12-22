@@ -51,8 +51,6 @@ pub fn command(lang: Lang) -> Command {
                 .action(ArgAction::Version)
                 .help(h(Text::ArgVersion)),
         )
-        .subcommand_required(true)
-        .arg_required_else_help(true)
         .subcommand(
             sub("scan", Text::CmdScan)
                 .arg(flag("full", Text::ArgFull))
@@ -65,6 +63,17 @@ pub fn command(lang: Lang) -> Command {
                 .arg(json()),
         )
         .subcommand(sub("info", Text::CmdInfo).arg(app()).arg(json()))
+        .subcommand(
+            sub("launch", Text::CmdLaunch).arg(app()).arg(
+                Arg::new("args")
+                    .num_args(0..)
+                    .trailing_var_arg(true)
+                    .allow_hyphen_values(true)
+                    .value_parser(value_parser!(std::ffi::OsString))
+                    .help_heading("Arguments")
+                    .help(h(Text::ArgArgs)),
+            ),
+        )
         .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
         .subcommand(
             sub("classify", Text::CmdClassify).arg(app()).arg(
@@ -76,6 +85,8 @@ pub fn command(lang: Lang) -> Command {
                     .help(h(Text::ArgKind)),
             ),
         )
+        .subcommand(sub("favorite", Text::CmdFavorite).arg(app()))
+        .subcommand(sub("unfavorite", Text::CmdUnfavorite).arg(app()))
         .subcommand(sub("hide", Text::CmdHide).arg(app()))
         .subcommand(sub("unhide", Text::CmdUnhide).arg(app()))
         .subcommand(
