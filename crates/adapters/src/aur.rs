@@ -16,7 +16,7 @@ use crate::{
 
 pub struct Aur {
     pub name: &'static str,
-    program: PathBuf,
+    pub program: PathBuf,
 }
 
 /// One package as `-Si` describes it.
@@ -127,7 +127,7 @@ impl Aur {
 }
 
 /// Built from the latest commit, so that version numbers prove nothing.
-fn follows_a_repository(name: &str) -> bool {
+pub fn follows_a_repository(name: &str) -> bool {
     ["-git", "-svn", "-hg", "-bzr", "-cvs", "-darcs", "-fossil"]
         .iter()
         .any(|suffix| name.ends_with(suffix))

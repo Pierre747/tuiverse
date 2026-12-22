@@ -344,43 +344,80 @@ pub struct Launch {
 pub struct History;
 
 impl History {
-    const KEEP: usize = 2000;
-
     fn path(dirs: &Dirs) -> PathBuf {
         dirs.state.join("history.jsonl")
     }
 
-    /// Damaged lines are skipped.
     pub fn load(dirs: &Dirs) -> Vec<Launch> {
-        let bytes = fs::read(Self::path(dirs)).unwrap_or_default();
-        bytes
-            .split(|b| *b == b'\n')
-            .filter_map(|l| serde_json::from_slice(l).ok())
-            .collect()
+        read_lines(&Self::path(dirs))
     }
 
     pub fn add(dirs: &Dirs, launch: &Launch) -> io::Result<()> {
-        fs::create_dir_all(&dirs.state)?;
-        let mut line = serde_json::to_vec(launch)?;
-        line.push(b'\n');
-        // A single small write in append mode: concurrent instances do not mix lines.
-        fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .mode(0o600)
-            .open(Self::path(dirs))?
-            .write_all(&line)?;
-        let all = Self::load(dirs);
-        if all.len() > 2 * Self::KEEP {
-            let mut kept = Vec::new();
-            for l in &all[all.len() - Self::KEEP..] {
-                serde_json::to_writer(&mut kept, l)?;
-                kept.push(b'\n');
-            }
-            write_atomic(&Self::path(dirs), &kept)?;
-        }
-        Ok(())
+        add_line(&Self::path(dirs), launch)
     }
+}
+
+/// One operation on the system, as it ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Performed {
+    /// Seconds since the Unix epoch.
+    pub at: u64,
+    pub command: Vec<String>,
+    /// `None`: ended by a signal, or never started.
+    pub exit_code: Option<i32>,
+}
+
+/// `operations.jsonl`, oldest first.
+pub struct Journal;
+
+impl Journal {
+    fn path(dirs: &Dirs) -> PathBuf {
+        dirs.state.join("operations.jsonl")
+    }
+
+    pub fn load(dirs: &Dirs) -> Vec<Performed> {
+        read_lines(&Self::path(dirs))
+    }
+
+    pub fn add(dirs: &Dirs, performed: &Performed) -> io::Result<()> {
+        add_line(&Self::path(dirs), performed)
+    }
+}
+
+const KEPT_LINES: usize = 2000;
+
+/// Damaged lines are skipped.
+fn read_lines<T: for<'a> Deserialize<'a>>(path: &Path) -> Vec<T> {
+    let bytes = fs::read(path).unwrap_or_default();
+    bytes
+        .split(|b| *b == b'\n')
+        .filter_map(|l| serde_json::from_slice(l).ok())
+        .collect()
+}
+
+fn add_line<T: Serialize + for<'a> Deserialize<'a>>(path: &Path, value: &T) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut line = serde_json::to_vec(value)?;
+    line.push(b'\n');
+    // A single small write in append mode: concurrent instances do not mix lines.
+    fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .mode(0o600)
+        .open(path)?
+        .write_all(&line)?;
+    let all: Vec<T> = read_lines(path);
+    if all.len() > 2 * KEPT_LINES {
+        let mut kept = Vec::new();
+        for l in &all[all.len() - KEPT_LINES..] {
+            serde_json::to_writer(&mut kept, l)?;
+            kept.push(b'\n');
+        }
+        write_atomic(path, &kept)?;
+    }
+    Ok(())
 }
 
 fn read_toml<T: DeserializeOwned + Default>(path: &Path) -> Result<T, StoreError> {

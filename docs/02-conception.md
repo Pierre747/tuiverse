@@ -251,3 +251,27 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Nature des résultats.** Seul le catalogue permet de dire qu'un paquet non installé est une TUI. Les autres sont affichés sans type.
 - **Programmes auxiliaires.** Ils reçoivent un `PATH` limité au système : `checkupdates` appelle `pacman` et `fakeroot` par leur nom, et un homonyme dans `~/.local/bin` serait exécuté.
 - **Non vérifié.** Les vrais Paru et Yay. Les tests utilisent un remplaçant écrit d'après leur code source.
+
+## 15. Écarts constatés en phase 4
+
+- **Aperçu par pacman lui-même.** `pacman --print` calcule la transaction sans privilège ni modification. TUIverse ne résout aucune dépendance.
+- **Installer un paquet.** Aucune mise à jour en attente : `-S`. Sinon, ou si le paquet manque aux bases du système : `-Syu`, avec tous les changements affichés.
+- **Deux confirmations.** Celle de TUIverse, puis celle du gestionnaire, qui n'est jamais court-circuitée. Un test parcourt les sources à la recherche de `--noconfirm`, `-Sy` seul et options semblables.
+- **Pas de réponse par accident.** Entrée ne confirme pas, et les touches pressées pendant la préparation sont ignorées.
+- **Suppression.** `-R` par défaut. `-Rs` sur demande : sur une machine de test, il aurait aussi emporté `git` et `perl`, installés comme dépendances.
+- **AUR.** Le dépôt est imposé (`aur/nom`). Paru ou Yay est lancé sans privilège, avec l'environnement de l'utilisateur dont la construction a besoin.
+- **Verrou.** Une base verrouillée arrête tout. TUIverse ne propose pas de supprimer le verrou.
+- **Conflits.** Sans question possible pendant l'aperçu, un remplacement de paquet en conflit y est refusé. Pour la mise à jour complète, la liste vient alors de `-Qu` et l'aperçu est annoncé incomplet.
+
+## 16. État des critères du MVP
+
+| Critère | État |
+|---|---|
+| Découverte : 95 % du catalogue, 80 % hors catalogue | Mesuré dans l'étude pour les seuls signaux : 80 %, avec 11 % de faux positifs. **Pas remesuré** sur le programme fini |
+| Aucun binaire analysé n'est exécuté | Vérifié en CI par des programmes piégés, **pas par `strace`** |
+| Classement expliqué et corrigeable, copies visibles | Vérifié en CI |
+| Terminal intact, aucune touche interceptée | Vérifié en pseudo-terminal |
+| Opérations : aperçu, options interdites, réussite, échecs clairs | Vérifié en conteneur avec un dépôt local. `tig` a aussi été installé depuis les vrais dépôts. **AUR : remplaçant seulement** |
+| Première image en moins de 100 ms | Environ 50 ms |
+| Première analyse en moins de 3 s pour 5 000 exécutables | 2,8 s pour 6 275, sur 4 cœurs et sans pacman |
+| 80×24 et monochrome | Vérifié |

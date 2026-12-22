@@ -8,7 +8,10 @@ use std::{
 };
 
 use tuiverse_core::{
-    adapter::{AdapterError, Ownership, PackageManager, Query, Search, UpdateCheck},
+    adapter::{
+        AdapterError, Operation, Ownership, PackageManager, Plan, PlanError, Query, Search,
+        UpdateCheck,
+    },
     catalog::Catalog,
     desktop::DesktopEntry,
     inventory::{Inventory, Sources, scan},
@@ -55,6 +58,10 @@ impl PackageManager for Fake {
 
     fn check_updates(&self) -> UpdateCheck {
         UpdateCheck::default()
+    }
+
+    fn plan(&self, _: &Operation) -> Result<Plan, PlanError> {
+        Err(PlanError::NothingToDo)
     }
 }
 

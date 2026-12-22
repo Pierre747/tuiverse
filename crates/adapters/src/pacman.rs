@@ -5,22 +5,26 @@
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
+    ffi::OsStr,
     fs, io,
     path::{Path, PathBuf},
 };
 
-use rustix::fs::{FlockOperation, flock};
+use rustix::{
+    fs::{FlockOperation, flock},
+    process::geteuid,
+};
 use tuiverse_core::{
     adapter::{
-        AdapterError, AdapterWarning, Checked, Found, Notice, Ownership, PackageManager, Query,
-        Search, UpdateCheck,
+        AdapterError, AdapterWarning, Checked, Found, Notice, Operation, Ownership, PackageChange,
+        PackageManager, Plan, PlanError, PlanNote, Query, Search, UpdateCheck,
     },
     model::{ManagerId, Package, Repository},
     store::AurHelper,
 };
 
 use crate::{
-    aur::Aur,
+    aur::{Aur, follows_a_repository},
     command::{output, output_with, system_program, text},
 };
 
@@ -123,6 +127,223 @@ impl Pacman {
             }
         }
         Ok(found)
+    }
+
+    /// Changes pacman announces for `args`, or its reasons to refuse. Works
+    /// without privileges, and changes nothing.
+    fn preview(&self, db: &Path, args: &[&str]) -> Result<Vec<(String, String, String)>, String> {
+        let mut all = vec!["--dbpath".as_ref(), db.as_os_str()];
+        let options = ["--color", "never", "--print", "--print-format", PRINT];
+        all.extend(options.iter().chain(args).map(AsRef::<OsStr>::as_ref));
+        let out = output(&self.program, &all).map_err(|e| e.to_string())?;
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let reasons = stdout.lines().filter(|l| l.starts_with(":: "));
+            let errors = stderr.lines().filter(|l| l.starts_with("error:"));
+            let all: Vec<&str> = errors.chain(reasons).collect();
+            return Err(match all.is_empty() {
+                true => out.status.to_string(),
+                false => all.join("\n"),
+            });
+        }
+        Ok(stdout.lines().filter_map(parse_print).collect())
+    }
+
+    /// Updates the databases of the system already know about.
+    fn pending(&self) -> usize {
+        let out = self.read(&self.db, &["-Qu"]).unwrap_or_default();
+        out.lines()
+            .filter_map(parse_upgrade)
+            .filter(|(_, c)| !c.ignored)
+            .count()
+    }
+
+    fn plan_install(&self, repository: &str, name: &str) -> Result<Plan, PlanError> {
+        for part in [repository, name] {
+            if !valid_name(part) {
+                return Err(PlanError::InvalidName(part.to_owned()));
+            }
+        }
+        let installed = self.installed();
+        let already = |version: &String| PlanError::AlreadyInstalled {
+            name: name.to_owned(),
+            version: version.clone(),
+        };
+        let operation = Operation::Install {
+            repository: repository.to_owned(),
+            name: name.to_owned(),
+        };
+        let target = format!("{repository}/{name}");
+        let pending = self.pending();
+        if repository == AUR {
+            let aur = self.aur.as_ref().ok_or(PlanError::NoAurHelper)?;
+            if geteuid().is_root() {
+                return Err(PlanError::AurAsRoot);
+            }
+            let found = aur.named(&self.id(), &[name.to_owned()]);
+            let found = found.map_err(PlanError::Refused)?.into_iter().next();
+            let found = found.ok_or_else(|| PlanError::Refused(format!("{target}: not found")))?;
+            let from = installed.get(name);
+            if let Some(v) = from.filter(|v| **v == found.version && !follows_a_repository(name)) {
+                return Err(already(v));
+            }
+            let mut notes = vec![PlanNote::BuiltFromAur {
+                tool: aur.name.to_owned(),
+            }];
+            if pending > 0 {
+                notes.push(PlanNote::PendingUpdates(pending));
+            }
+            return Ok(Plan {
+                operation,
+                alternative: None,
+                command: words(&[aur.program.as_os_str()], &["-S", "--", &target]),
+                changes: vec![PackageChange {
+                    name: name.to_owned(),
+                    repository: Some(AUR.into()),
+                    from: from.cloned(),
+                    to: Some(found.version),
+                }],
+                notes,
+            });
+        }
+        // Installing it again could bring a newer version alone.
+        if let Some(v) = installed.get(name) {
+            return Err(already(v));
+        }
+        let alone = match pending {
+            0 => self.preview(&self.db, &["-S", "--", &target]),
+            _ => Err(String::new()),
+        };
+        let (action, found, notes) = match alone {
+            Ok(found) => ("-S", found, Vec::new()),
+            // Either updates wait, or the package is too recent for our databases.
+            Err(_) => {
+                let found = self
+                    .preview(self.best_db(), &["-Su", "--", &target])
+                    .map_err(PlanError::Refused)?;
+                ("-Syu", found, vec![PlanNote::WithFullUpgrade])
+            }
+        };
+        Ok(Plan {
+            operation,
+            alternative: None,
+            command: words(&self.privileged()?, &[action, "--", &target]),
+            changes: changes(found, &installed),
+            notes,
+        })
+    }
+
+    fn plan_upgrade(&self, aur: bool) -> Result<Plan, PlanError> {
+        let helper = self.aur.as_ref().filter(|_| !geteuid().is_root());
+        let chosen = helper.filter(|_| aur);
+        let mut notes = Vec::new();
+        let db = match self.refresh() {
+            Ok(true) => self.private.as_path(),
+            Ok(false) => {
+                notes.push(PlanNote::OldDatabases("pacman-contrib".into()));
+                self.best_db()
+            }
+            Err(reason) => {
+                notes.push(PlanNote::OldDatabases(reason));
+                self.best_db()
+            }
+        };
+        let installed = self.installed();
+        let mut all = match self.preview(db, &["-Su"]) {
+            Ok(found) => changes(found, &installed),
+            // For instance a conflict pacman asks about: it can still be solved.
+            Err(reason) => {
+                notes.push(PlanNote::Incomplete(reason));
+                let out = self.read(db, &["-Qu"]).unwrap_or_default();
+                let waiting = out.lines().filter_map(parse_upgrade);
+                waiting
+                    .filter(|(_, c)| !c.ignored)
+                    .map(|(name, c)| PackageChange {
+                        name,
+                        repository: None,
+                        from: Some(c.installed),
+                        to: c.available,
+                    })
+                    .collect()
+            }
+        };
+        if let Some(aur) = chosen {
+            let foreign = self.read(db, &["-Qm"]).map_err(PlanError::Refused)?;
+            let foreign = foreign.lines().filter_map(name_and_version).collect();
+            match aur.check(&foreign) {
+                Ok(checked) => all.extend(checked.into_iter().filter_map(|(name, c)| {
+                    Some(PackageChange {
+                        name,
+                        repository: Some(AUR.into()),
+                        from: Some(c.installed),
+                        to: Some(c.available?),
+                    })
+                })),
+                Err(reason) => notes.push(PlanNote::OldDatabases(reason)),
+            }
+            if all.iter().any(|c| c.repository.as_deref() == Some(AUR)) {
+                notes.push(PlanNote::BuiltFromAur {
+                    tool: aur.name.to_owned(),
+                });
+            }
+        }
+        if all.is_empty() && notes.is_empty() {
+            return Err(PlanError::NothingToDo);
+        }
+        Ok(Plan {
+            operation: Operation::Upgrade {
+                aur: chosen.is_some(),
+            },
+            alternative: helper.map(|_| Operation::Upgrade { aur: !aur }),
+            command: match chosen {
+                Some(aur) => words(&[aur.program.as_os_str()], &["-Syu"]),
+                None => words(&self.privileged()?, &["-Syu"]),
+            },
+            changes: all,
+            notes,
+        })
+    }
+
+    fn plan_remove(&self, name: &str, unneeded: bool) -> Result<Plan, PlanError> {
+        if !valid_name(name) {
+            return Err(PlanError::InvalidName(name.to_owned()));
+        }
+        let action = if unneeded { "-Rs" } else { "-R" };
+        let found = self
+            .preview(&self.db, &[action, "--", name])
+            .map_err(PlanError::Refused)?;
+        Ok(Plan {
+            operation: Operation::Remove {
+                name: name.to_owned(),
+                unneeded,
+            },
+            alternative: Some(Operation::Remove {
+                name: name.to_owned(),
+                unneeded: !unneeded,
+            }),
+            command: words(&self.privileged()?, &[action, "--", name]),
+            changes: found
+                .into_iter()
+                .map(|(name, version, _)| PackageChange {
+                    name,
+                    repository: None,
+                    from: Some(version),
+                    to: None,
+                })
+                .collect(),
+            notes: Vec::new(),
+        })
+    }
+
+    /// How to start pacman as root.
+    fn privileged(&self) -> Result<Vec<PathBuf>, PlanError> {
+        if geteuid().is_root() {
+            return Ok(vec![self.program.clone()]);
+        }
+        let mut tools = ["sudo", "doas"].iter().filter_map(|n| system_program(n));
+        let tool = tools.next().ok_or(PlanError::NoPrivilege)?;
+        Ok(vec![tool, self.program.clone()])
     }
 
     fn installed(&self) -> BTreeMap<String, String> {
@@ -277,6 +498,60 @@ impl PackageManager for Pacman {
         }
         check
     }
+
+    fn plan(&self, operation: &Operation) -> Result<Plan, PlanError> {
+        let lock = self.db.join("db.lck");
+        if lock.exists() {
+            return Err(PlanError::Locked(lock));
+        }
+        match operation {
+            Operation::Install { repository, name } => self.plan_install(repository, name),
+            Operation::Upgrade { aur } => self.plan_upgrade(*aur),
+            Operation::Remove { name, unneeded } => self.plan_remove(name, *unneeded),
+        }
+    }
+}
+
+const AUR: &str = "aur";
+
+/// The mark tells answers apart from anything else pacman prints.
+const PRINT: &str = "tuiverse|%n|%v|%r";
+
+fn parse_print(line: &str) -> Option<(String, String, String)> {
+    let mut parts = line.strip_prefix("tuiverse|")?.split('|');
+    let mut next = || parts.next().map(str::to_owned);
+    Some((next()?, next()?, next()?))
+}
+
+fn changes(
+    found: Vec<(String, String, String)>,
+    installed: &BTreeMap<String, String>,
+) -> Vec<PackageChange> {
+    found
+        .into_iter()
+        .map(|(name, version, repository)| PackageChange {
+            from: installed.get(&name).cloned(),
+            to: Some(version),
+            repository: Some(repository),
+            name,
+        })
+        .collect()
+}
+
+fn words<P: AsRef<OsStr>>(programs: &[P], args: &[&str]) -> Vec<String> {
+    let programs = programs.iter().map(|p| p.as_ref().to_string_lossy().into());
+    programs
+        .chain(args.iter().map(|a| (*a).to_owned()))
+        .collect()
+}
+
+/// Rules of Arch for package names, also right for repositories.
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with(['-', '.'])
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c))
 }
 
 /// Whether version `a` comes after `b`, by the rules of pacman.
@@ -599,6 +874,37 @@ mod tests {
         assert_eq!((c.available.as_deref(), c.ignored), (Some("6.2-1"), true));
         assert!(!parse_upgrade("a 1 -> 2").unwrap().1.ignored);
         assert_eq!(parse_upgrade("warning: something is wrong"), None);
+    }
+
+    #[test]
+    fn names_that_could_be_anything_else_are_refused() {
+        for good in ["gtk4", "libc++", "python-foo_bar", "a@b", "7zip", "extra"] {
+            assert!(valid_name(good), "{good}");
+        }
+        for bad in [
+            "",
+            "-S",
+            "--config=x",
+            ".x",
+            "a;b",
+            "a b",
+            "../x",
+            "a/b",
+            "$(id)",
+            "a\n",
+            "é",
+        ] {
+            assert!(!valid_name(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_marked_lines_are_changes() {
+        let line = "tuiverse|libgit2|1:1.9.8-1|extra";
+        let (name, version, repository) = parse_print(line).unwrap();
+        let all = [name, version, repository];
+        assert_eq!(all, ["libgit2", "1:1.9.8-1", "extra"]);
+        assert_eq!(parse_print(":: Replace a with extra/b? [Y/n]"), None);
     }
 
     #[test]

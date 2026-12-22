@@ -6,7 +6,7 @@ Find and start the terminal applications installed on your machine, and see wher
 
 ![List of applications and details, in French](docs/interface.png)
 
-**Status: version 0.1, early development.** This version detects, explains and launches. It does not install, update or remove anything yet. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
+**Status: version 0.2, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, on Arch Linux and CachyOS. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
 
 ## Interface
 
@@ -24,6 +24,9 @@ Find and start the terminal applications installed on your machine, and see wher
 | `f` `x` `c` | Favorite, hide, correct the type |
 | `r` | Scan again |
 | `v` | Check for updates |
+| `i` | Install, from the Repositories view. On an AUR package with an update: update it |
+| `u` | Update the whole system |
+| `d` | Remove |
 | `?` `q` | Help, quit |
 
 ## Commands
@@ -42,13 +45,18 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
 - **No network unless you ask.** Only searching repositories and checking for updates use it, through pacman, Paru or Yay. The AUR then receives the words you search, or the names of your packages from outside the repositories. Nothing else leaves your machine.
-- **The system is not changed.** Updates are checked on a copy of the pacman databases.
+- **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. pacman, Paru or Yay then ask their own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
+- **Never a partial update.** If updates are waiting, installing a package updates the whole system, and says so.
 
 | Command | Purpose |
 |---|---|
 | `launch <app> [arguments]` | Start without opening the interface |
 | `search <words>` | Search the repositories and the AUR |
 | `updates` | Check for updates. `--all` includes every package |
+| `install <package>` | Install. `repository/name` chooses the repository, `aur/name` the AUR |
+| `upgrade` | Update the whole system. `--no-aur` leaves the AUR aside |
+| `remove <application>` | Remove. `--unneeded` also removes dependencies nothing else needs |
+| `log` | Operations done with TUIverse |
 | `scan` | Summary. `--full` ignores cached analyses |
 | `list` | Detected applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
@@ -58,8 +66,12 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 
 `scan`, `list`, `info`, `search`, `updates` and `doctor` accept `--json`.
 
+`install`, `upgrade` and `remove` accept `--dry-run`, which shows the plan and does nothing.
+
 ## Limits
 
+- The dependencies of an AUR package are not in the preview: Paru or Yay shows them.
+- A package that conflicts with another, like `gvim` with `vim`, is refused at the preview. Install it with `pacman`, which offers the replacement.
 - Checking the repositories needs `pacman-contrib` (`checkupdates`). Without it, TUIverse says that updates may be missing.
 - The AUR needs Paru or Yay, installed in `/usr/bin`. **Neither has been tested for real yet**: the form of their answers comes from their source code.
 - A `-git` package stays "unknown" unless the AUR announces something newer.
@@ -81,6 +93,7 @@ Rust 1.88 or later. For a fully static binary, add `--target x86_64-unknown-linu
 | `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, `colors = "dark"` (or `"terminal"`, `"none"`), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`) |
 | `~/.local/share/tuiverse/library.toml` | Your favorites and corrections. The only file worth backing up |
 | `~/.local/state/tuiverse/history.jsonl` | Applications launched and when, without arguments |
+| `~/.local/state/tuiverse/operations.jsonl` | Log of installs, updates and removals |
 | `~/.cache/tuiverse/` | Can be deleted at any time |
 
 ## License

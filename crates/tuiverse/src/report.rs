@@ -4,7 +4,12 @@
 use std::fmt::Write;
 
 use serde::Serialize;
-use tuiverse_core::{adapter::Checked, model::*, store::Updates, text::printable};
+use tuiverse_core::{
+    adapter::{Checked, Operation, Plan, PlanError, PlanNote},
+    model::*,
+    store::{Performed, Updates},
+    text::printable,
+};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
@@ -378,6 +383,82 @@ pub fn date(epoch: i64) -> String {
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
     format!("{year:04}-{month:02}-{day:02}")
+}
+
+pub fn plan_title(lang: Lang, o: &Operation) -> String {
+    match o {
+        Operation::Install { repository, name } => {
+            format!("{} {repository}/{name}", t(lang, Text::Install))
+        }
+        Operation::Upgrade { aur: true } => t(lang, Text::Upgrade).into(),
+        Operation::Upgrade { aur: false } => t(lang, Text::UpgradeNoAur).into(),
+        Operation::Remove { name, .. } => format!("{} {name}", t(lang, Text::Remove)),
+    }
+}
+
+/// Everything to know before confirming: command, warnings, then packages.
+pub fn plan(lang: Lang, p: &Plan) -> Vec<String> {
+    let l = |k| t(lang, k);
+    let mut out = vec![pair(lang, l(Text::CommandLine), p.command.join(" "))];
+    for n in &p.notes {
+        out.push(match n {
+            PlanNote::WithFullUpgrade => l(Text::NoteFullUpgrade).into(),
+            PlanNote::BuiltFromAur { tool } => pair(lang, l(Text::NoteAur), tool),
+            PlanNote::PendingUpdates(n) => pair(lang, l(Text::NotePending), n),
+            PlanNote::OldDatabases(why) => pair(lang, l(Text::NoteOldDatabases), why),
+            PlanNote::Incomplete(why) => pair(lang, l(Text::NoteIncomplete), why),
+            PlanNote::RemovedCommands(c) => pair(lang, l(Text::NoteCommands), c.join(", ")),
+        });
+    }
+    if let Operation::Remove { .. } = p.operation {
+        out.push(l(Text::NoteDataKept).into());
+    }
+    out.push(String::new());
+    out.push(pair(lang, l(Text::Changes), p.changes.len()));
+    out.extend(p.changes.iter().map(|c| {
+        let (mark, version) = match (&c.from, &c.to) {
+            (Some(from), Some(to)) => ('*', format!("{from} → {to}")),
+            (None, Some(to)) => ('+', to.clone()),
+            (from, None) => ('-', from.clone().unwrap_or_default()),
+        };
+        let origin = c.repository.as_ref().map(|r| format!(" ({r})"));
+        format!("{mark} {} {version}{}", c.name, origin.unwrap_or_default())
+    }));
+    out.iter()
+        .flat_map(|text| text.split('\n').map(printable))
+        .collect()
+}
+
+pub fn plan_error(lang: Lang, e: &PlanError) -> String {
+    let l = |k| t(lang, k);
+    match e {
+        PlanError::Refused(why) => pair(lang, l(Text::PlanRefused), why),
+        PlanError::Locked(path) => pair(lang, l(Text::PlanLocked), path.display()),
+        PlanError::AlreadyInstalled { name, version } => {
+            pair(lang, l(Text::AlreadyInstalled), format!("{name} {version}"))
+        }
+        PlanError::NothingToDo => l(Text::NothingToDo).into(),
+        PlanError::NoPrivilege => l(Text::NoPrivilege).into(),
+        PlanError::NoAurHelper => l(Text::NoAurHelper).into(),
+        PlanError::AurAsRoot => l(Text::AurAsRoot).into(),
+        PlanError::InvalidName(name) => pair(lang, l(Text::InvalidName), name),
+    }
+}
+
+pub fn log(lang: Lang, all: &[Performed]) -> String {
+    if all.is_empty() {
+        return format!("{}\n", t(lang, Text::LogEmpty));
+    }
+    let lines = all.iter().rev().map(|p| {
+        let end = match p.exit_code {
+            Some(0) => t(lang, Text::LogDone).to_owned(),
+            Some(code) => format!("{} ({code})", t(lang, Text::LogFailed)),
+            None => t(lang, Text::LogFailed).to_owned(),
+        };
+        let command = printable(&p.command.join(" "));
+        format!("{}  {end}  {command}\n", date(p.at as i64))
+    });
+    lines.collect()
 }
 
 #[cfg(test)]

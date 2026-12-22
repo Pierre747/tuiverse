@@ -11,15 +11,15 @@ use std::{
 use rustix::process::geteuid;
 use serde::Serialize;
 use tuiverse_core::{
-    adapter::{AdapterWarning, Found, PackageManager, Query},
+    adapter::{AdapterWarning, Found, Operation, PackageManager, Plan, PlanNote, Query},
     catalog::{Catalog, Entry},
     desktop,
     inventory::{self, Inventory, Sources},
     model::{AppId, Application, Interface},
     path_scan::{self, PathIssue, SearchDir},
     store::{
-        AnalysisCache, AppChoices, AurHelper, Colors, Config, Dirs, History, Launch, Library,
-        Snapshot, Updates,
+        AnalysisCache, AppChoices, AurHelper, Colors, Config, Dirs, History, Journal, Launch,
+        Library, Performed, Snapshot, Updates,
     },
     text::printable,
 };
@@ -27,6 +27,8 @@ use tuiverse_core::{
 use crate::{
     doctor,
     lang::{Lang, Text, pair, t},
+    launch::{self, Outcome, Request},
+    report,
 };
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -144,6 +146,114 @@ impl Engine {
             notices.push(pair(self.lang, t(self.lang, Text::CacheNotSaved), e));
         }
         Ok((updates, notices))
+    }
+
+    /// Prepares an operation. Nothing is changed.
+    pub fn plan(&self, operation: &Operation) -> Result<Plan> {
+        let managers = self.managers().first();
+        let manager = managers.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
+        let plan = manager.plan(operation);
+        let mut plan = plan.map_err(|e| report::plan_error(self.lang, &e))?;
+        if let Operation::Remove { .. } = plan.operation {
+            let apps = Snapshot::load(&self.dirs).map(|s| s.applications);
+            let mut commands: Vec<String> = apps
+                .iter()
+                .flatten()
+                .flat_map(|a| &a.installations)
+                .filter(|i| {
+                    let name = i.package.as_ref().map(|p| &p.name);
+                    plan.changes.iter().any(|c| Some(&c.name) == name)
+                })
+                .flat_map(|i| i.executables.iter().map(|e| e.command.clone()))
+                .collect();
+            commands.sort();
+            commands.dedup();
+            if commands.len() > 1 {
+                plan.notes.push(PlanNote::RemovedCommands(commands));
+            }
+        }
+        Ok(plan)
+    }
+
+    /// Runs a confirmed plan on the current terminal, and writes it down.
+    pub fn perform(&self, plan: &Plan) -> io::Result<Outcome> {
+        let mut command = plan.command.iter().cloned();
+        let result = launch::run(&Request {
+            program: command.next().unwrap_or_default().into(),
+            args: command.collect(),
+            dir: None,
+        });
+        if may_write() {
+            let performed = Performed {
+                at: now(),
+                command: plan.command.clone(),
+                exit_code: result.as_ref().ok().and_then(|o| o.status.code()),
+            };
+            if let Err(e) = Journal::add(&self.dirs, &performed) {
+                self.warn(&e.to_string());
+            }
+        }
+        result
+    }
+
+    /// What to install for `query`: `repository/name`, a package, or an
+    /// application of the catalog. The repositories win over the AUR.
+    pub fn to_install(&self, query: &str) -> Result<Operation> {
+        let l = self.lang;
+        if let Some((repository, name)) = query.split_once('/') {
+            return Ok(Operation::Install {
+                repository: repository.into(),
+                name: name.into(),
+            });
+        }
+        let manager = self.managers().first();
+        let manager = manager.ok_or_else(|| t(l, Text::NoManager).to_owned())?;
+        let entry = self.catalog.get(query);
+        let names = entry.and_then(|e| e.packages.get(&manager.id().0).cloned());
+        let names = names.unwrap_or_default();
+        let search = manager.search(&Query {
+            terms: vec![query.to_owned()],
+            names: names.clone(),
+        });
+        for n in &search.notices {
+            self.warn(&doctor::notice(l, n));
+        }
+        let candidates = std::iter::once(query).chain(names.iter().map(String::as_str));
+        // The answers follow the order in which pacman would choose.
+        let found = candidates
+            .flat_map(|n| search.found.iter().filter(move |f| f.name == n))
+            .min_by_key(|f| f.repository == "aur");
+        let found = found.ok_or_else(|| pair(l, t(l, Text::PackageNotFound), query))?;
+        Ok(Operation::Install {
+            repository: found.repository.clone(),
+            name: found.name.clone(),
+        })
+    }
+
+    /// Package to remove for an application, or for a package name.
+    pub fn to_remove(&self, apps: &[Application], query: &str) -> Result<String> {
+        let l = self.lang;
+        let owns = |a: &&Application| {
+            let mut packages = a.installations.iter().filter_map(|i| i.package.as_ref());
+            packages.any(|p| p.name == query)
+        };
+        if apps.iter().any(|a| owns(&a)) || matching(apps, query).is_empty() {
+            return Ok(query.to_owned());
+        }
+        let app = self.find(apps, query)?;
+        let packages = app.installations.iter().filter_map(|i| i.package.as_ref());
+        let mut names: Vec<&str> = packages.map(|p| p.name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        match names.as_slice() {
+            [] => Err(pair(l, t(l, Text::NotFromPackage), &app.name)),
+            [one] => Ok((*one).to_owned()),
+            many => Err(format!(
+                "{}\n  {}",
+                t(l, Text::Ambiguous),
+                many.join("\n  ")
+            )),
+        }
     }
 
     pub fn scan(&self, use_cache: bool) -> Result<Scan> {

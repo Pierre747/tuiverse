@@ -1,5 +1,6 @@
-//! Contract between the engine and package managers. Read-only for now:
-//! operations that modify the system come in phase 4.
+//! Contract between the engine and package managers. Adapters only read: what
+//! would change the system is returned as a [`Plan`], which the user confirms
+//! and the interface runs on the real terminal.
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -30,6 +31,79 @@ pub trait PackageManager: Send + Sync {
     /// Compares every installed package with what its source offers now. May use
     /// the network, but changes nothing on the system.
     fn check_updates(&self) -> UpdateCheck;
+
+    /// Prepares an operation without starting it. May use the network.
+    fn plan(&self, operation: &Operation) -> Result<Plan, PlanError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Operation {
+    /// Also rebuilds or updates a package of the AUR.
+    Install { repository: String, name: String },
+    /// Everything at once: Arch does not support updating a single package of
+    /// its repositories.
+    Upgrade { aur: bool },
+    /// `unneeded`: also the dependencies nothing else needs.
+    Remove { name: String, unneeded: bool },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Plan {
+    /// May differ from what was asked, for instance without AUR helper.
+    pub operation: Operation,
+    /// The other form of this operation, if it makes sense here.
+    #[serde(skip)]
+    pub alternative: Option<Operation>,
+    /// Program and arguments, started as they are, without a shell.
+    pub command: Vec<String>,
+    pub changes: Vec<PackageChange>,
+    pub notes: Vec<PlanNote>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PackageChange {
+    pub name: String,
+    pub repository: Option<String>,
+    /// `None`: not installed yet.
+    pub from: Option<String>,
+    /// `None`: removed.
+    pub to: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "snake_case")]
+pub enum PlanNote {
+    /// The whole system is updated along with the package.
+    WithFullUpgrade,
+    /// Recipes come from users; this tool shows them and finds dependencies.
+    BuiltFromAur { tool: String },
+    /// Updates of the repositories wait: a recipe may need them.
+    PendingUpdates(usize),
+    /// The databases could not be refreshed, so the list may be out of date.
+    OldDatabases(String),
+    /// The manager could not foresee everything and will ask.
+    Incomplete(String),
+    /// Programs that disappear, when there are several.
+    RemovedCommands(Vec<String>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanError {
+    /// Answer of the manager, as it is.
+    Refused(String),
+    Locked(PathBuf),
+    AlreadyInstalled {
+        name: String,
+        version: String,
+    },
+    NothingToDo,
+    /// Neither `sudo` nor `doas`.
+    NoPrivilege,
+    NoAurHelper,
+    /// Packages of the AUR are never built as root.
+    AurAsRoot,
+    InvalidName(String),
 }
 
 #[derive(Debug, Default, Clone)]

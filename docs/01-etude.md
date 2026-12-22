@@ -96,6 +96,6 @@ Faite à la fin de la phase 1 : 220 paquets officiels installés dans un contene
 ## 6. Ce qui n'a pas été vérifié
 
 - **CachyOS** : le test de bout en bout y passe, mais avec un dépôt fabriqué, pas avec les dépôts réels de la distribution.
-- **Paru et Yay** : rien n'a encore été testé.
+- **Paru et Yay** : leurs sources ont été lues, mais aucun des deux n'a encore été exécuté.
 - **Matériel réel** : toutes les mesures viennent de conteneurs.
 - **Le nom « tuiverse »** est libre sur crates.io, PyPI et npm au 22 décembre 2026. L'antériorité de marque n'a pas été contrôlée.

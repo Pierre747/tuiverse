@@ -14,13 +14,19 @@ use std::{
     io::{self, IsTerminal, Write},
     path::PathBuf,
     process::ExitCode,
+    sync::Arc,
 };
 
 use clap::ArgMatches;
 use serde::Deserialize;
+use signal_hook::{
+    consts::{SIGINT, SIGQUIT},
+    flag,
+};
 use tuiverse_core::{
+    adapter::Operation,
     model::{Application, Interface},
-    store::{AppChoices, Config, Dirs, Snapshot, Updates},
+    store::{AppChoices, Config, Dirs, Journal, Snapshot, Updates},
     text::printable,
 };
 
@@ -171,6 +177,30 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 report::updates(lang, &lines, flag("all"))
             })
         }
+        "install" | "upgrade" | "remove" => {
+            let operation = match name {
+                "install" => engine.to_install(text("package"))?,
+                "upgrade" => Operation::Upgrade {
+                    aur: !flag("no-aur"),
+                },
+                _ => {
+                    let apps = scan(true)?.inventory.applications;
+                    Operation::Remove {
+                        name: engine.to_remove(&apps, text("app"))?,
+                        unneeded: flag("unneeded"),
+                    }
+                }
+            };
+            operate(&engine, &operation, flag("dry-run"), json)
+        }
+        "log" => {
+            let operations = Journal::load(&engine.dirs);
+            Ok(if json {
+                report::json(serde_json::json!({ "operations": operations }))
+            } else {
+                report::log(lang, &operations)
+            })
+        }
         "doctor" => Ok(doctor::run(&engine, &scan(true)?.inventory, json)),
         "classify" => {
             let kind = text("type");
@@ -192,6 +222,46 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         }
         other => Err(other.to_owned()),
     }
+}
+
+fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) -> Result<String> {
+    let l = engine.lang;
+    if !(dry_run || io::stdin().is_terminal() && io::stdout().is_terminal()) {
+        return Err(t(l, Text::AskTerminal).to_owned());
+    }
+    let plan = engine.plan(operation)?;
+    if json {
+        return Ok(report::json(serde_json::json!({ "plan": plan })));
+    }
+    let title = printable(&report::plan_title(l, &plan.operation));
+    let text = format!("{title}\n\n{}\n", report::plan(l, &plan).join("\n"));
+    if dry_run {
+        return Ok(text);
+    }
+    let asked = write!(io::stdout(), "{text}\n{} ", t(l, Text::Continue));
+    asked
+        .and_then(|()| io::stdout().flush())
+        .map_err(|e| e.to_string())?;
+    let mut answer = String::new();
+    let _ = io::stdin().read_line(&mut answer);
+    if !["y", "yes", "o", "oui"].contains(&answer.trim().to_lowercase().as_str()) {
+        return Ok(format!("{}\n", t(l, Text::Cancelled)));
+    }
+    // Ctrl-C is for the package manager: stay, to write down how it ended.
+    for signal in [SIGINT, SIGQUIT] {
+        flag::register(signal, Arc::default()).map_err(|e| e.to_string())?;
+    }
+    let result = engine.perform(&plan);
+    // Even after a failure, something may have changed.
+    if let Err(e) = engine.scan(true) {
+        engine.warn(&e);
+    }
+    let why = match result {
+        Ok(o) if o.status.success() => return Ok(String::new()),
+        Ok(o) => o.status.to_string(),
+        Err(e) => e.to_string(),
+    };
+    Err(pair(l, t(l, Text::OperationFailed), why))
 }
 
 fn saved(lang: Lang, id: impl ToString) -> String {

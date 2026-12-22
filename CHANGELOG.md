@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (unreleased)
 
+- Install, update and remove: `install`, `upgrade`, `remove`, keys `i`, `u`, `d`. The command and the changes are shown first; `--dry-run` stops there.
+- Never a partial update: a package is installed with the waiting updates, or alone when there are none.
+- Log of operations: `log`.
 - Search in the pacman repositories and the AUR: `search`, and the Repositories view.
 - Update checks that leave the system untouched: `updates`, the Updates view, and the status in details.
 

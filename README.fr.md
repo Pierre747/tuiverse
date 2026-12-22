@@ -6,7 +6,7 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 
 ![Liste des applications et fiche détaillée](docs/interface.png)
 
-**État : version 0.1, début de développement.** Cette version détecte, explique et lance. Elle n'installe, ne met à jour et ne supprime encore rien. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
+**État : version 0.2, à essayer avec prudence.** TUIverse détecte, explique, lance, installe, met à jour et supprime, sous Arch Linux et CachyOS. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
 
 ## Interface
 
@@ -24,6 +24,9 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 | `f` `x` `c` | Favori, masquer, corriger le type |
 | `r` | Relancer l'analyse |
 | `v` | Vérifier les mises à jour |
+| `i` | Installer, depuis la vue Dépôts. Sur un paquet AUR à mettre à jour : le mettre à jour |
+| `u` | Mettre à jour tout le système |
+| `d` | Supprimer |
 | `?` `q` | Aide, quitter |
 
 ## Principes
@@ -32,7 +35,8 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 - **Chaque verdict est expliqué** : `tuiverse info <app>` montre les preuves, `tuiverse classify` corrige.
 - **L'inconnu reste inconnu.** Une version ou un dépôt manquant n'est jamais inventé.
 - **Pas de réseau sans demande.** Seules la recherche dans les dépôts et la vérification des mises à jour l'utilisent, par pacman, Paru ou Yay. L'AUR reçoit alors les mots cherchés, ou les noms de vos paquets hors dépôts. Rien d'autre ne quitte votre machine.
-- **Aucune modification du système.** Les mises à jour sont vérifiées sur une copie des bases de pacman.
+- **Rien ne change sans confirmation.** Chaque opération montre d'abord la commande exacte et les paquets touchés. pacman, Paru ou Yay posent ensuite leurs propres questions, dans votre terminal, et `sudo` y demande le mot de passe. TUIverse ne le voit jamais.
+- **Jamais de mise à jour partielle.** Si des mises à jour attendent, installer un paquet met tout le système à jour, et l'annonce.
 
 ## Commandes
 
@@ -41,6 +45,10 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 | `launch <app> [arguments]` | Lancer sans ouvrir l'interface |
 | `search <mots>` | Chercher dans les dépôts et l'AUR |
 | `updates` | Vérifier les mises à jour. `--all` inclut tous les paquets |
+| `install <paquet>` | Installer. `dépôt/nom` impose le dépôt, `aur/nom` l'AUR |
+| `upgrade` | Mettre à jour tout le système. `--no-aur` laisse l'AUR de côté |
+| `remove <application>` | Supprimer. `--unneeded` retire aussi les dépendances devenues inutiles |
+| `log` | Opérations faites avec TUIverse |
 | `scan` | Résumé. `--full` ignore les analyses en cache |
 | `list` | Applications détectées. `--all` inclut tous les programmes |
 | `info <app>` | Preuves, paquets, copies, liens |
@@ -50,8 +58,12 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 
 `scan`, `list`, `info`, `search`, `updates` et `doctor` acceptent `--json`.
 
+`install`, `upgrade` et `remove` acceptent `--dry-run`, qui montre le plan sans rien faire.
+
 ## Limites
 
+- Les dépendances d'un paquet AUR ne figurent pas dans l'aperçu : c'est Paru ou Yay qui les affiche.
+- Un paquet en conflit avec un autre, comme `gvim` avec `vim`, est refusé dès l'aperçu. Installez-le avec `pacman`, qui propose le remplacement.
 - Vérifier les dépôts demande `pacman-contrib` (`checkupdates`). Sans lui, TUIverse signale que des mises à jour peuvent manquer.
 - L'AUR demande Paru ou Yay, installé dans `/usr/bin`. **Aucun des deux n'a encore été testé pour de vrai** : le format de leurs réponses vient de leur code source.
 - Un paquet `-git` reste « inconnu » si l'AUR n'annonce rien de plus récent.
@@ -73,6 +85,7 @@ Rust 1.88 ou plus récent. Pour un binaire entièrement statique, ajoutez `--tar
 | `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/outils"]`, `language = "fr"`, `colors = "dark"` (ou `"terminal"`, `"none"`), `standard_paths = false` pour s'en tenir au `PATH`, `aur_helper = "yay"` (ou `"paru"`, `"none"`) |
 | `~/.local/share/tuiverse/library.toml` | Vos favoris et corrections. Le seul fichier à sauvegarder |
 | `~/.local/state/tuiverse/history.jsonl` | Applications lancées et dates, sans les arguments |
+| `~/.local/state/tuiverse/operations.jsonl` | Journal des installations, mises à jour et suppressions |
 | `~/.cache/tuiverse/` | Peut être supprimé à tout moment |
 
 ## Licence

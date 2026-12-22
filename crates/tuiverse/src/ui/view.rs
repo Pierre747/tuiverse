@@ -10,7 +10,7 @@ use ratatui::{
     widgets::{Block, Clear, Paragraph},
 };
 use tuiverse_core::{
-    adapter::Checked,
+    adapter::{Checked, Operation},
     model::{AppId, Confidence, Interface},
     store::{Colors, Updates},
     text::printable,
@@ -134,6 +134,12 @@ pub fn draw(f: &mut Frame, s: &mut State, th: &Theme) {
             popup(f, th, t(s.lang, Text::KeyClassify), lines.collect(), 34);
         }
         Some(Popup::Launch(form)) => draw_form(f, s.lang, th, form),
+        Some(Popup::Preparing(o)) => {
+            let title = printable(&report::plan_title(s.lang, o));
+            let wait = Line::raw(t(s.lang, Text::Preparing));
+            popup(f, th, &title, vec![wait], 76);
+        }
+        Some(Popup::Confirm(..)) => draw_plan(f, s, th),
         None => {}
     }
 }
@@ -372,7 +378,7 @@ fn hit_details(lang: Lang, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'stati
     }
     if f.installed.is_none() {
         out.push((String::new(), Style::new()));
-        out.push((l(Text::KeyInstallLater).into(), th.dim));
+        out.push((format!("i {}", l(Text::KeyInstallShort)), th.accent));
     }
     out.into_iter()
         .flat_map(|(text, style)| {
@@ -507,6 +513,21 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
             ("Esc", Text::KeyBack),
         ],
         (Some(Popup::Help), ..) => &[("Esc", Text::KeyBack)],
+        (Some(Popup::Preparing(_)), ..) => &[("Esc", Text::KeyCancel)],
+        (Some(Popup::Confirm(plan, _)), ..) => &[
+            ("y", Text::KeyConfirm),
+            ("Esc", Text::KeyCancel),
+            (
+                "Tab",
+                match plan.alternative {
+                    Some(Operation::Upgrade { aur: true }) => Text::KeyWithAur,
+                    Some(Operation::Upgrade { aur: false }) => Text::KeyWithoutAur,
+                    Some(Operation::Remove { unneeded: true, .. }) => Text::KeyUnneeded,
+                    Some(Operation::Remove { .. }) => Text::KeyKeepDependencies,
+                    _ => Text::KeyMove,
+                },
+            ),
+        ][..if plan.alternative.is_some() { 3 } else { 2 }],
         (Some(_), ..) => &[("Enter", Text::KeyChoose), ("Esc", Text::KeyBack)],
         (_, true, _) => &[
             ("Enter", Text::KeyLaunch),
@@ -520,6 +541,7 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
         ],
         _ if s.filter == Filter::Online => &[
             ("/", Text::KeySearch),
+            ("i", Text::KeyInstallShort),
             ("Enter", Text::KeyDetails),
             ("Tab", Text::KeyFilter),
             ("?", Text::KeyHelp),
@@ -546,6 +568,7 @@ fn key_name(lang: Lang, key: &'static str) -> &'static str {
     match (lang, key) {
         (Lang::Fr, "Enter") => "Entrée",
         (Lang::Fr, "Esc") => "Échap",
+        (Lang::Fr, "y") => "o",
         _ => key,
     }
 }
@@ -566,6 +589,9 @@ fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
         ("x", Text::KeyHide),
         ("r", Text::KeyRefresh),
         ("v", Text::KeyCheck),
+        ("i", Text::KeyInstall),
+        ("u", Text::KeyUpgrade),
+        ("d", Text::KeyRemove),
         ("Ctrl-Z", Text::KeySuspend),
         ("Esc", Text::KeyBack),
         ("q", Text::KeyQuit),
@@ -577,6 +603,30 @@ fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
         ])
     });
     popup(f, th, t(lang, Text::KeyHelp), lines.collect(), 72);
+}
+
+fn draw_plan(f: &mut Frame, s: &mut State, th: &Theme) {
+    let Some(Popup::Confirm(plan, scroll)) = &mut s.popup else {
+        return;
+    };
+    // Everything but the list of packages; the footer keeps the keys.
+    let (width, height) = (76.min(f.area().width), f.area().height.saturating_sub(4));
+    let lines: Vec<Line> = report::plan(s.lang, plan)
+        .iter()
+        .flat_map(|l| wrap(l, (width as usize).saturating_sub(4)))
+        .map(Line::raw)
+        .collect();
+    let total = lines.len() as u16;
+    *scroll = (*scroll).min(total.saturating_sub(height));
+    let shown = lines
+        .into_iter()
+        .skip(*scroll as usize)
+        .take(height as usize);
+    let mut title = printable(&report::plan_title(s.lang, &plan.operation));
+    if total > height {
+        title = format!("{title}  {}/{total} ↓", (*scroll + height).min(total));
+    }
+    popup(f, th, &title, shown.collect(), width);
 }
 
 fn draw_form(f: &mut Frame, lang: Lang, th: &Theme, form: &Form) {

@@ -39,6 +39,7 @@ use signal_hook::{
 };
 use std::os::unix::process::ExitStatusExt;
 use tuiverse_core::{
+    adapter::Plan,
     store::{History, Library, Snapshot, Updates},
     text::printable,
 };
@@ -46,7 +47,7 @@ use tuiverse_core::{
 use crate::{
     engine::{Engine, Hit, Result, Scan},
     lang::{Text, pair, t},
-    launch::{self, Outcome, Request},
+    launch::{self, Outcome},
 };
 use state::{Action, Change, State};
 use view::Theme;
@@ -89,6 +90,7 @@ fn event_loop(
     let mut scan = Some(start(engine, scan_all));
     let mut search: Option<Receiver<Hits>> = None;
     let mut check: Option<Receiver<Checks>> = None;
+    let mut plan: Option<Receiver<Result<Plan>>> = None;
     state.scanning = true;
     let mut dirty = true;
     loop {
@@ -125,6 +127,11 @@ fn event_loop(
                 Err(e) => state.message = Some(e),
             }
         }
+        if let Some(result) = plan.as_ref().and_then(finished) {
+            plan = None;
+            dirty = true;
+            state.planned(result.and_then(|r| r));
+        }
         if signals.stop.load(Ordering::Relaxed) || signals.interrupt.load(Ordering::Relaxed) {
             return Ok(());
         }
@@ -133,7 +140,7 @@ fn event_loop(
             dirty = false;
         }
         // Also how often a finished scan and signals are noticed.
-        let busy = scan.is_some() || search.is_some() || check.is_some();
+        let busy = scan.is_some() || search.is_some() || check.is_some() || plan.is_some();
         let wait = if busy { 50 } else { 250 };
         if !event::poll(Duration::from_millis(wait))? {
             continue;
@@ -171,6 +178,27 @@ fn event_loop(
                     state.checking = true;
                 }
             }
+            // An earlier plan still being prepared is forgotten.
+            Action::Plan(operation) => {
+                plan = Some(start(engine, move |e| e.plan(&operation)));
+            }
+            Action::Perform(plan) => {
+                screen.leave()?;
+                let result = engine.perform(&plan);
+                if result.as_ref().is_ok_and(|o| o.status.success()) {
+                    state.performed(&plan);
+                }
+                screen.recover(result.as_ref().is_ok_and(|o| o.status.signal().is_some()))?;
+                signals.interrupt.store(false, Ordering::Relaxed);
+                if !signals.stop.load(Ordering::Relaxed) {
+                    // There is always something to read here.
+                    report_end(engine, &plan.command[0], result, true)?;
+                }
+                screen.resume()?;
+                // What was installed may have changed, even after a failure.
+                scan = Some(start(engine, scan_all));
+                state.scanning = true;
+            }
             Action::Change(id, change) => {
                 let saved = engine.choose(&id, |c| match change {
                     Change::Favorite(on) => c.favorite = on,
@@ -198,7 +226,8 @@ fn event_loop(
                 screen.recover(result.as_ref().is_ok_and(|o| o.status.signal().is_some()))?;
                 signals.interrupt.store(false, Ordering::Relaxed);
                 if !signals.stop.load(Ordering::Relaxed) {
-                    report_end(engine, &request, result)?;
+                    let program = request.program.display().to_string();
+                    report_end(engine, &program, result, false)?;
                 }
                 screen.resume()?;
             }
@@ -227,10 +256,15 @@ fn watch_window(stop: Arc<AtomicBool>) {
 }
 
 /// Leaves output on the screen when there is probably something to read.
-fn report_end(engine: &Engine, request: &Request, result: io::Result<Outcome>) -> io::Result<()> {
+fn report_end(
+    engine: &Engine,
+    program: &str,
+    result: io::Result<Outcome>,
+    always: bool,
+) -> io::Result<()> {
     let l = engine.lang;
     let text = match result {
-        Ok(o) if o.status.success() && o.duration >= BRIEF => return Ok(()),
+        Ok(o) if !always && o.status.success() && o.duration >= BRIEF => return Ok(()),
         Ok(o) => match (o.status.code(), o.status.signal()) {
             (Some(0), _) => None,
             (Some(code), _) => Some(pair(l, t(l, Text::Exited), code)),
@@ -242,8 +276,7 @@ fn report_end(engine: &Engine, request: &Request, result: io::Result<Outcome>) -
     let mut out = io::stdout().lock();
     writeln!(out)?;
     if let Some(text) = text {
-        let program = request.program.display().to_string();
-        writeln!(out, "{} – {text}", printable(&program))?;
+        writeln!(out, "{} – {text}", printable(program))?;
     }
     write!(out, "{}", t(l, Text::PressEnter))?;
     out.flush()?;

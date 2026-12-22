@@ -8,8 +8,8 @@ use nucleo_matcher::{
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tuiverse_core::{
-    adapter::Checked,
-    model::{AppId, Application, Confidence, Interface},
+    adapter::{Checked, Operation, Plan},
+    model::{AppId, Application, Confidence, Interface, Repository},
     store::{Launch, Updates},
 };
 
@@ -133,6 +133,9 @@ pub enum Popup {
     Help,
     Classify(AppId, usize),
     Launch(Form),
+    Preparing(Operation),
+    /// First line shown.
+    Confirm(Box<Plan>, u16),
 }
 
 pub const TYPES: [Option<Interface>; 5] = [
@@ -161,6 +164,8 @@ pub enum Action {
     /// Asks the repositories, on the network.
     Search(String),
     CheckUpdates,
+    Plan(Operation),
+    Perform(Box<Plan>),
 }
 
 /// Search in the repositories.
@@ -386,6 +391,9 @@ impl State {
             }
             KeyCode::Char('r') => return Action::Rescan,
             KeyCode::Char('v') => return Action::CheckUpdates,
+            KeyCode::Char('i') => return self.install(),
+            KeyCode::Char('u') => return self.prepare(Operation::Upgrade { aur: true }),
+            KeyCode::Char('d') => return self.remove(),
             KeyCode::Char('f') => {
                 return self.change(|a| Change::Favorite(!a.favorite));
             }
@@ -452,6 +460,30 @@ impl State {
         // `self.popup` was emptied: closing is the default.
         match popup {
             Popup::Help => Action::None,
+            // Other keys wait, so that none answers the question to come.
+            Popup::Preparing(operation) => {
+                if key.code != KeyCode::Esc {
+                    self.popup = Some(Popup::Preparing(operation));
+                }
+                Action::None
+            }
+            Popup::Confirm(plan, scroll) => {
+                let scroll = match key.code {
+                    KeyCode::Char('y' | 'o') => return Action::Perform(plan),
+                    KeyCode::Esc | KeyCode::Char('n' | 'q') => return Action::None,
+                    KeyCode::Tab => match &plan.alternative {
+                        Some(other) => return self.prepare(other.clone()),
+                        None => scroll,
+                    },
+                    KeyCode::Char('j') | KeyCode::Down => scroll.saturating_add(1),
+                    KeyCode::Char('k') | KeyCode::Up => scroll.saturating_sub(1),
+                    KeyCode::PageDown => scroll.saturating_add(10),
+                    KeyCode::PageUp => scroll.saturating_sub(10),
+                    _ => scroll,
+                };
+                self.popup = Some(Popup::Confirm(plan, scroll));
+                Action::None
+            }
             Popup::Classify(id, i) => {
                 let n = TYPES.len();
                 let i = match key.code {
@@ -488,6 +520,73 @@ impl State {
                     }
                 }
                 self.popup = Some(Popup::Launch(form));
+                Action::None
+            }
+        }
+    }
+
+    fn prepare(&mut self, operation: Operation) -> Action {
+        self.popup = Some(Popup::Preparing(operation.clone()));
+        Action::Plan(operation)
+    }
+
+    /// Answer to [`Action::Plan`], ignored if it was given up meanwhile.
+    pub fn planned(&mut self, result: Result<Plan, String>) {
+        if !matches!(self.popup, Some(Popup::Preparing(_))) {
+            return;
+        }
+        self.popup = None;
+        match result {
+            Ok(plan) => self.popup = Some(Popup::Confirm(Box::new(plan), 0)),
+            Err(e) => self.message = Some(e.replace('\n', " ")),
+        }
+    }
+
+    /// Keeps the search results right without asking the network again.
+    pub fn performed(&mut self, plan: &Plan) {
+        for h in &mut self.online.hits {
+            if let Some(c) = plan.changes.iter().find(|c| c.name == h.found.name) {
+                h.found.installed = c.to.clone();
+            }
+        }
+    }
+
+    fn install(&mut self) -> Action {
+        if let Some(h) = self.selected_hit() {
+            return self.prepare(Operation::Install {
+                repository: h.found.repository.clone(),
+                name: h.found.name.clone(),
+            });
+        }
+        let Some(p) = self.selected().and_then(|i| i.app.package()) else {
+            return Action::None;
+        };
+        if p.repository == Repository::Foreign && self.updates.has_update(p) {
+            return self.prepare(Operation::Install {
+                repository: "aur".into(),
+                name: p.name.clone(),
+            });
+        }
+        self.message = Some(t(self.lang, Text::UpgradeInstead).into());
+        Action::None
+    }
+
+    fn remove(&mut self) -> Action {
+        let name = match (self.selected_hit(), self.selected()) {
+            (Some(h), _) if h.found.installed.is_some() => Some(h.found.name.clone()),
+            (None, Some(i)) if self.filter != Filter::Online => {
+                i.app.package().map(|p| p.name.clone())
+            }
+            _ if self.count() == 0 => return Action::None,
+            _ => None,
+        };
+        match name {
+            Some(name) => self.prepare(Operation::Remove {
+                name,
+                unneeded: false,
+            }),
+            None => {
+                self.message = Some(t(self.lang, Text::NotFromPackage).into());
                 Action::None
             }
         }
@@ -881,6 +980,37 @@ pub mod tests {
         s.items[0].names = names.into();
         press(&mut s, "/git");
         assert_eq!(super::tests::names(&s), ["gitui", "lazygit"]);
+    }
+
+    #[test]
+    fn an_operation_needs_its_own_confirmation() {
+        let mut s = state();
+        let Action::Plan(operation) = press(&mut s, "u") else {
+            panic!("no plan");
+        };
+        // Typed before the question appears: not an answer to it.
+        assert_eq!(press(&mut s, "yo\n"), Action::None);
+        let plan = Plan {
+            alternative: Some(Operation::Upgrade { aur: false }),
+            operation,
+            command: vec!["/usr/bin/pacman".into(), "-Syu".into()],
+            changes: vec![],
+            notes: vec![],
+        };
+        s.planned(Ok(plan.clone()));
+        assert_eq!(press(&mut s, "\n"), Action::None, "Enter does not confirm");
+        assert!(matches!(s.popup, Some(Popup::Confirm(..))));
+        assert_eq!(press(&mut s, "y"), Action::Perform(Box::new(plan.clone())));
+        // Given up while it was being prepared.
+        press(&mut s, "u\x1b");
+        s.planned(Ok(plan.clone()));
+        assert!(s.popup.is_none());
+        press(&mut s, "u");
+        s.planned(Ok(plan));
+        let other = Operation::Upgrade { aur: false };
+        assert_eq!(press(&mut s, "\t"), Action::Plan(other));
+        s.planned(Err("no\nway".into()));
+        assert_eq!(s.message.as_deref(), Some("no way"));
     }
 
     #[test]

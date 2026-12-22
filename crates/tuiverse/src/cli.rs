@@ -35,6 +35,8 @@ pub fn command(lang: Lang) -> Command {
             .help(h(text))
     };
     let json = || flag("json", Text::ArgJson);
+    let dry_run = || flag("dry-run", Text::ArgDryRun);
+    let plan_json = || flag("json", Text::ArgPlanJson).requires("dry-run");
     let app = || {
         Arg::new("app")
             .required(true)
@@ -90,6 +92,28 @@ pub fn command(lang: Lang) -> Command {
                 .arg(flag("all", Text::ArgAllUpdates))
                 .arg(json()),
         )
+        .subcommand(
+            sub("install", Text::CmdInstall)
+                .arg(
+                    Arg::new("package")
+                        .required(true)
+                        .help_heading("Arguments")
+                        .help(h(Text::ArgPackage)),
+                )
+                .args([dry_run(), plan_json()]),
+        )
+        .subcommand(
+            sub("upgrade", Text::CmdUpgrade)
+                .arg(flag("no-aur", Text::ArgNoAur))
+                .args([dry_run(), plan_json()]),
+        )
+        .subcommand(
+            sub("remove", Text::CmdRemove)
+                .arg(app())
+                .arg(flag("unneeded", Text::ArgUnneeded))
+                .args([dry_run(), plan_json()]),
+        )
+        .subcommand(sub("log", Text::CmdLog).arg(json()))
         .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
         .subcommand(
             sub("classify", Text::CmdClassify).arg(app()).arg(
