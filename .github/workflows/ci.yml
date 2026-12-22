@@ -1,120 +1,18 @@
-name: CI
+name: diag
 on:
   push:
-    branches: [main]
-  pull_request:
-  schedule:
-    # Packages get renamed or removed: check the whole catalog every week.
-    - cron: "23 4 * * 1"
+    branches: [claude/diag-suspend]
 permissions:
   contents: read
-env:
-  TARGET: x86_64-unknown-linux-musl
 jobs:
-  check:
+  diag:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-  catalog:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Packages exist and ship the commands
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # Only what changed, so that nobody has to repair an older entry.
-          if [ "$GITHUB_EVENT_NAME" != schedule ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            git diff --name-only --diff-filter=d -z "$BASE" HEAD -- 'crates/core/catalog/*.toml' >changed
-            [ -s changed ] || { echo "no entry changed"; exit 0; }
-            xargs -0 python3 tests/catalog.py <changed >claims.tsv
-            xargs -0 python3 tests/names.py --check <changed
-          else
-            python3 tests/catalog.py >claims.tsv
-            python3 tests/names.py --check
-          fi
-          docker run --rm -v "$PWD/tests:/t:ro" -v "$PWD/claims.tsv:/claims.tsv:ro" archlinux bash /t/catalog.sh
-  msrv:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.88 --profile minimal
-      - run: cargo +1.88 check --locked --all-targets
-  arch:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
-      - run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --locked --release --target "$TARGET"
-      - name: End-to-end, offline
-        run: |
-          for image in archlinux cachyos/cachyos; do
-            echo "== $image"
-            docker run --rm -v "$PWD/tests:/t:ro" \
-              -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
-              "$image" bash /t/arch.sh
-          done
-      - name: Searches, updates and operations, offline
-        run: |
-          for image in archlinux cachyos/cachyos; do
-            echo "== $image"
-            printf 'FROM %s\nRUN pacman -Syu --disable-sandbox --noconfirm --needed pacman-contrib fakeroot sudo\n' "$image" |
-              docker build -q -t with-contrib -
-            docker run --rm --network none -v "$PWD/tests:/t:ro" \
-              -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
-              with-contrib bash /t/updates.sh
-            docker run --rm --network none -v "$PWD/tests:/t:ro" \
-              -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
-              with-contrib bash /t/operations.sh
-          done
-  managers:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: debian:stable-slim
-            script: debian.sh
-            prepare: apt-get update && apt-get install -y --no-install-recommends sudo
-            offline: true
-          - image: ubuntu:24.04
-            script: debian.sh
-            prepare: apt-get update && apt-get install -y --no-install-recommends sudo
-            offline: true
-          - image: fedora:latest
-            script: fedora.sh
-            prepare: dnf -y install sudo createrepo_c rpm-build util-linux util-linux-script
-            offline: true
-          - image: almalinux:9
-            script: fedora.sh
-            prepare: dnf -y install sudo createrepo_c rpm-build util-linux
-            offline: true
-          - image: archlinux
-            script: flatpak.sh
-            prepare: pacman -Syu --disable-sandbox --noconfirm --needed flatpak
-            offline: true
-          - image: ghcr.io/homebrew/brew
-            script: brew.sh
-            prepare: "true"
-          - image: archlinux
-            script: languages.sh
-            prepare: pacman -Syu --disable-sandbox --noconfirm --needed rust gcc git python-pipx uv npm go
-    name: ${{ matrix.script }} (${{ matrix.image }})
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
-      - run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --locked --release --target "$TARGET"
-      - name: End-to-end
-        run: |
-          printf 'FROM %s\nUSER root\nRUN %s\n' "${{ matrix.image }}" "${{ matrix.prepare }}" | docker build -q -t prepared -
-          docker run --rm ${{ matrix.offline && '--network none' || '' }} -u root -v "$PWD/tests:/t:ro" \
-            -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
-            prepared bash "/t/${{ matrix.script }}"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked -p tuiverse --test interface --no-run
+      - run: |
+          B=$(ls -t target/debug/deps/interface-* | grep -v '\.d$' | head -1); uname -r; nproc
+          end=$((SECONDS+150))
+          while [ $SECONDS -lt $end ]; do for i in $(seq 12); do timeout 30 $B --nocapture diagnose >>out.$i 2>&1 & done; wait; done
+          cat out.* | grep -o "RESULT.*" | sort | uniq -c; grep -h -A20 panicked out.* | head -60

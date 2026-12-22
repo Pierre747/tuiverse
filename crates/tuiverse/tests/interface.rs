@@ -600,3 +600,45 @@ fn settings_of_the_interface() {
         assert!(String::from_utf8(out).unwrap().contains(message), "{bad}");
     }
 }
+
+/// Same keys, with TUIverse or with a plain shell between bash and the program.
+fn diagnose(with_tuiverse: bool) {
+    let s = Sandbox::new();
+    s.program(
+        "app",
+        "echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
+    );
+    let mut t = s.start(&["/bin/bash", "--norc", "--noprofile", "-i"]);
+    let prompt = |t: &Session| t.text().trim_end().ends_with("\n$");
+    if with_tuiverse {
+        t.send(&format!("PS1='$ '; {BIN}\r"));
+        t.ready();
+        t.send("/app\r");
+    } else {
+        let app = s.path("bin").join("app");
+        t.send(&format!("PS1='$ '; /bin/sh -c '{}; :'\r", app.display()));
+    }
+    t.see("RUNNING");
+    t.send("\x1a");
+    t.wait("stop", || t.text().contains("Stopped") && prompt(&t));
+    t.send("fg\r");
+    thread::sleep(Duration::from_millis(300));
+    let lost = t.text().contains("not found");
+    if lost {
+        t.send("fg\r");
+        thread::sleep(Duration::from_millis(300));
+    }
+    t.send("yes\r");
+    t.wait("resumed", || s.out().contains("resumed="));
+    println!("RESULT tuiverse={with_tuiverse} lost={lost} {}", s.out().trim());
+}
+
+#[test]
+fn diagnose_tuiverse() {
+    diagnose(true);
+}
+
+#[test]
+fn diagnose_plain() {
+    diagnose(false);
+}
