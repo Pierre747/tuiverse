@@ -14,7 +14,7 @@ jobs:
       - run: |
           B=$(cargo test --locked -p tuiverse --test interface --no-run 2>&1 | sed -n 's/.*(\(.*\))$/\1/p'); echo "B=$B"; test -x "$B"
           (time timeout 40 $B --nocapture diagnose) 2>&1 | tail -40
-          end=$((SECONDS+75)); n=0
+          end=$((SECONDS+60)); n=0
           while [ $SECONDS -lt $end ]; do n=$((n+1)); timeout 60 $B --nocapture >>out.full 2>&1 || true; done
           echo "full runs: $n"
           grep -ao "RESULT.*" out.full | sort | uniq -c || true

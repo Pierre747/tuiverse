@@ -621,9 +621,18 @@ fn diagnose(with_tuiverse: bool) {
     if with_tuiverse {
         t.send(&format!("PS1='$ '; {BIN}\r"));
         t.ready();
+        t.send("\x1a");
+        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
+        t.send("fg\r");
+        t.ready_again();
         t.send("/app\r");
     } else {
         t.send(&format!("PS1='$ '; /bin/sh -c '{app}; :'\r"));
+        t.see("RUNNING");
+        t.send("\x1a");
+        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
+        t.send("fg\r");
+        thread::sleep(Duration::from_millis(20));
     }
     t.see("RUNNING");
     let pid = fs::read_dir("/proc").unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).find(|p| {
@@ -647,7 +656,7 @@ fn diagnose(with_tuiverse: bool) {
         log.join("\n")
     });
     t.send("\x1a");
-    t.wait("stop", || t.text().contains("Stopped") && prompt(&t));
+    t.wait("stop", || t.text().matches("Stopped").count() == 2 && prompt(&t));
     let typed = start.elapsed().as_micros();
     t.send("fg\r");
     thread::sleep(Duration::from_millis(500));
