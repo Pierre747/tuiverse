@@ -12,7 +12,10 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked -p tuiverse --test interface --no-run
       - run: |
-          B=$(ls -t target/debug/deps/interface-* | grep -v '\.d$' | head -1); uname -r; nproc
-          end=$((SECONDS+150))
-          while [ $SECONDS -lt $end ]; do for i in $(seq 12); do timeout 30 $B --nocapture diagnose >>out.$i 2>&1 & done; wait; done
-          cat out.* | grep -o "RESULT.*" | sort | uniq -c; grep -h -A20 panicked out.* | head -60
+          ls -l target/debug/deps/interface-*
+          B=$(find target/debug/deps -name 'interface-*' -type f -perm -u+x | head -1); echo "B=$B"
+          (time timeout 40 $B --nocapture diagnose) 2>&1 | tail -40
+          end=$((SECONDS+60))
+          while [ $SECONDS -lt $end ]; do for i in $(seq 8); do timeout 40 $B --nocapture diagnose >>out.$i 2>&1 & done; wait || true; done
+          ls -l out.*; cat out.* | grep -ao "RESULT.*" | sort | uniq -c || true
+          tail -c 1500 out.1
