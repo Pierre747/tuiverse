@@ -1,0 +1,14 @@
+id = "codex"
+name = "Codex"
+interface = "tui"
+commands = ["codex"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/openai/codex"
+
+[description]
+en = "Coding assistant of OpenAI"
+fr = "Assistant de programmation d'OpenAI"
+
+[packages]
+pacman = ["openai-codex"]

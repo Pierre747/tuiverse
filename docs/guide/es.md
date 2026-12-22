@@ -109,10 +109,10 @@ Lo que puedes hacer con la aplicación elegida siempre aparece en botones: abrir
 | flechas, `j` `k`, `g` `G` | Moverse |
 | ← →, Tab, `1` `2` `3` | Cambiar de pestaña |
 | `l` `h` | Leer la ficha, volver a la lista |
-| `o` | Elegir lo que muestra la primera pestaña: favoritas, abiertas hace poco, fuera del catálogo, ocultas, todos los programas |
+| `o` | Elegir lo que muestra la primera pestaña: favoritas, abiertas hace poco, ocultas, todos los programas |
 | `s` | Cambiar el orden |
 | `a` | Abrir con argumentos, en otro directorio u otra copia |
-| `f` `x` `c` | Favorita, ocultar, corregir el tipo |
+| `f` `x` `c` | Favorita, ocultar, corregir el tipo. `c` y luego `TUI` añade un programa a tus aplicaciones |
 | `n` `t` | Escribir una nota, elegir colecciones. `/#nombre` encuentra una colección |
 | `p` | Preguntar al propio proyecto su última versión |
 | `D` | Panel de resumen |
@@ -162,7 +162,7 @@ Cada comando funciona sin la interfaz, en un script o por costumbre. `tuiverse <
 | `upstream <aplicación>` | Última versión publicada por el proyecto, leída en sus etiquetas git |
 | `draft <comando>`, `check-entry <archivo>` | Para [contribuir al catálogo](../../crates/core/catalog/README.md) (en inglés) |
 | `scan` | Resumen. `--full` ignora los análisis en caché |
-| `list` | Aplicaciones detectadas. `--all` incluye todos los programas |
+| `list` | Aplicaciones verificadas. `--all` incluye todos los programas |
 | `info <app>` | Pruebas, paquetes, copias, enlaces |
 | `doctor` | Gestores, directorios, problemas |
 | `classify <app> <tipo>` | Corregir un veredicto |
@@ -248,7 +248,7 @@ remove = "X"
 
 ## Si algo va mal
 
-**Falta una aplicación.** `tuiverse doctor` muestra los directorios recorridos y los problemas encontrados. Añade un programa con `tuiverse add <ruta>`, o un directorio con `extra_paths`. El menú `o` muestra también los programas que no se han reconocido como aplicaciones de terminal.
+**Falta una aplicación.** `tuiverse doctor` muestra los directorios recorridos y los problemas encontrados. Añade un programa con `tuiverse add <ruta>`, o un directorio con `extra_paths`. TUIverse solo muestra las aplicaciones de terminal de las que está seguro: las de su catálogo y las que tú confirmas. Las demás están en el menú `o`, en «Every program»: allí, `c` y luego `TUI` añade una a tus aplicaciones.
 
 **En la lista hay algo que no es una aplicación de terminal.** `x` lo oculta, `c` corrige su tipo.
 

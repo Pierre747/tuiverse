@@ -1,0 +1,15 @@
+id = "gping"
+name = "gping"
+interface = "tui"
+commands = ["gping"]
+needs_arguments = true
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/orf/gping"
+
+[description]
+en = "Ping with a graph"
+fr = "Ping avec un graphique"
+
+[packages]
+pacman = ["gping"]

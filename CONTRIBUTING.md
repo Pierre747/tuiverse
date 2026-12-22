@@ -16,7 +16,7 @@ A new parser goes in `crates/adapters/src/fuzzing.rs`.
 
 ## Add an application to the catalog
 
-See the [guide](crates/core/catalog/README.md). No Rust needed.
+The quickest way: [fill in the form](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml). To write the entry yourself, see the [guide](crates/core/catalog/README.md). No Rust needed.
 
 ## Add a package manager
 

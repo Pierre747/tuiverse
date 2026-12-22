@@ -1,0 +1,14 @@
+id = "nvitop"
+name = "nvitop"
+interface = "tui"
+commands = ["nvitop"]
+categories = ["system-monitoring"]
+language = "Python"
+homepage = "https://github.com/XuehaiPan/nvitop"
+
+[description]
+en = "NVIDIA GPU processes, live"
+fr = "Processus des GPU NVIDIA en direct"
+
+[packages]
+pacman = ["nvitop"]

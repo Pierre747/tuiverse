@@ -2,6 +2,7 @@ id = "hexedit"
 name = "hexedit"
 interface = "tui"
 commands = ["hexedit"]
+needs_arguments = true
 categories = ["text-editors", "utilities"]
 language = "C"
 homepage = "https://github.com/pixel/hexedit"

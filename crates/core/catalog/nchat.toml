@@ -1,0 +1,14 @@
+id = "nchat"
+name = "nchat"
+interface = "tui"
+commands = ["nchat"]
+categories = ["communication"]
+language = "C++"
+homepage = "https://github.com/d99kris/nchat"
+
+[description]
+en = "Telegram and WhatsApp client"
+fr = "Client Telegram et WhatsApp"
+
+[packages]
+pacman = ["nchat"]

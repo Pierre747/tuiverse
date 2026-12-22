@@ -13,7 +13,7 @@ use std::{
 use crate::{
     adapter::{AdapterError, AdapterWarning, PackageManager},
     binary::{self, Analysis},
-    catalog::{Catalog, Entry},
+    catalog::{Catalog, Entry, is_not_an_app},
     classify::classify,
     desktop::DesktopEntry,
     model::*,
@@ -180,6 +180,9 @@ fn application(
                 .is_none_or(|p| !e.packages.contains_key(&p.manager.0))
         {
             add(Evidence::CatalogCommandName(e.id.clone()));
+        }
+        if p.entry.is_none() && is_not_an_app(&p.exe.command) {
+            add(Evidence::KnownNotApp(p.exe.command.clone()));
         }
         for e in desktop.get(&p.exe.path).into_iter().flatten() {
             add(e.clone());

@@ -1,0 +1,14 @@
+id = "lazyjournal"
+name = "lazyjournal"
+interface = "tui"
+commands = ["lazyjournal"]
+categories = ["system-monitoring"]
+language = "Go"
+homepage = "https://github.com/Lifailon/lazyjournal"
+
+[description]
+en = "System and container logs"
+fr = "Journaux du système et des conteneurs"
+
+[packages]
+pacman = ["lazyjournal"]

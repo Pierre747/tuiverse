@@ -1,0 +1,14 @@
+id = "crush"
+name = "Crush"
+interface = "tui"
+commands = ["crush"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/charmbracelet/crush"
+
+[description]
+en = "Coding assistant of Charm"
+fr = "Assistant de programmation de Charm"
+
+[packages]
+pacman = ["crush"]

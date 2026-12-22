@@ -1,0 +1,14 @@
+id = "musikcube"
+name = "musikcube"
+interface = "tui"
+commands = ["musikcube"]
+categories = ["audio"]
+language = "C++"
+homepage = "https://github.com/clangen/musikcube"
+
+[description]
+en = "Music player and library"
+fr = "Lecteur et bibliothèque de musique"
+
+[packages]
+pacman = ["musikcube"]

@@ -25,7 +25,6 @@ pub fn lines(engine: &Engine, s: &State) -> Vec<(String, String)> {
         }
     }
     let updates = s.updatable().count();
-    let outside = all(Filter::Outside).count();
     let managers: Vec<String> = engine.managers().iter().flat_map(|m| m.tools()).collect();
     let scanned = Snapshot::saved_at(&engine.dirs).map(date);
     let mut out = vec![
@@ -33,7 +32,6 @@ pub fn lines(engine: &Engine, s: &State) -> Vec<(String, String)> {
         (Text::DashUpToDate, current.to_string()),
         (Text::TabUpdates, updates.to_string()),
         (Text::DashNotKnown, unknown.to_string()),
-        (Text::FilterOutside, outside.to_string()),
         (
             Text::LastScan,
             scanned.unwrap_or_else(|| l(Text::Unknown).into()),

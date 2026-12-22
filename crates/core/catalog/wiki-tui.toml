@@ -1,0 +1,14 @@
+id = "wiki-tui"
+name = "wiki-tui"
+interface = "tui"
+commands = ["wiki-tui"]
+categories = ["internet"]
+language = "Rust"
+homepage = "https://github.com/Builditluc/wiki-tui"
+
+[description]
+en = "Wikipedia reader"
+fr = "Lecteur de Wikipédia"
+
+[packages]
+pacman = ["wiki-tui"]

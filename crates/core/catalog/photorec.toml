@@ -1,0 +1,14 @@
+id = "photorec"
+name = "PhotoRec"
+interface = "tui"
+commands = ["photorec"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://github.com/cgsecurity/testdisk"
+
+[description]
+en = "Recover deleted files"
+fr = "Récupération de fichiers supprimés"
+
+[packages]
+pacman = ["testdisk"]

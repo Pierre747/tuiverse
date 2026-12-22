@@ -109,10 +109,10 @@ What can be done with the selected application is always shown as buttons: open,
 | arrows, `j` `k`, `g` `G` | Move |
 | ← →, Tab, `1` `2` `3` | Change tab |
 | `l` `h` | Read the details, back to the list |
-| `o` | Choose what the first tab shows: favorites, recently opened, not in the catalog, hidden, every program |
+| `o` | Choose what the first tab shows: favorites, recently opened, hidden, every program |
 | `s` | Change the order |
 | `a` | Open with arguments, in another directory, or another copy |
-| `f` `x` `c` | Favorite, hide, correct the type |
+| `f` `x` `c` | Favorite, hide, correct the type. `c` then `TUI` adds a program to your apps |
 | `n` `t` | Write a note, choose collections. `/#name` finds a collection |
 | `p` | Ask the project itself for its latest version |
 | `D` | Dashboard |
@@ -162,7 +162,7 @@ Every command works without the interface, for scripts or by habit. `tuiverse <c
 | `upstream <application>` | Latest version published by the project, read from its git tags |
 | `draft <command>`, `check-entry <file>` | To [contribute to the catalog](../../crates/core/catalog/README.md) |
 | `scan` | Summary. `--full` ignores cached analyses |
-| `list` | Detected applications. `--all` includes every program |
+| `list` | Verified applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
 | `doctor` | Package managers, directories, problems |
 | `classify <app> <type>` | Correct a verdict |
@@ -248,7 +248,7 @@ remove = "X"
 
 ## If something goes wrong
 
-**An app is missing.** `tuiverse doctor` lists the directories searched and the problems found. Add a program with `tuiverse add <path>`, or a directory with `extra_paths`. The menu `o` also shows programs that were not recognized as terminal apps.
+**An app is missing.** `tuiverse doctor` lists the directories searched and the problems found. Add a program with `tuiverse add <path>`, or a directory with `extra_paths`. TUIverse only lists the terminal apps it is sure of: those of its catalog, and those you confirm. The others are in the menu `o`, under "Every program": there, `c` then `TUI` adds one to your apps.
 
 **Something in the list is not a terminal app.** `x` hides it, `c` corrects its type.
 

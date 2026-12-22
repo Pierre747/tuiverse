@@ -1,0 +1,14 @@
+id = "cgdisk"
+name = "cgdisk"
+interface = "tui"
+commands = ["cgdisk"]
+categories = ["utilities"]
+language = "C++"
+homepage = "https://sourceforge.net/projects/gptfdisk"
+
+[description]
+en = "GPT partition editor"
+fr = "Éditeur de partitions GPT"
+
+[packages]
+pacman = ["gptfdisk"]

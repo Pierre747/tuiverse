@@ -1,0 +1,14 @@
+id = "asciiquarium"
+name = "Asciiquarium"
+interface = "tui"
+commands = ["asciiquarium"]
+categories = ["other"]
+language = "Perl"
+homepage = "https://robobunny.com/projects/asciiquarium"
+
+[description]
+en = "Aquarium in text"
+fr = "Aquarium en texte"
+
+[packages]
+pacman = ["asciiquarium"]

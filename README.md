@@ -46,6 +46,12 @@ Run `tuiverse`. Everything you can do is on screen; these keys are enough:
 
 Works with pacman and the AUR, APT, DNF, Flatpak, Homebrew, Cargo, npm, pipx, uv and Go.
 
+## You made a terminal app?
+
+Put it in front of every TUIverse user. Fill in a short form, no code to write: we check the app, then add it to the catalog.
+
+[![Suggest your app](https://img.shields.io/badge/Suggest%20your%20app-5eead4?style=for-the-badge)](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml)
+
 ## Documentation
 
 **[Complete guide](docs/guide/en.md)** · [Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)

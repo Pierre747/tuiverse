@@ -2,6 +2,7 @@ id = "less"
 name = "less"
 interface = "hybrid"
 commands = ["less"]
+needs_arguments = true
 categories = ["utilities"]
 language = "C"
 homepage = "https://www.greenwoodsoftware.com/less/"

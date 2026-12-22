@@ -1,0 +1,14 @@
+id = "slabtop"
+name = "slabtop"
+interface = "tui"
+commands = ["slabtop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://gitlab.com/procps-ng/procps"
+
+[description]
+en = "Memory caches of the kernel, live"
+fr = "Caches mémoire du noyau en direct"
+
+[packages]
+pacman = ["procps-ng"]

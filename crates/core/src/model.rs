@@ -34,6 +34,17 @@ impl Application {
         self.installations.first()?.package.as_ref()
     }
 
+    /// A terminal application for certain: the catalog or the user says so. The
+    /// rest only contains what such applications are made of.
+    pub fn is_certain(&self) -> bool {
+        let c = &self.classification;
+        let known = matches!(c.confidence, Confidence::Manual | Confidence::Confirmed)
+            || c.evidence
+                .iter()
+                .any(|e| matches!(e, Evidence::CatalogCommandName(_)));
+        c.interface.is_terminal_ui() && (known || self.favorite)
+    }
+
     pub fn owns(&self, path: &Path) -> bool {
         self.executables().any(|e| e.path == path)
     }
@@ -198,6 +209,8 @@ pub enum Evidence {
     CatalogMatch(String),
     /// Same command name as this entry, but no package proves it is the same program.
     CatalogCommandName(String),
+    /// Listed among the commands that only look like an application.
+    KnownNotApp(String),
     /// Desktop entry with `Terminal=true`.
     DesktopTerminal(PathBuf),
     /// Desktop entry with `Terminal=false`.

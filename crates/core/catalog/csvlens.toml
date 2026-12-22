@@ -2,6 +2,7 @@ id = "csvlens"
 name = "csvlens"
 interface = "tui"
 commands = ["csvlens"]
+needs_arguments = true
 categories = ["productivity", "utilities"]
 language = "Rust"
 homepage = "https://github.com/YS-L/csvlens"

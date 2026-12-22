@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- **Only real terminal applications are listed**: those of the catalog, and those you confirm. Programs that merely contain what such applications are made of, like Fish, Deno or Oh My Posh, no longer appear. All of them stay under "Every program" (`o`), where `c` adds one to your apps.
+- The catalog grows to 145 applications. GDB, pgcli and Atuin left it: they are command-line tools.
+- An application that needs a file or an address, like `csvlens` or `less`, asks for it instead of failing.
+- `list`, `scan` and `export` follow the same rule. `list --all` shows every program.
+
 ## 1.0.0
 
 First release.

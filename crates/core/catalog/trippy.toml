@@ -2,6 +2,7 @@ id = "trippy"
 name = "Trippy"
 interface = "hybrid"
 commands = ["trip"]
+needs_arguments = true
 categories = ["network"]
 language = "Rust"
 homepage = "https://github.com/fujiapple852/trippy"

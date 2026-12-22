@@ -1,0 +1,14 @@
+id = "vis"
+name = "vis"
+interface = "tui"
+commands = ["vis"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://github.com/martanne/vis"
+
+[description]
+en = "Editor joining vi and structural expressions"
+fr = "Éditeur entre vi et expressions structurelles"
+
+[packages]
+pacman = ["vis"]

@@ -1,0 +1,14 @@
+id = "pacseek"
+name = "pacseek"
+interface = "tui"
+commands = ["pacseek"]
+categories = ["utilities"]
+language = "Go"
+homepage = "https://github.com/moson-mo/pacseek"
+
+[description]
+en = "Search and install Arch packages"
+fr = "Recherche et installation de paquets Arch"
+
+[packages]
+pacman = ["pacseek"]

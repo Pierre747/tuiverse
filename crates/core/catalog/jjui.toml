@@ -1,0 +1,14 @@
+id = "jjui"
+name = "jjui"
+interface = "tui"
+commands = ["jjui"]
+categories = ["git"]
+language = "Go"
+homepage = "https://github.com/idursun/jjui"
+
+[description]
+en = "Interface for Jujutsu"
+fr = "Interface pour Jujutsu"
+
+[packages]
+pacman = ["jjui"]

@@ -1,0 +1,14 @@
+id = "wavemon"
+name = "wavemon"
+interface = "tui"
+commands = ["wavemon"]
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/uoaerg/wavemon"
+
+[description]
+en = "Signal and quality of Wi-Fi"
+fr = "Signal et qualité du Wi-Fi"
+
+[packages]
+pacman = ["wavemon"]

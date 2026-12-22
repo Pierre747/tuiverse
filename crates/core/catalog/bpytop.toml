@@ -1,0 +1,14 @@
+id = "bpytop"
+name = "bpytop"
+interface = "tui"
+commands = ["bpytop"]
+categories = ["system-monitoring"]
+language = "Python"
+homepage = "https://github.com/aristocratos/bpytop"
+
+[description]
+en = "Resource monitor, before btop"
+fr = "Moniteur de ressources, ancêtre de btop"
+
+[packages]
+pacman = ["bpytop"]

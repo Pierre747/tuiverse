@@ -15,6 +15,9 @@ pub struct Entry {
     pub name: String,
     pub interface: Interface,
     pub commands: Vec<String>,
+    /// Alone it only prints an error, or its help: it opens a file, an address.
+    #[serde(default)]
+    pub needs_arguments: bool,
     pub categories: Vec<Category>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -90,6 +93,20 @@ impl Category {
             _ => unreachable!("unit variants serialize to strings"),
         }
     }
+}
+
+/// Commands that look like terminal applications and are not.
+const NOT_APPS: &str = include_str!("../catalog/not-apps.txt");
+
+fn not_apps() -> impl Iterator<Item = &'static str> {
+    let lines = NOT_APPS.lines().map(str::trim);
+    lines.filter(|l| !l.is_empty() && !l.starts_with('#'))
+}
+
+/// `python3.13` is python, `lldb-server-18` is lldb-server.
+pub fn is_not_an_app(command: &str) -> bool {
+    let bare = command.trim_end_matches(|c: char| c.is_ascii_digit() || ".-".contains(c));
+    not_apps().any(|n| n == command || n == bare)
 }
 
 /// Sites where `https://site/owner/project` is a git repository.
@@ -378,6 +395,21 @@ packages.pacman = ["x"]
         match Catalog::parse(ENTRIES) {
             Ok(c) => assert!(c.len() >= 100, "{}", c.len()),
             Err(e) => panic!("{}", e.join("\n")),
+        }
+    }
+
+    #[test]
+    fn what_is_not_an_app() {
+        for name in ["fish", "deno", "oh-my-posh", "python3.13", "lldb-server-18"] {
+            assert!(is_not_an_app(name), "{name}");
+        }
+        for name in ["htop", "k9s", "fishy", "", "3"] {
+            assert!(!is_not_an_app(name), "{name}");
+        }
+        // The catalog would win: one of them would be wrong.
+        let catalog = Catalog::embedded();
+        for name in not_apps() {
+            assert!(catalog.find_command(name).is_none(), "{name}");
         }
     }
 

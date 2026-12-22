@@ -2,6 +2,7 @@ id = "dive"
 name = "dive"
 interface = "hybrid"
 commands = ["dive"]
+needs_arguments = true
 categories = ["development"]
 language = "Go"
 homepage = "https://github.com/wagoodman/dive"

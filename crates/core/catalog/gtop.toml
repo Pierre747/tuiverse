@@ -1,0 +1,14 @@
+id = "gtop"
+name = "gtop"
+interface = "tui"
+commands = ["gtop"]
+categories = ["system-monitoring"]
+language = "JavaScript"
+homepage = "https://github.com/aksakalli/gtop"
+
+[description]
+en = "System dashboard"
+fr = "Tableau de bord du système"
+
+[packages]
+pacman = ["gtop"]

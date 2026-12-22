@@ -12,6 +12,8 @@ pub fn classify(
         (i, Confidence::Manual)
     } else if let Some(i) = catalog {
         (i, Confidence::Confirmed)
+    } else if any(|e| matches!(e, Evidence::KnownNotApp(_))) {
+        (Interface::Cli, Confidence::Probable)
     } else if any(|e| matches!(e, Evidence::DesktopTerminal(_))) {
         (Interface::Tui, Confidence::Probable)
     } else if any(|e| matches!(e, Evidence::DesktopGraphical(_))) {
@@ -72,6 +74,17 @@ mod tests {
                 None,
                 vec![curses()],
                 Interface::Tui,
+                Confidence::Probable,
+            ),
+            (
+                None,
+                None,
+                vec![
+                    KnownNotApp("fish".into()),
+                    DesktopTerminal("/a".into()),
+                    curses(),
+                ],
+                Interface::Cli,
                 Confidence::Probable,
             ),
             (

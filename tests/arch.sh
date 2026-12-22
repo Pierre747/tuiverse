@@ -50,7 +50,8 @@ check  "AUR variant through provides"    '^lazygit +TUI +confirmed +1\.0-1 +pacm
 check  "homonym without package"         "^nvim +TUI +probable +unknown +$bin/nvim$" "$out"
 refute "unknown command left out"        '^plain-tool' "$out"
 refute "tuiverse does not list itself"   '^tuiverse' "$out"
-check  "real program: watch"             '^watch +TUI +probable' "$out"
+refute "only looks like a TUI: watch"    '^watch' "$out"
+check  "real program: slabtop"           '^slabtop +TUI +confirmed' "$out"
 refute "fdisk is not taken for a TUI"    '^fdisk' "$out"
 
 out=$(run info bottom)
@@ -61,10 +62,10 @@ run classify plain-tool tui >/dev/null
 check  "manual classification"           '^plain-tool +TUI +manual' "$(run list)"
 run classify plain-tool auto >/dev/null
 refute "correction cancelled"            '^plain-tool' "$(run list)"
-run hide watch >/dev/null
-refute "hidden application"              '^watch' "$(run list)"
-check  "hidden shown on demand"          '^watch' "$(run list --hidden)"
-run unhide watch >/dev/null
+run hide slabtop >/dev/null
+refute "hidden application"              '^slabtop' "$(run list)"
+check  "hidden shown on demand"          '^slabtop' "$(run list --hidden)"
+run unhide slabtop >/dev/null
 printf '#!/bin/sh\ntouch /tmp/executed-mine\n' >/home/user/mine; chmod 755 /home/user/mine
 run add /home/user/mine >/dev/null
 check  "program added by hand"           '^mine +TUI +manual +unknown +/home/user/mine$' "$(run list)"

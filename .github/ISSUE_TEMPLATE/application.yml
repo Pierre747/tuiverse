@@ -1,23 +1,74 @@
-name: Suggest an application / Proposer une application
-description: For the catalog, if you do not want to write the entry yourself / Pour le catalogue, sans écrire l'entrée vous-même
+name: ✨ Suggest a terminal app
+description: Your own, or one you love. Two minutes, no code to write. / Proposer une application / Proponer una aplicación
+title: "[App] "
 body:
-  - type: input
-    id: homepage
+  - type: markdown
     attributes:
-      label: Homepage / Site
+      value: |
+        Thank you! We check every suggestion before it joins the catalog, then it appears in the next version of TUIverse.
+
+        🇫🇷 Vous pouvez répondre en français. 🇪🇸 Puedes responder en español.
+  - type: input
+    id: repository
+    attributes:
+      label: Project page
+      description: GitHub, GitLab, Codeberg… / La page du projet / La página del proyecto
+      placeholder: https://github.com/you/your-app
     validations:
       required: true
   - type: input
     id: command
     attributes:
-      label: Command typed to start it / Commande qui la lance
+      label: Command that opens it
+      description: What people type. Add what it needs, if it does not open alone. / La commande qui l'ouvre / El comando que la abre
+      placeholder: your-app
     validations:
       required: true
   - type: input
-    id: package
+    id: summary
     attributes:
-      label: Package name (repositories or AUR) / Nom du paquet (dépôts ou AUR)
+      label: What it does, in one line
+      description: In your own words. / En une ligne, avec vos mots / En una línea, con tus palabras
+      placeholder: Browse and edit CSV files
+    validations:
+      required: true
   - type: textarea
-    id: why
+    id: packages
     attributes:
-      label: What it does, in your own words / Ce qu'elle fait, avec vos mots
+      label: How to install it
+      description: Package names, for the managers that have it. Leave the others out. / Noms des paquets / Nombres de los paquetes
+      value: |
+        pacman or AUR:
+        apt:
+        dnf:
+        flatpak:
+        brew:
+        cargo:
+        npm:
+        pipx or uv:
+        go:
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional, but it speeds things up. Drop an image here. / Facultatif / Opcional
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: It takes over the whole terminal, like `htop`. It is not a shell or a command that only prints text. / Elle occupe tout le terminal / Ocupa todo el terminal
+          required: true
+        - label: It works on Linux, and is free to install. / Elle fonctionne sous Linux / Funciona en Linux
+          required: true
+        - label: The line above may be used in the catalog, under CC0. / Texte utilisable sous CC0 / Texto utilizable bajo CC0
+          required: true
+  - type: dropdown
+    id: author
+    attributes:
+      label: You are
+      options:
+        - An author of this app
+        - Someone who uses it

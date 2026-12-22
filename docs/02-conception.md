@@ -63,7 +63,7 @@ La première règle applicable l'emporte. Toutes les preuves restent affichées.
 | 5 | Fonction curses, framework TUI ou écran alternatif | TUI ou hybride | Probable |
 | 6 | Terminfo seul, script, aucun signal | Inconnue | Inconnue |
 
-Les *Probables* apparaissent dans l'inventaire avec leur indice. Les *Inconnues* restent derrière un filtre, sinon des centaines de commandes système noieraient la liste.
+Depuis la 1.0.1, seules les applications vérifiées sont listées (§ 22). Les *Probables* et les *Inconnues* restent sous « Every program ».
 
 ## 4. Modèle de données
 
@@ -337,3 +337,11 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Couleurs.** 24 bits si le terminal l'annonce, sinon la plus proche parmi 256. Le contraste est vérifié aussi sur la ligne choisie et pour chaque catégorie.
 - **Anglais seul.** Le réglage `language` est accepté et ignoré. Les descriptions françaises du catalogue restent dans les données, et la recherche les trouve encore. Celles des paquets viennent du gestionnaire, dans la langue qu'il choisit.
 - **AppImage.** Le programme est déjà statique : l'AppImage n'ajoute qu'un fichier unique et une icône. Son lanceur vient du projet AppImage, à une version fixée et vérifiée par somme de contrôle. TUIverse ne transmet pas ses variables (`APPDIR`, `ARGV0`…) aux applications ouvertes, car certaines s'y trompent.
+
+## 22. Seulement des applications vérifiées (1.0.1)
+
+- **Ce que l'usage a montré.** Sur un Arch de 120 programmes, 36 des 97 lignes étaient *Probables*, et la plupart n'étaient pas des applications : Fish, `brltty-ttb`, `pinentry`… Utiliser curses ne prouve pas qu'un programme s'ouvre en plein écran.
+- **La règle.** Une application est listée si le catalogue la connaît, par son paquet ou à défaut par sa commande, ou si l'utilisateur l'a confirmée (type, ajout, favori). Dans le doute, elle n'apparaît pas, même dans une recherche. « Every program » montre tout, et `c` corrige.
+- **`not-apps.txt`.** Les commandes connues pour ne pas être des applications sont classées comme commandes ordinaires. Elles ne peuvent pas être aussi dans le catalogue : un test le vérifie.
+- **`needs_arguments`.** Certaines vraies applications n'ouvrent rien sans fichier ni adresse. TUIverse les demande avant de lancer.
+- **Pas de vérification en ligne depuis l'application.** Interroger GitHub enverrait la liste des programmes installés. La vérification est faite une fois pour tous, dans le catalogue.

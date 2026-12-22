@@ -1,0 +1,14 @@
+id = "vitetris"
+name = "vitetris"
+interface = "tui"
+commands = ["tetris"]
+categories = ["games"]
+language = "C"
+homepage = "https://github.com/vicgeralds/vitetris"
+
+[description]
+en = "Falling blocks, alone or for two"
+fr = "Blocs qui tombent, seul ou à deux"
+
+[packages]
+pacman = ["vitetris"]

@@ -2,6 +2,7 @@ id = "dua-cli"
 name = "dua"
 interface = "hybrid"
 commands = ["dua"]
+needs_arguments = true
 categories = ["file-managers", "utilities"]
 language = "Rust"
 homepage = "https://github.com/Byron/dua-cli"

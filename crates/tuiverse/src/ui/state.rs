@@ -17,7 +17,7 @@ use ratatui::{
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan},
     catalog::{Category, Entry},
-    model::{AppId, Application, Confidence, Interface, ManagerId, Package, Repository},
+    model::{AppId, Application, Confidence, Evidence, Interface, ManagerId, Package, Repository},
     store::{Announced, AppChoices, Launch, Profile, Updates, Upstream, collection_names},
 };
 
@@ -66,17 +66,15 @@ pub enum Filter {
     Apps,
     Favorites,
     Recent,
-    Outside,
     Hidden,
     All,
 }
 
 impl Filter {
-    pub const LIST: [Self; 6] = [
+    pub const LIST: [Self; 5] = [
         Self::Apps,
         Self::Favorites,
         Self::Recent,
-        Self::Outside,
         Self::Hidden,
         Self::All,
     ];
@@ -86,22 +84,19 @@ impl Filter {
             Self::Apps => Text::FilterApps,
             Self::Favorites => Text::FilterFavorites,
             Self::Recent => Text::FilterRecent,
-            Self::Outside => Text::FilterOutside,
             Self::Hidden => Text::FilterHidden,
             Self::All => Text::FilterAll,
         }
     }
 
     pub fn accepts(self, i: &Item) -> bool {
-        let terminal = i.app.classification.interface.is_terminal_ui();
         match self {
             Self::Hidden => i.app.hidden,
             Self::All => true,
             _ if i.app.hidden => false,
-            Self::Apps => terminal,
+            Self::Apps => i.app.is_certain(),
             Self::Favorites => i.app.favorite,
-            Self::Recent => i.last_launch.is_some(),
-            Self::Outside => terminal && !matches!(i.app.id, AppId::Catalog(_)),
+            Self::Recent => i.last_launch.is_some() && i.app.is_certain(),
         }
     }
 }
@@ -275,6 +270,7 @@ pub struct Listed {
     /// Names, with who offers them.
     pub packages: Vec<String>,
     pub language: String,
+    needs_arguments: bool,
     names: Vec<String>,
     details: String,
 }
@@ -367,6 +363,7 @@ impl State {
 
     pub fn set_catalog(&mut self, engine: &Engine) {
         let listed = |e: &Entry| Listed {
+            needs_arguments: e.needs_arguments,
             id: e.id.clone(),
             name: e.name.clone(),
             category: category(e.categories[0]),
@@ -1037,9 +1034,24 @@ impl State {
             // Not here yet: Enter offers to install it.
             return self.install();
         };
-        if !item.app.classification.interface.is_terminal_ui() {
+        if !item.app.is_certain() {
             // The list of all programs also holds `reboot`: never on a single key.
             self.popup = Some(Form::popup(item, self.chosen(&item.app.id)));
+            return Action::None;
+        }
+        let mut evidence = item.app.classification.evidence.iter();
+        let known = evidence.find_map(|e| match e {
+            Evidence::CatalogMatch(id) | Evidence::CatalogCommandName(id) => Some(id),
+            _ => None,
+        });
+        let known = known.and_then(|id| self.catalog.iter().find(|l| l.id == *id));
+        if known.is_some_and(|l| l.needs_arguments) {
+            let mut popup = Form::popup(item, self.chosen(&item.app.id));
+            if let Popup::Launch(form) = &mut popup {
+                form.field = 2;
+                form.error = Some(Text::NeedsArguments);
+            }
+            self.popup = Some(popup);
             return Action::None;
         }
         let request = Request::new(item.app.default_executable.clone());
@@ -1449,7 +1461,7 @@ pub mod tests {
             homepage: None,
             classification: Classification {
                 interface,
-                confidence: Confidence::Probable,
+                confidence: Confidence::Confirmed,
                 evidence: vec![Evidence::AlternateScreen],
             },
             hidden: false,
@@ -1519,6 +1531,7 @@ pub mod tests {
                 commands: id.into(),
                 packages: vec![format!("{id} (pacman)")],
                 language: String::new(),
+                needs_arguments: false,
                 names: vec![],
                 details: format!("{id} {category}").to_lowercase(),
             });
@@ -1582,6 +1595,44 @@ pub mod tests {
         assert_eq!(names(&s), ["btop", "?"], "first Esc keeps the results");
         press(&mut s, "\x1b");
         assert_eq!(names(&s).len(), 4);
+    }
+
+    #[test]
+    fn only_what_was_checked_is_an_app() {
+        let mut s = state();
+        s.items[0].app.classification.confidence = Confidence::Probable;
+        s.refresh(None);
+        assert_eq!(names(&s), ["gitui", "lazygit", "watch"]);
+        press(&mut s, "/btop");
+        assert_eq!(names(&s), ["?"], "nor in a search");
+        press(&mut s, "\x1b\x1b");
+        s.filter = Filter::All;
+        s.refresh(None);
+        assert_eq!(names(&s)[0], "btop");
+        // It may be a command that does something at once: asks first.
+        assert!(matches!(press(&mut s, "\n"), Action::None) && s.popup.is_some());
+        // The user knows better.
+        press(&mut s, "\x1b");
+        let id = s.items[0].app.id.clone();
+        s.apply(&id, Change::Interface(Some(Interface::Tui)));
+        s.filter = Filter::Apps;
+        s.refresh(None);
+        assert_eq!(names(&s), ["btop", "gitui", "lazygit", "watch"]);
+    }
+
+    #[test]
+    fn asks_what_to_open_first() {
+        let mut s = state();
+        let known = Evidence::CatalogMatch("zellij".into());
+        s.items[2].app.classification.evidence = vec![known];
+        let entry = s.catalog.iter_mut().find(|l| l.id == "zellij");
+        entry.unwrap().needs_arguments = true;
+        press(&mut s, "jj");
+        assert!(matches!(press(&mut s, "\n"), Action::None));
+        let Action::Run(_, r) = press(&mut s, "a.csv\n") else {
+            panic!("not opened");
+        };
+        assert_eq!(r.args, ["a.csv"]);
     }
 
     #[test]
@@ -1693,9 +1744,7 @@ pub mod tests {
         assert_eq!(names(&s), ["lazygit"]);
         press(&mut s, "/btop");
         assert!(names(&s).is_empty(), "searches in the chosen view");
-        press(&mut s, "\x1b\x1boj\n");
-        assert_eq!(names(&s), ["watch"]);
-        press(&mut s, "ojj\n");
+        press(&mut s, "\x1b\x1bojj\n");
         assert_eq!(s.filter, Filter::All);
         assert_eq!(names(&s).len(), 5);
     }

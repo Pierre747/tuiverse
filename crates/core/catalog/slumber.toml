@@ -1,0 +1,14 @@
+id = "slumber"
+name = "Slumber"
+interface = "tui"
+commands = ["slumber"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/LucasPickering/slumber"
+
+[description]
+en = "HTTP and REST client"
+fr = "Client HTTP et REST"
+
+[packages]
+pacman = ["slumber"]

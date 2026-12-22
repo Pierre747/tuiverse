@@ -1,0 +1,14 @@
+id = "irqtop"
+name = "irqtop"
+interface = "tui"
+commands = ["irqtop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/util-linux/util-linux"
+
+[description]
+en = "Interrupts of the kernel, live"
+fr = "Interruptions du noyau en direct"
+
+[packages]
+pacman = ["util-linux"]

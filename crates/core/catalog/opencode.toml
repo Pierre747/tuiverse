@@ -1,0 +1,14 @@
+id = "opencode"
+name = "opencode"
+interface = "tui"
+commands = ["opencode"]
+categories = ["development"]
+language = "TypeScript"
+homepage = "https://github.com/sst/opencode"
+
+[description]
+en = "Coding assistant for any model"
+fr = "Assistant de programmation, modèle au choix"
+
+[packages]
+pacman = ["opencode"]

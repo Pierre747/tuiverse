@@ -1,0 +1,14 @@
+id = "nload"
+name = "nload"
+interface = "tui"
+commands = ["nload"]
+categories = ["network"]
+language = "C++"
+homepage = "https://github.com/rolandriegel/nload"
+
+[description]
+en = "Live graphs of network traffic"
+fr = "Graphiques en direct du trafic réseau"
+
+[packages]
+pacman = ["nload"]

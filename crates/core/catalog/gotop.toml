@@ -1,0 +1,14 @@
+id = "gotop"
+name = "gotop"
+interface = "tui"
+commands = ["gotop"]
+categories = ["system-monitoring"]
+language = "Go"
+homepage = "https://github.com/xxxserxxx/gotop"
+
+[description]
+en = "Activity monitor with graphs"
+fr = "Moniteur d'activité avec graphiques"
+
+[packages]
+pacman = ["gotop"]

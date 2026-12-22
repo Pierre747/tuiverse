@@ -2,6 +2,8 @@
 
 [English version](README.md)
 
+Pressé ? [Remplissez le formulaire](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml).
+
 Un fichier par application. Il faut connaître l'application, pas Rust.
 
 ## 1. Commencer l'entrée
@@ -39,6 +41,7 @@ pacman = ["bottom"]
 | `name` | Tel que le projet l'écrit |
 | `interface` | `tui`, ou `hybrid` si c'est aussi souvent une commande ordinaire |
 | `commands` | Ce qu'on tape, pas le nom du paquet. Toutes, si les distributions diffèrent |
+| `needs_arguments` | Facultatif. `true` si la commande seule n'affiche qu'une erreur ou son aide. TUIverse demande alors quoi ouvrir |
 | `categories` | Une ou plusieurs, la principale d'abord. Voir plus bas |
 | `tags` | Facultatif. D'autres mots pour la recherche, comme `["cpu", "processes"]` |
 | `language` | Facultatif. Langage de programmation principal |
@@ -51,7 +54,8 @@ Catégories : `system-monitoring`, `file-managers`, `network`, `development`, `g
 
 Règles :
 
-- L'application occupe tout le terminal, comme `htop`. Une commande qui affiche seulement du texte n'a pas sa place ici.
+- L'application occupe tout le terminal, comme `htop`. Une commande qui affiche seulement du texte, ou qui lit des commandes ligne par ligne comme un shell, n'a pas sa place ici.
+- Dans le doute, abstenez-vous. Une commande souvent prise pour une application va dans `not-apps.txt`.
 - Écrivez la description vous-même. Ne la copiez pas d'une autre liste : awesome-tuis, par exemple, n'a pas de licence.
 - Il n'y a pas de champ pour une commande d'installation, volontairement.
 

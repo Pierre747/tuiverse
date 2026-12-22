@@ -1,0 +1,14 @@
+id = "testdisk"
+name = "TestDisk"
+interface = "tui"
+commands = ["testdisk"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://github.com/cgsecurity/testdisk"
+
+[description]
+en = "Recover lost partitions"
+fr = "Récupération de partitions perdues"
+
+[packages]
+pacman = ["testdisk"]

@@ -1,0 +1,14 @@
+id = "iptraf-ng"
+name = "IPTraf-ng"
+interface = "tui"
+commands = ["iptraf-ng"]
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/iptraf-ng/iptraf-ng"
+
+[description]
+en = "Network statistics by connection"
+fr = "Statistiques réseau par connexion"
+
+[packages]
+pacman = ["iptraf-ng"]

@@ -1,0 +1,81 @@
+# Commands that contain what terminal applications are made of, without being
+# one: they print and leave, need arguments, or read commands line by line.
+# One per line. Version numbers at the end do not count: python covers python3.13.
+
+# Shells and what decorates them
+bash
+dash
+elvish
+atuin
+fish
+fish_indent
+fish_key_reader
+ksh
+nu
+oh-my-posh
+starship
+xonsh
+zsh
+
+# Languages, interpreters, debuggers driven by commands
+bun
+bpython
+deno
+gdb
+gdbserver
+ghci
+ipython
+irb
+julia
+lldb
+lldb-server
+lua
+node
+octave
+octave-cli
+pgcli
+php
+ptpython
+python
+R
+ruby
+sqlite
+tclsh
+
+# Tools that print, or ask one question
+aspell
+bat
+batcat
+chezmoi
+delta
+docker
+eza
+fastfetch
+gh
+glab
+go-task
+goreleaser
+gum
+helm
+hledger
+hunspell
+kubectl
+minikube
+podman
+procs
+rclone
+task
+watch
+zoxide
+
+# Started by other programs, or needing a file or a device
+brltty-ttb
+cacaserver
+dialog
+pinentry
+pinentry-curses
+pinentry-gnome
+pinentry-gtk
+pinentry-qt
+pinentry-tty
+whiptail

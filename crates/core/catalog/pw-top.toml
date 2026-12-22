@@ -1,0 +1,14 @@
+id = "pw-top"
+name = "pw-top"
+interface = "tui"
+commands = ["pw-top"]
+categories = ["audio"]
+language = "C"
+homepage = "https://gitlab.freedesktop.org/pipewire/pipewire"
+
+[description]
+en = "What PipeWire is playing, live"
+fr = "Activité de PipeWire en direct"
+
+[packages]
+pacman = ["pipewire"]

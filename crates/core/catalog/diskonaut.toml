@@ -1,0 +1,14 @@
+id = "diskonaut"
+name = "diskonaut"
+interface = "tui"
+commands = ["diskonaut"]
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/imsnif/diskonaut"
+
+[description]
+en = "Map of disk usage"
+fr = "Carte de l'espace disque"
+
+[packages]
+pacman = ["diskonaut"]

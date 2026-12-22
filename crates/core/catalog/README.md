@@ -2,6 +2,8 @@
 
 [Version française](README.fr.md)
 
+In a hurry? [Fill in the form](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml) instead.
+
 One file per application. You need to know the application, not Rust.
 
 ## 1. Start the entry
@@ -39,6 +41,7 @@ pacman = ["bottom"]
 | `name` | As the project writes it |
 | `interface` | `tui`, or `hybrid` if it is just as often an ordinary command |
 | `commands` | What is typed, not the package name. All of them if distributions differ |
+| `needs_arguments` | Optional. `true` if the command alone only prints an error or its help. TUIverse then asks what to open |
 | `categories` | One or more, the main one first. See below |
 | `tags` | Optional. More words to search for, like `["cpu", "processes"]` |
 | `language` | Optional. Main programming language |
@@ -51,7 +54,8 @@ Categories: `system-monitoring`, `file-managers`, `network`, `development`, `git
 
 Rules:
 
-- The application takes over the terminal, like `htop`. A command that only prints text does not belong here.
+- The application takes over the terminal, like `htop`. A command that only prints text, or that reads commands line by line like a shell, does not belong here.
+- When in doubt, leave it out. A command often taken for an application goes in `not-apps.txt`.
 - Write the description yourself. Do not copy it from another list: awesome-tuis, for one, has no license.
 - There is no field for installation commands, on purpose.
 

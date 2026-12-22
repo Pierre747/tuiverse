@@ -257,7 +257,6 @@ texts! {
     UpgradeInstead: "Arch updates its packages all at once: `u`, or `tuiverse upgrade`.";
     FilterFavorites: "Favorites";
     FilterRecent: "Recently opened";
-    FilterOutside: "Not in the catalog";
     FilterHidden: "Hidden";
     FilterAll: "Every program on this computer";
     SortName: "name";
@@ -294,6 +293,7 @@ texts! {
     TabCatalog: "Catalog";
     TabUpdates: "Updates";
     MarkInstalled: "Installed";
+    NeedsArguments: "This app opens something: write what in Arguments, like a file or an address";
     MarkUpdate: "Update";
     MarkAvailable: "Available";
     DoOpen: "Open";
@@ -356,7 +356,7 @@ texts! {
     HelpHide: "hide, or show again";
     HelpNote: "write a note";
     HelpCollections: "put in collections";
-    HelpClassify: "correct the kind of program";
+    HelpClassify: "correct the kind of program: TUI adds it to your apps";
     HelpUpstream: "ask the project for its latest version (network)";
     HelpDashboard: "dashboard";
     HelpRefresh: "look for installed apps again";
@@ -421,6 +421,7 @@ pub fn evidence(e: &Evidence) -> String {
         Evidence::CatalogCommandName(id) => {
             format!("same command name as catalog entry `{id}`, no package to prove it")
         }
+        Evidence::KnownNotApp(c) => format!("`{c}` is known not to be an application"),
         Evidence::DesktopTerminal(p) => format!("{} asks for a terminal", p.display()),
         Evidence::DesktopGraphical(p) => format!("{} does not ask for a terminal", p.display()),
         Evidence::CursesFunction(f) => format!("calls the full-screen function `{f}`"),

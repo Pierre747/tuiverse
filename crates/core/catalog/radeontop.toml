@@ -1,0 +1,14 @@
+id = "radeontop"
+name = "radeontop"
+interface = "tui"
+commands = ["radeontop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/clbr/radeontop"
+
+[description]
+en = "Load of AMD graphics cards"
+fr = "Charge des cartes graphiques AMD"
+
+[packages]
+pacman = ["radeontop"]

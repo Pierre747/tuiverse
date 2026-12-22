@@ -512,7 +512,7 @@ fn in_collection(library: &Library, a: &Application, name: &str) -> bool {
 
 fn visible(apps: &[Application], all: bool, hidden: bool) -> Vec<&Application> {
     apps.iter()
-        .filter(|a| all || a.classification.interface.is_terminal_ui())
+        .filter(|a| all || a.is_certain())
         .filter(|a| hidden || !a.hidden)
         .collect()
 }

@@ -1,0 +1,14 @@
+id = "gemini-cli"
+name = "Gemini CLI"
+interface = "tui"
+commands = ["gemini"]
+categories = ["development"]
+language = "TypeScript"
+homepage = "https://github.com/google-gemini/gemini-cli"
+
+[description]
+en = "Coding assistant of Google"
+fr = "Assistant de programmation de Google"
+
+[packages]
+pacman = ["gemini-cli"]

@@ -46,6 +46,12 @@ Lancez `tuiverse`. Tout ce que vous pouvez faire est affiché ; ces touches suff
 
 Fonctionne avec pacman et l'AUR, APT, DNF, Flatpak, Homebrew, Cargo, npm, pipx, uv et Go. L'application est en anglais.
 
+## Vous avez créé une application terminal ?
+
+Faites-la découvrir à tous les utilisateurs de TUIverse. Un court formulaire, sans code à écrire : nous la vérifions, puis elle rejoint le catalogue.
+
+[![Proposer mon application](https://img.shields.io/badge/Proposer%20mon%20application-5eead4?style=for-the-badge)](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml)
+
 ## Documentation
 
 **[Guide complet](docs/guide/fr.md)** · [Changements](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md)

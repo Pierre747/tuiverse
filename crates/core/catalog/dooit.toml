@@ -1,0 +1,14 @@
+id = "dooit"
+name = "Dooit"
+interface = "tui"
+commands = ["dooit"]
+categories = ["productivity"]
+language = "Python"
+homepage = "https://github.com/dooit-org/dooit"
+
+[description]
+en = "To-do list"
+fr = "Liste de tâches"
+
+[packages]
+pacman = ["dooit"]

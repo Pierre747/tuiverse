@@ -1,0 +1,14 @@
+id = "castero"
+name = "castero"
+interface = "tui"
+commands = ["castero"]
+categories = ["audio"]
+language = "Python"
+homepage = "https://github.com/xgi/castero"
+
+[description]
+en = "Podcast client"
+fr = "Client de podcasts"
+
+[packages]
+pacman = ["castero"]

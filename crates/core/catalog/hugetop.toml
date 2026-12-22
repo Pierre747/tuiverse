@@ -1,0 +1,14 @@
+id = "hugetop"
+name = "hugetop"
+interface = "tui"
+commands = ["hugetop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://gitlab.com/procps-ng/procps"
+
+[description]
+en = "Huge memory pages used by processes"
+fr = "Grandes pages mémoire utilisées par les processus"
+
+[packages]
+pacman = ["procps-ng"]

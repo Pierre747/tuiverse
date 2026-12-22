@@ -894,7 +894,12 @@ fn item_card(c: &mut Card, s: &State, i: &Item) {
     c.gap();
     let found = &a.classification;
     let (kind, sure) = (interface(found.interface), confidence(found.confidence));
-    c.field(Text::Type, format!("{kind}, {sure}"), th.dim);
+    // Among the applications, the evidence below says enough.
+    let kind = match a.is_certain() {
+        true => kind.to_owned(),
+        false => format!("{kind}, {sure}"),
+    };
+    c.field(Text::Type, kind, th.dim);
     for e in &found.evidence {
         c.field(Text::Blank, evidence(e), th.dim);
     }

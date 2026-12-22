@@ -1,0 +1,14 @@
+id = "dvtm"
+name = "dvtm"
+interface = "tui"
+commands = ["dvtm"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://github.com/martanne/dvtm"
+
+[description]
+en = "Tiling windows in a terminal"
+fr = "Fenêtres en mosaïque dans un terminal"
+
+[packages]
+pacman = ["dvtm"]

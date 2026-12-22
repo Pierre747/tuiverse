@@ -1,0 +1,14 @@
+id = "claude-code"
+name = "Claude Code"
+interface = "tui"
+commands = ["claude"]
+categories = ["development"]
+language = "JavaScript"
+homepage = "https://github.com/anthropics/claude-code"
+
+[description]
+en = "Coding assistant of Anthropic"
+fr = "Assistant de programmation d'Anthropic"
+
+[packages]
+pacman = ["claude-code"]

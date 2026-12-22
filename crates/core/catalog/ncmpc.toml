@@ -1,0 +1,14 @@
+id = "ncmpc"
+name = "ncmpc"
+interface = "tui"
+commands = ["ncmpc"]
+categories = ["audio"]
+language = "C++"
+homepage = "https://github.com/MusicPlayerDaemon/ncmpc"
+
+[description]
+en = "Client for the Music Player Daemon"
+fr = "Client pour Music Player Daemon"
+
+[packages]
+pacman = ["ncmpc"]

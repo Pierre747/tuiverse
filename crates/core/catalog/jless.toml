@@ -1,0 +1,15 @@
+id = "jless"
+name = "jless"
+interface = "tui"
+commands = ["jless"]
+needs_arguments = true
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/PaulJuliusMartinez/jless"
+
+[description]
+en = "JSON viewer"
+fr = "Visionneuse de JSON"
+
+[packages]
+pacman = ["jless"]
