@@ -613,17 +613,27 @@ fn diagnose(with_tuiverse: bool) {
     if with_tuiverse {
         t.send(&format!("PS1='$ '; {BIN}\r"));
         t.ready();
+        t.send("\x1a");
+        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
+        t.send("fg\r");
+        t.ready_again();
         t.send("/app\r");
     } else {
         let app = s.path("bin").join("app");
         t.send(&format!("PS1='$ '; /bin/sh -c '{}; :'\r", app.display()));
+        t.see("RUNNING");
+        t.send("\x1a");
+        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
+        t.send("fg\r");
+        thread::sleep(Duration::from_millis(300));
     }
     t.see("RUNNING");
     t.send("\x1a");
-    t.wait("stop", || t.text().contains("Stopped") && prompt(&t));
+    t.wait("stop", || t.text().matches("Stopped").count() == 2 && prompt(&t));
     t.send("fg\r");
     thread::sleep(Duration::from_millis(300));
-    let lost = t.text().contains("not found");
+    let before = t.text();
+    let lost = before.contains("not found");
     if lost {
         t.send("fg\r");
         thread::sleep(Duration::from_millis(300));
