@@ -314,7 +314,7 @@ fn suspend_from_a_shell_and_resume() {
     let s = Sandbox::new();
     s.program(
         "app",
-        "echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
+        "echo $$ >$OUT.pid; echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
     );
     let mut t = s.start(&["/bin/bash", "--norc", "--noprofile", "-i"]);
     t.send(&format!("PS1='$ '; {BIN}\r"));
@@ -333,6 +333,14 @@ fn suspend_from_a_shell_and_resume() {
     t.send("\x1a");
     t.wait("second stop", || {
         t.text().matches("Stopped").count() == 2 && prompt(&t)
+    });
+    // The shell may be back before the kernel has stopped the application, which
+    // then still takes one key.
+    let pid = fs::read_to_string(s.path("out.pid")).unwrap();
+    let stat = format!("/proc/{}/stat", pid.trim());
+    t.wait("application stopped", || {
+        let stat = fs::read_to_string(&stat).unwrap();
+        stat.rsplit_once(") ").unwrap().1.starts_with('T')
     });
     t.send("fg\r");
     thread::sleep(Duration::from_millis(200));
@@ -599,84 +607,4 @@ fn settings_of_the_interface() {
         let out = s.cli(&["doctor"]).stdout;
         assert!(String::from_utf8(out).unwrap().contains(message), "{bad}");
     }
-}
-
-
-fn stat(pid: &str) -> Option<(String, char, String)> {
-    let s = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let (_, rest) = s.rsplit_once(") ")?;
-    let f: Vec<&str> = rest.split(' ').collect();
-    Some((f[1].into(), f[0].chars().next()?, format!("pgrp={} tpgid={}", f[2], f[5])))
-}
-
-fn diagnose(with_tuiverse: bool) {
-    let s = Sandbox::new();
-    s.program(
-        "app",
-        "echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
-    );
-    let app = s.path("bin").join("app").display().to_string();
-    let mut t = s.start(&["/bin/bash", "--norc", "--noprofile", "-i"]);
-    let prompt = |t: &Session| t.text().trim_end().ends_with("\n$");
-    if with_tuiverse {
-        t.send(&format!("PS1='$ '; {BIN}\r"));
-        t.ready();
-        t.send("\x1a");
-        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
-        t.send("fg\r");
-        t.ready_again();
-        t.send("/app\r");
-    } else {
-        t.send(&format!("PS1='$ '; /bin/sh -c '{app}; :'\r"));
-        t.see("RUNNING");
-        t.send("\x1a");
-        t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
-        t.send("fg\r");
-        thread::sleep(Duration::from_millis(20));
-    }
-    t.see("RUNNING");
-    let pid = fs::read_dir("/proc").unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).find(|p| {
-        p.parse::<u32>().is_ok() && fs::read_to_string(format!("/proc/{p}/cmdline")).is_ok_and(|c| c == format!("/bin/sh\0{app}\0"))
-    }).unwrap();
-    let parent = stat(&pid).unwrap().0;
-    let start = Instant::now();
-    let sampler = thread::spawn(move || {
-        let mut log: Vec<String> = Vec::new();
-        let mut last = String::new();
-        while start.elapsed() < Duration::from_millis(500) {
-            let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-            let sig: Vec<&str> = status.lines().filter(|l| l.starts_with("SigPnd") || l.starts_with("ShdPnd") || l.starts_with("SigBlk")).collect();
-            let now = format!("app {:?} {:?} parent {:?}", stat(&pid).map(|x| (x.1, x.2)), sig, stat(&parent).map(|x| x.1));
-            if now != last {
-                log.push(format!("  {:>7}us {now}", start.elapsed().as_micros()));
-                last = now;
-            }
-            thread::sleep(Duration::from_micros(300));
-        }
-        log.join("\n")
-    });
-    t.send("\x1a");
-    t.wait("stop", || t.text().matches("Stopped").count() == 2 && prompt(&t));
-    let typed = start.elapsed().as_micros();
-    t.send("fg\r");
-    thread::sleep(Duration::from_millis(500));
-    let lost = t.text().contains("not found");
-    if lost {
-        t.send("fg\r");
-        thread::sleep(Duration::from_millis(300));
-    }
-    t.send("yes\r");
-    t.wait("resumed", || s.out().contains("resumed="));
-    println!("RESULT tuiverse={with_tuiverse} lost={lost} {}", s.out().trim());
-    println!("LOG tuiverse={with_tuiverse} lost={lost} typed at {typed}us\n{}\nEND", sampler.join().unwrap());
-}
-
-#[test]
-fn diagnose_tuiverse() {
-    diagnose(true);
-}
-
-#[test]
-fn diagnose_plain() {
-    diagnose(false);
 }
