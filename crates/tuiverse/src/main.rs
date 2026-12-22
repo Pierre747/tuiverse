@@ -28,12 +28,16 @@ use tuiverse_core::{
     adapter::Operation,
     catalog::{self, Entry},
     model::{AppId, Application, Interface},
-    store::{AppChoices, Config, Dirs, Journal, Snapshot, Updates, Upstream},
+    selection::Selection,
+    store::{
+        AppChoices, Config, Dirs, Journal, Library, Snapshot, Updates, Upstream, collection_names,
+    },
     text::printable,
 };
 
 use engine::{Engine, Result, Scan, matching};
 use lang::{Lang, Text, pair, t};
+use launch::Request;
 use report::{Applications, UpdateLine};
 
 fn main() -> ExitCode {
@@ -106,7 +110,9 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         }
         "list" => {
             let inventory = scan(true)?.inventory;
-            let apps = visible(&inventory.applications, flag("all"), flag("hidden"));
+            let mut apps = visible(&inventory.applications, flag("all"), flag("hidden"));
+            let library = load_library(&engine)?;
+            apps.retain(|a| in_collection(&library, a, text("collection")));
             Ok(if json {
                 report::json(Applications { applications: apps })
             } else {
@@ -132,10 +138,20 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             let app = found?;
             let applications = vec![app];
             Ok(if json {
-                report::json(Applications { applications })
+                // Not the content of profiles, which may be secret.
+                let c = choices(&engine, app)?;
+                let profiles: Vec<&String> = c.profiles.iter().map(|p| &p.name).collect();
+                report::json(serde_json::json!({
+                    "applications": applications, "note": c.note,
+                    "collections": c.collections, "profiles": profiles,
+                }))
             } else {
                 let updates = Updates::load(&engine.dirs);
                 let mut out = report::info(lang, app, engine.description(app), &updates);
+                let mine = report::choices(lang, &choices(&engine, app)?);
+                if !mine.is_empty() {
+                    out += &format!("\n{mine}");
+                }
                 if let AppId::Catalog(id) = &app.id
                     && let Some(a) = Upstream::load(&engine.dirs).0.get(id)
                 {
@@ -158,10 +174,21 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 Some(found) => found,
                 None => engine.find_program(&scan(true)?.inventory.applications, text("app"))?,
             };
+            let mut request = Request::new(program.clone());
+            let name = text("profile");
+            if !name.is_empty() {
+                let library = load_library(&engine)?;
+                let profiles = library.apps.get(&id.to_string()).map(|c| &c.profiles);
+                let found = profiles.and_then(|p| p.iter().find(|p| p.name == name));
+                let p = found.ok_or_else(|| pair(lang, t(lang, Text::ProfileNotFound), name))?;
+                let filled = request.with(&p.args, &p.dir, &p.env);
+                request = filled.map_err(|e| pair(lang, name, t(lang, e)))?;
+            }
+            request.args.extend(given);
             if let Err(e) = engine.record(&id, &program) {
                 engine.warn(&e.to_string());
             }
-            Err(launch::replace(&program, &given))
+            Err(launch::replace(&request))
         }
         "search" => {
             let terms: Vec<&str> = args
@@ -217,7 +244,8 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                     }
                 }
             };
-            operate(&engine, &operation, flag("dry-run"), json)
+            let done = operate(&engine, &operation, flag("dry-run"), json)?;
+            Ok(done.unwrap_or_else(|| format!("{}\n", t(lang, Text::Cancelled))))
         }
         "catalog" => {
             let terms: Vec<String> = args
@@ -283,6 +311,51 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         "unhide" => choose(&|c| c.hidden = false),
         "favorite" => choose(&|c| c.favorite = true),
         "unfavorite" => choose(&|c| c.favorite = false),
+        "note" => match args.get_one::<String>("text") {
+            Some(note) if note.chars().any(char::is_control) => {
+                Err(t(lang, Text::OneLine).to_owned())
+            }
+            Some(note) => choose(&|c| note.trim().clone_into(&mut c.note)),
+            None => {
+                let apps = scan(true)?.inventory.applications;
+                let note = choices(&engine, engine.find(&apps, text("app"))?)?.note;
+                Ok(format!("{}\n", printable(&note)))
+            }
+        },
+        "tag" | "untag" => {
+            let names = collection_names(text("collection"));
+            if names.is_empty() || names.iter().any(|n| n.chars().any(char::is_control)) {
+                return Err(t(lang, Text::ArgCollection).to_owned());
+            }
+            choose(&|c| match name {
+                "tag" => c.collections.extend(names.iter().cloned()),
+                _ => c.collections.retain(|n| !names.contains(n)),
+            })
+        }
+        "export" => {
+            let inventory = scan(true)?.inventory;
+            let library = load_library(&engine)?;
+            let mut apps = visible(&inventory.applications, false, false);
+            apps.retain(|a| in_collection(&library, a, text("collection")));
+            apps.retain(|a| a.favorite || !flag("favorites"));
+            let (selection, left_out) = Selection::of(&apps, &library, flag("notes"));
+            if !left_out.is_empty() {
+                engine.warn(&pair(lang, t(lang, Text::LeftOut), left_out.join(", ")));
+            }
+            Ok(selection.to_toml())
+        }
+        "import" => {
+            let path = args.get_one::<PathBuf>("file").ok_or("file")?;
+            let bad = |e: String| pair(lang, &path.display().to_string(), e);
+            let selection = fs::read_to_string(path).map_err(|e| bad(e.to_string()))?;
+            let selection = Selection::parse(&selection).map_err(bad)?;
+            import(
+                &engine,
+                &selection,
+                &scan(true)?.inventory.applications,
+                flag("dry-run"),
+            )
+        }
         "add" => {
             let path = args.get_one::<PathBuf>("path").ok_or("path")?;
             Ok(saved(lang, engine.add(path)?))
@@ -311,19 +384,24 @@ fn check_entries(lang: Lang, args: &ArgMatches) -> Result<String> {
     Ok(done.collect())
 }
 
-fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) -> Result<String> {
+fn operate(
+    engine: &Engine,
+    operation: &Operation,
+    dry_run: bool,
+    json: bool,
+) -> Result<Option<String>> {
     let l = engine.lang;
     if !(dry_run || io::stdin().is_terminal() && io::stdout().is_terminal()) {
         return Err(t(l, Text::AskTerminal).to_owned());
     }
     let plan = engine.plan(operation)?;
     if json {
-        return Ok(report::json(serde_json::json!({ "plan": plan })));
+        return Ok(Some(report::json(serde_json::json!({ "plan": plan }))));
     }
     let title = printable(&report::plan_title(l, &plan.operation));
     let text = format!("{title}\n\n{}\n", report::plan(l, &plan).join("\n"));
     if dry_run {
-        return Ok(text);
+        return Ok(Some(text));
     }
     let asked = write!(io::stdout(), "{text}\n{} ", t(l, Text::Continue));
     asked
@@ -332,7 +410,7 @@ fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) ->
     let mut answer = String::new();
     let _ = io::stdin().read_line(&mut answer);
     if !["y", "yes", "o", "oui"].contains(&answer.trim().to_lowercase().as_str()) {
-        return Ok(format!("{}\n", t(l, Text::Cancelled)));
+        return Ok(None);
     }
     // Ctrl-C is for the package manager: stay, to write down how it ended.
     for signal in [SIGINT, SIGQUIT] {
@@ -344,7 +422,7 @@ fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) ->
         engine.warn(&e);
     }
     let why = match result {
-        Ok(o) if o.status.success() => return Ok(String::new()),
+        Ok(o) if o.status.success() => return Ok(Some(String::new())),
         Ok(o) => o.status.to_string(),
         Err(e) => e.to_string(),
     };
@@ -354,6 +432,89 @@ fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) ->
 fn saved(lang: Lang, id: impl ToString) -> String {
     let id = printable(&id.to_string());
     pair(lang, t(lang, Text::Saved), id) + "\n"
+}
+
+/// Installs what is missing, then adds favorites, collections and notes. A
+/// refusal stops everything.
+fn import(
+    engine: &Engine,
+    selection: &Selection,
+    apps: &[Application],
+    dry_run: bool,
+) -> Result<String> {
+    let l = engine.lang;
+    let installed: HashSet<(&str, &str)> = apps
+        .iter()
+        .flat_map(|a| a.installations.iter().filter_map(|i| i.package.as_ref()))
+        .map(|p| (p.manager.0.as_str(), p.name.as_str()))
+        .collect();
+    let known: Vec<String> = engine.managers().iter().map(|m| m.id().0).collect();
+    let mut missing: Vec<String> = Vec::new();
+    let mut nowhere = Vec::new();
+    for a in &selection.applications {
+        if installed.contains(&(a.manager.as_str(), a.package.as_str())) {
+            continue;
+        }
+        if known.contains(&a.manager) {
+            missing.push(a.package.clone());
+        } else {
+            nowhere.push(format!("{} ({})", a.package, a.manager));
+        }
+    }
+    missing.sort_unstable();
+    missing.dedup();
+    let mut out = String::new();
+    if missing.is_empty() && nowhere.is_empty() {
+        out = format!("{}\n", t(l, Text::AllHere));
+    }
+    if !missing.is_empty() {
+        let (repositories, aur, absent) = engine.locate(&missing)?;
+        nowhere.extend(absent);
+        for packages in [repositories, aur] {
+            if packages.is_empty() {
+                continue;
+            }
+            match operate(engine, &Operation::Install { packages }, dry_run, false)? {
+                Some(text) => out += &text,
+                None => return Ok(format!("{}\n", t(l, Text::Cancelled))),
+            }
+        }
+    }
+    if !nowhere.is_empty() {
+        engine.warn(&pair(l, t(l, Text::NowhereFound), nowhere.join(", ")));
+    }
+    if dry_run {
+        return Ok(out);
+    }
+    let mut changed = false;
+    Library::update(&engine.dirs, |library| {
+        for a in &selection.applications {
+            let choices = library.apps.entry(a.id.clone()).or_default();
+            let before = choices.clone();
+            a.merge_into(choices);
+            changed |= *choices != before;
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    if changed {
+        out += &format!("{}\n", t(l, Text::ChoicesAdded));
+    }
+    Ok(out)
+}
+
+fn load_library(engine: &Engine) -> Result<Library> {
+    Library::load(&engine.dirs).map_err(|e| e.to_string())
+}
+
+fn choices(engine: &Engine, app: &Application) -> Result<AppChoices> {
+    let mut library = load_library(engine)?;
+    Ok(library.apps.remove(&app.id.to_string()).unwrap_or_default())
+}
+
+/// No name: all of them.
+fn in_collection(library: &Library, a: &Application, name: &str) -> bool {
+    let choices = library.apps.get(&a.id.to_string());
+    name.is_empty() || choices.is_some_and(|c| c.collections.contains(name))
 }
 
 fn visible(apps: &[Application], all: bool, hidden: bool) -> Vec<&Application> {

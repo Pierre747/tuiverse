@@ -472,3 +472,127 @@ fn searching_repositories_does_not_block() {
     t.send("q");
     t.end();
 }
+
+#[test]
+fn a_profile_is_saved_used_and_kept_private() {
+    let s = Sandbox::new();
+    s.program(
+        "alpha",
+        "for a; do echo \"arg=$a\"; done >$OUT; echo \"token=$TOKEN pwd=$PWD\" >>$OUT",
+    );
+    let mut t = s.open();
+    t.ready();
+    // Arguments, directory, variables, name.
+    t.send("a--fast 'two words'\t\x15/\tTOKEN=s3cret\thome\x13");
+    t.see("profile saved");
+    t.send("\r");
+    t.wait("launched", || s.out().contains("token="));
+    let expected = "arg=--fast\narg=two words\ntoken=s3cret pwd=/\n";
+    assert_eq!(s.out(), expected);
+    t.send("\r");
+    t.ready_again();
+    t.send("q");
+    t.end();
+
+    fs::remove_file(s.path("out")).unwrap();
+    let out = s.cli(&["launch", "--profile", "home", "alpha"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(s.out(), expected);
+    s.cli(&["launch", "--profile", "home", "alpha", "--", "-x"]);
+    assert!(s.out().contains("arg=two words\narg=-x\n"), "{}", s.out());
+    assert!(
+        !s.cli(&["launch", "--profile", "no", "alpha"])
+            .status
+            .success()
+    );
+
+    let library = s.path("data/tuiverse/library.toml");
+    let mode = fs::metadata(&library).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    for args in [
+        &["export"][..],
+        &["export", "--notes"],
+        &["info", "alpha"],
+        &["info", "alpha", "--json"],
+        &["log"],
+    ] {
+        let out = s.cli(args);
+        assert!(out.status.success(), "{out:?}");
+        assert!(
+            !String::from_utf8_lossy(&out.stdout).contains("s3cret"),
+            "{args:?}"
+        );
+    }
+    let history = fs::read_to_string(s.path("state/tuiverse/history.jsonl")).unwrap();
+    assert!(!history.contains("s3cret") && !history.contains("fast"));
+}
+
+#[test]
+fn notes_collections_and_dashboard() {
+    let s = Sandbox::new();
+    s.program("alpha", ":");
+    s.program("beta", ":");
+    assert!(s.cli(&["tag", "beta", "work"]).status.success());
+    let mut t = s.open();
+    t.ready();
+    t.send("ntry this one\r");
+    t.wait("note saved", || {
+        s.cli(&["note", "alpha"]).stdout == b"try this one\n"
+    });
+    t.send("thome, work\r");
+    t.wait("collections saved", || {
+        let out = s.cli(&["list", "--collection", "home"]).stdout;
+        String::from_utf8(out).unwrap().contains("alpha")
+    });
+    t.send("/#home");
+    t.wait("only one", || !t.text().contains("beta"));
+    t.send("\x15#work");
+    t.see("beta");
+    // The text of a note is searched too.
+    t.send("\x15try");
+    t.wait("only one", || {
+        !t.text().contains("beta") && t.text().contains("alpha")
+    });
+    t.send("\x1b");
+    thread::sleep(Duration::from_millis(100));
+    t.send("D");
+    t.see("Last scan");
+    t.send("q");
+    t.wait("closed", || !t.text().contains("Last scan"));
+    t.send("q");
+    t.end();
+    assert!(s.cli(&["untag", "alpha", "home"]).status.success());
+    let out = s.cli(&["list", "--collection", "home"]).stdout;
+    assert!(!String::from_utf8(out).unwrap().contains("alpha"));
+}
+
+#[test]
+fn settings_of_the_interface() {
+    let s = Sandbox::new();
+    s.program("alpha", ":");
+    let config = s.path("config/tuiverse/config.toml");
+    let base = fs::read_to_string(&config).unwrap();
+    let set = |more: &str| fs::write(&config, format!("{base}{more}")).unwrap();
+    set(
+        "colors = \"light\"\nicons = \"unicode\"\n[keys]\nquit = \"Q\"\n[theme]\naccent = \"#aa00aa\"\n",
+    );
+    let mut t = s.open();
+    t.ready();
+    t.see("Q quit");
+    t.send("q");
+    thread::sleep(Duration::from_millis(200));
+    assert!(t.alternate(), "q does nothing any more");
+    t.send("Q");
+    t.end();
+    for (bad, message) in [
+        ("[keys]\nquit = \"d\"\n", "same key"),
+        ("[keys]\nexplode = \"d\"\n", "Unknown command"),
+        ("[theme]\naccent = \"purplish\"\n", "Not a color"),
+    ] {
+        set(bad);
+        let t = s.open();
+        t.see(message);
+        let out = s.cli(&["doctor"]).stdout;
+        assert!(String::from_utf8(out).unwrap().contains(message), "{bad}");
+    }
+}

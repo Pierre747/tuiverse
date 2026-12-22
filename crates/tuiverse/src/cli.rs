@@ -37,6 +37,14 @@ pub fn command(lang: Lang) -> Command {
     let json = || flag("json", Text::ArgJson);
     let dry_run = || flag("dry-run", Text::ArgDryRun);
     let plan_json = || flag("json", Text::ArgPlanJson).requires("dry-run");
+    let value = |name: &'static str, text| Arg::new(name).long(name).num_args(1).help(h(text));
+    let only = || value("collection", Text::ArgOnlyCollection);
+    let position = |name: &'static str, text| {
+        Arg::new(name)
+            .required(true)
+            .help_heading("Arguments")
+            .help(h(text))
+    };
     let app = || {
         Arg::new("app")
             .required(true)
@@ -62,19 +70,23 @@ pub fn command(lang: Lang) -> Command {
             sub("list", Text::CmdList)
                 .arg(flag("all", Text::ArgAll))
                 .arg(flag("hidden", Text::ArgHidden))
+                .arg(only())
                 .arg(json()),
         )
         .subcommand(sub("info", Text::CmdInfo).arg(app()).arg(json()))
         .subcommand(
-            sub("launch", Text::CmdLaunch).arg(app()).arg(
-                Arg::new("args")
-                    .num_args(0..)
-                    .trailing_var_arg(true)
-                    .allow_hyphen_values(true)
-                    .value_parser(value_parser!(std::ffi::OsString))
-                    .help_heading("Arguments")
-                    .help(h(Text::ArgArgs)),
-            ),
+            sub("launch", Text::CmdLaunch)
+                .arg(value("profile", Text::ArgProfile))
+                .arg(app())
+                .arg(
+                    Arg::new("args")
+                        .num_args(0..)
+                        .trailing_var_arg(true)
+                        .allow_hyphen_values(true)
+                        .value_parser(value_parser!(std::ffi::OsString))
+                        .help_heading("Arguments")
+                        .help(h(Text::ArgArgs)),
+                ),
         )
         .subcommand(
             sub("search", Text::CmdSearch)
@@ -149,6 +161,35 @@ pub fn command(lang: Lang) -> Command {
         )
         .subcommand(sub("favorite", Text::CmdFavorite).arg(app()))
         .subcommand(sub("unfavorite", Text::CmdUnfavorite).arg(app()))
+        .subcommand(
+            sub("note", Text::CmdNote)
+                .arg(app())
+                .arg(position("text", Text::ArgNote).required(false)),
+        )
+        .subcommand(
+            sub("tag", Text::CmdTag)
+                .arg(app())
+                .arg(position("collection", Text::ArgCollection)),
+        )
+        .subcommand(
+            sub("untag", Text::CmdUntag)
+                .arg(app())
+                .arg(position("collection", Text::ArgCollection)),
+        )
+        .subcommand(
+            sub("export", Text::CmdExport)
+                .arg(only())
+                .arg(flag("favorites", Text::ArgOnlyFavorites))
+                .arg(flag("notes", Text::ArgWithNotes)),
+        )
+        .subcommand(
+            sub("import", Text::CmdImport)
+                .arg(
+                    position("file", Text::ArgSelection)
+                        .value_parser(value_parser!(std::path::PathBuf)),
+                )
+                .arg(dry_run()),
+        )
         .subcommand(sub("hide", Text::CmdHide).arg(app()))
         .subcommand(sub("unhide", Text::CmdUnhide).arg(app()))
         .subcommand(

@@ -8,7 +8,7 @@ use tuiverse_core::{
     adapter::{Checked, Operation, Plan, PlanError, PlanNote},
     catalog::Entry,
     model::*,
-    store::{Announced, Performed, Updates},
+    store::{Announced, AppChoices, Performed, Updates},
     text::printable,
 };
 use unicode_width::UnicodeWidthStr;
@@ -222,6 +222,20 @@ pub fn updates(lang: Lang, lines: &[UpdateLine], all: bool) -> String {
     out
 }
 
+pub fn choices(lang: Lang, c: &AppChoices) -> String {
+    let mut f = Fields::new();
+    f.add_opt(
+        t(lang, Text::Note),
+        (!c.note.is_empty()).then(|| c.note.clone()),
+    );
+    f.list(t(lang, Text::Collections), c.collections.iter().cloned());
+    f.list(
+        t(lang, Text::Profiles),
+        c.profiles.iter().map(|p| p.name.clone()),
+    );
+    f.render(2)
+}
+
 pub fn info(lang: Lang, a: &Application, description: Option<&str>, updates: &Updates) -> String {
     let l = |k| t(lang, k);
     let c = &a.classification;
@@ -388,8 +402,16 @@ pub fn date(epoch: i64) -> String {
 
 pub fn plan_title(lang: Lang, o: &Operation) -> String {
     match o {
-        Operation::Install { repository, name } => {
-            format!("{} {repository}/{name}", t(lang, Text::Install))
+        Operation::Install { packages } => {
+            let mut names = packages
+                .iter()
+                .map(|p| format!("{}/{}", p.repository, p.name));
+            let first = names.next().unwrap_or_default();
+            let more = match names.len() {
+                0 => String::new(),
+                n => format!(" + {n}"),
+            };
+            format!("{} {first}{more}", t(lang, Text::Install))
         }
         Operation::Upgrade { aur: true } => t(lang, Text::Upgrade).into(),
         Operation::Upgrade { aur: false } => t(lang, Text::UpgradeNoAur).into(),

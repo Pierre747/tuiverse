@@ -1,7 +1,7 @@
 //! Files on disk, following the XDG base directory specification.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     env,
     ffi::OsString,
     fs::{self, File},
@@ -71,7 +71,24 @@ pub struct Config {
     /// `en` or `fr`; the locale decides when absent.
     pub language: Option<String>,
     pub colors: Colors,
+    /// Role to color, over those of `colors`: `accent = "#ff79c6"`.
+    pub theme: BTreeMap<String, String>,
+    pub icons: Icons,
+    /// Command to key: `remove = "D"`.
+    pub keys: BTreeMap<String, char>,
     pub aur_helper: AurHelper,
+}
+
+/// Symbol of the category in lists.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Icons {
+    #[default]
+    None,
+    /// Characters most fonts have.
+    Unicode,
+    /// Needs a font from <https://www.nerdfonts.com>.
+    Nerd,
 }
 
 /// Which program answers for the AUR.
@@ -95,6 +112,10 @@ pub enum Colors {
     Dark,
     /// Same accents on the background of the terminal.
     Terminal,
+    /// Purple on a light background.
+    Light,
+    /// Bright on black, for low vision or a bad screen.
+    Contrast,
     /// Monochrome.
     None,
 }
@@ -106,6 +127,9 @@ impl Default for Config {
             standard_paths: true,
             language: None,
             colors: Colors::default(),
+            theme: BTreeMap::new(),
+            icons: Icons::default(),
+            keys: BTreeMap::new(),
             aur_helper: AurHelper::default(),
         }
     }
@@ -139,6 +163,46 @@ pub struct AppChoices {
     pub hidden: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub favorite: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub collections: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<Profile>,
+}
+
+/// A way to launch an application. Never written to logs or exports: variables
+/// and arguments may hold secrets.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Profile {
+    pub name: String,
+    /// As typed; quotes group words, nothing is expanded.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub args: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dir: String,
+    /// `NAME=value`, separated by spaces.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub env: String,
+}
+
+impl AppChoices {
+    /// Replaces the profile of the same name.
+    pub fn save_profile(&mut self, profile: Profile) {
+        match self.profiles.iter_mut().find(|p| p.name == profile.name) {
+            Some(p) => *p = profile,
+            None => self.profiles.push(profile),
+        }
+    }
+}
+
+/// Names of collections as typed: separated by commas.
+pub fn collection_names(text: &str) -> BTreeSet<String> {
+    text.split(',')
+        .map(|n| n.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|n| !n.is_empty())
+        .collect()
 }
 
 impl Library {
@@ -244,6 +308,11 @@ impl Snapshot {
 
     fn path(dirs: &Dirs) -> PathBuf {
         dirs.cache.join("inventory.json")
+    }
+
+    /// When the last scan was saved, in seconds since the Unix epoch.
+    pub fn saved_at(dirs: &Dirs) -> Option<i64> {
+        fs::metadata(Self::path(dirs)).ok().map(|m| m.mtime())
     }
 
     pub fn load(dirs: &Dirs) -> Option<Self> {

@@ -6,7 +6,7 @@ Find and start the terminal applications installed on your machine, and see wher
 
 ![List of applications and details, in French](docs/interface.png)
 
-**Status: version 0.2, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, on Arch Linux and CachyOS. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
+**Status: version 0.4, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, on Arch Linux and CachyOS. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
 
 ## Interface
 
@@ -22,6 +22,8 @@ Find and start the terminal applications installed on your machine, and see wher
 | Tab | Next view: favorites, updates, catalog, repositories, recent, not in catalog, hidden, all programs |
 | `s` | Change sort order |
 | `f` `x` `c` | Favorite, hide, correct the type |
+| `n` `t` | Write a note, choose collections. `/#name` finds a collection |
+| `D` | Dashboard |
 | `r` | Scan again |
 | `v` | Check for updates |
 | `i` | Install, from the Catalog and Repositories views. On an AUR package with an update: update it |
@@ -51,7 +53,10 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 
 | Command | Purpose |
 |---|---|
-| `launch <app> [arguments]` | Start without opening the interface |
+| `launch <app> [arguments]` | Start without opening the interface. `--profile <name>` uses a profile |
+| `export`, `import <file>` | Get your applications back on another machine |
+| `note <app> [text]` | Show or write a note |
+| `tag`, `untag <app> <collection>` | Put in a collection, shown by `list --collection` |
 | `catalog [words]` | Applications of the catalog, installed or not |
 | `search <words>` | Search the repositories and the AUR |
 | `updates` | Check for updates. `--all` includes every package |
@@ -70,9 +75,50 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 
 `scan`, `list`, `info`, `search`, `updates` and `doctor` accept `--json`.
 
-`install`, `upgrade` and `remove` accept `--dry-run`, which shows the plan and does nothing.
+`install`, `upgrade`, `remove` and `import` accept `--dry-run`, which shows the plan and does nothing.
+
+## Launch profiles
+
+`a` opens a form: program, arguments, directory and variables (`NAME=value`, separated by spaces). Give it a name, then Ctrl-S saves it. Choose it later on the first line, or with `launch --profile`.
+
+A profile may hold a secret. It is stored in clear text in `library.toml`, readable by you alone, and its content appears neither in logs nor in exports.
+
+## Moving to another machine
+
+```bash
+tuiverse export > applications.toml
+```
+
+`--collection <name>` or `--favorites` narrows the list, `--notes` adds your notes. On the other machine:
+
+```bash
+tuiverse import applications.toml
+```
+
+What is missing is installed after confirmation. Your favorites and collections are added to those already there.
+
+## Appearance and keys
+
+In `~/.config/tuiverse/config.toml`:
+
+```toml
+colors = "light"      # dark, light, contrast, terminal, none
+icons = "unicode"     # none, unicode, nerd (needs a Nerd Fonts font)
+
+[theme]               # optional: name, number from 0 to 255, or #rrggbb
+accent = "#ff79c6"
+
+[keys]                # optional: one key per command
+remove = "X"
+```
+
+- Colors: `text`, `background`, `accent`, `dim`, `good`, `warn`, `selected-text`, `selected-background`.
+- Commands: `quit`, `help`, `search`, `down`, `up`, `first`, `last`, `details`, `list`, `sort`, `scan`, `check`, `install`, `upgrade`, `upstream`, `remove`, `favorite`, `hide`, `classify`, `launch-with`, `note`, `collections`, `dashboard`.
 
 ## Limits
+
+- Operations leave the interface while they run. This is on purpose: in an embedded panel, your password would go through TUIverse.
+- No graphical logos, only one symbol per category.
 
 - The latest version of a project needs `git`. It stays "unknown" if its tags do not follow a clear numbering, or if the catalog does not know its repository.
 - The dependencies of an AUR package are not in the preview: Paru or Yay shows them.
@@ -95,8 +141,8 @@ Rust 1.88 or later. For a fully static binary, add `--target x86_64-unknown-linu
 
 | Path | Content |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, `colors = "dark"` (or `"terminal"`, `"none"`), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`) |
-| `~/.local/share/tuiverse/library.toml` | Your favorites and corrections. The only file worth backing up |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, [appearance and keys](#appearance-and-keys), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`) |
+| `~/.local/share/tuiverse/library.toml` | Your favorites, corrections, notes, collections and profiles. The only file worth backing up |
 | `~/.local/state/tuiverse/history.jsonl` | Applications launched and when, without arguments |
 | `~/.local/state/tuiverse/operations.jsonl` | Log of installs, updates and removals |
 | `~/.cache/tuiverse/` | Can be deleted at any time |

@@ -4,19 +4,21 @@ use std::{
     ffi::OsString,
     io,
     os::unix::process::{CommandExt, ExitStatusExt},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Command, ExitStatus},
     time::{Duration, Instant},
 };
 
+use crate::lang::Text;
 use rustix::process::{Pid, Signal, WaitOptions, getpid, kill_process, waitpid};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub program: PathBuf,
-    pub args: Vec<String>,
+    pub args: Vec<OsString>,
     /// `None`: where TUIverse was started.
     pub dir: Option<PathBuf>,
+    pub env: Vec<(String, String)>,
 }
 
 pub struct Outcome {
@@ -24,22 +26,67 @@ pub struct Outcome {
     pub duration: Duration,
 }
 
+impl Request {
+    pub fn new(program: PathBuf) -> Self {
+        Self {
+            program,
+            args: Vec::new(),
+            dir: None,
+            env: Vec::new(),
+        }
+    }
+
+    /// Adds what a profile says to what is already there.
+    pub fn with(mut self, args: &str, dir: &str, env: &str) -> Result<Self, Text> {
+        let args = split_args(args).ok_or(Text::UnclosedQuote)?;
+        self.args.extend(args.into_iter().map(OsString::from));
+        for v in split_args(env).ok_or(Text::UnclosedQuote)? {
+            let (name, value) = v.split_once('=').ok_or(Text::BadVariable)?;
+            let first = name.chars().next().is_some_and(|c| !c.is_ascii_digit());
+            let valid = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            if !first || !name.chars().all(valid) {
+                return Err(Text::BadVariable);
+            }
+            self.env.push((name.to_owned(), value.to_owned()));
+        }
+        let dir = dir.trim();
+        if !dir.is_empty() {
+            let home = std::env::home_dir().unwrap_or_default();
+            let dir = match dir.strip_prefix('~') {
+                Some("") => home,
+                Some(rest) if rest.starts_with('/') => home.join(&rest[1..]),
+                _ => PathBuf::from(dir),
+            };
+            if !dir.is_dir() {
+                return Err(Text::NotDirectory);
+            }
+            self.dir = Some(dir);
+        }
+        Ok(self)
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command.args(&self.args);
+        command.envs(self.env.iter().map(|(k, v)| (k, v)));
+        if let Some(dir) = &self.dir {
+            command.current_dir(dir);
+        }
+        command
+    }
+}
+
 /// Becomes the program. Only returns, with the reason, if that fails.
-pub fn replace(program: &Path, args: &[OsString]) -> String {
-    let e = Command::new(program).args(args).exec();
-    format!("{}: {e}", program.display())
+pub fn replace(request: &Request) -> String {
+    let e = request.command().exec();
+    format!("{}: {e}", request.program.display())
 }
 
 /// Runs the program on the current terminal and waits for it. The terminal must
 /// already be back in the state a shell would leave it in.
 pub fn run(request: &Request) -> io::Result<Outcome> {
-    let mut command = Command::new(&request.program);
-    command.args(&request.args);
-    if let Some(dir) = &request.dir {
-        command.current_dir(dir);
-    }
     let start = Instant::now();
-    let child = command.spawn()?;
+    let child = request.command().spawn()?;
     let pid = Pid::from_child(&child);
     loop {
         match waitpid(Some(pid), WaitOptions::UNTRACED) {
@@ -123,6 +170,20 @@ pub fn split_args(line: &str) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn variables_and_directories() {
+        let with = |dir: &str, env: &str| Request::new("/x".into()).with("a 'b c'", dir, env);
+        let r = with("/", "A=1 _B='x y' C=").unwrap();
+        assert_eq!(r.args, ["a", "b c"]);
+        assert_eq!(r.dir, Some("/".into()));
+        let env: Vec<_> = r.env.iter().map(|(k, v)| format!("{k}:{v}")).collect();
+        assert_eq!(env, ["A:1", "_B:x y", "C:"]);
+        for bad in ["A", "=x", "1A=x", "A-B=x", "A='"] {
+            assert!(with("", bad).is_err(), "{bad}");
+        }
+        assert!(with("/nonexistent", "").is_err());
+    }
 
     #[test]
     fn arguments_are_split_but_never_expanded() {

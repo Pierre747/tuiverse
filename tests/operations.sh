@@ -125,6 +125,26 @@ refute "gone from the inventory"         '^lazygit ' "$(run tuiverse list)"
 out=$(run tuiverse log)
 check  "successes are written down"      'done  /usr/bin/sudo /usr/bin/pacman -R -- lazygit$' "$out"
 check  "and failures"                    'failed \(1\)  /usr/bin/sudo /usr/bin/pacman -Syu$' "$out"
+tty 'y y' 'tuiverse remove extra-x' >/dev/null
+{ echo 'version = 1'
+  for l in 'lazygit pacman' 'bottom pacman' 'plain pacman' 'extra-x pacman' 'ghost pacman' 'fd apt'; do
+    read -r p m <<<"$l"
+    printf '[[applications]]\nid = "%s"\nmanager = "%s"\npackage = "%s"\nfavorite = true\ncollections = ["work"]\n' $p $m $p
+  done; } >/tmp/sel.toml
+chmod 644 /tmp/sel.toml
+out=$(run tuiverse import /tmp/sel.toml --dry-run)
+check  "import: only what is missing"    '^Command: /usr/bin/sudo /usr/bin/pacman -S -- t/bottom t/lazygit$' "$out"
+check  "the AUR apart"                   '^Command: /usr/bin/paru -S -- aur/extra-x$' "$out"
+check  "the rest is announced"           'fd \(apt\), ghost' "$out"
+check  "refused: nothing changes"        'Cancelled' "$(tty 'n' 'tuiverse import /tmp/sel.toml')"
+refute "not even favorites"              'lazygit' "$(cat /home/user/.local/share/tuiverse/library.toml 2>/dev/null || true)"
+tty 'y y y' 'tuiverse import /tmp/sel.toml' >/dev/null
+check  "all installed"                   '^extra-x 1.*bottom 1.*lazygit 1' "$(echo $(has extra-x) $(has bottom) $(has lazygit))"
+check  "and in the collection"           '^lazygit ' "$(run tuiverse list --collection work)"
+run tuiverse export --collection work >/tmp/out.toml
+chmod 644 /tmp/out.toml
+check  "again: nothing to do"            'already installed' "$(run tuiverse import /tmp/out.toml)"
+check  "export"                          '^package = "lazygit"$' "$(cat /tmp/out.toml)"
 if ls /tmp/executed-* 2>/dev/null; then echo "FAIL a homonym was executed"; fail=1; else echo "ok   homonyms in the PATH are not used"; fi
 mv /usr/bin/sudo /root/
 check  "without sudo: says so"           'sudo or doas is needed' "$(run tuiverse remove plain --dry-run)"

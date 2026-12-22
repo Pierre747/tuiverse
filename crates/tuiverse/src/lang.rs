@@ -35,7 +35,7 @@ impl Lang {
 
 macro_rules! texts {
     ($($key:ident: $en:literal, $fr:literal;)*) => {
-        #[derive(Debug, Clone, Copy)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum Text { $($key),* }
 
         pub fn t(lang: Lang, text: Text) -> &'static str {
@@ -187,6 +187,51 @@ texts! {
     EntryValid: "valid", "valide";
     Asking: "asking the project…", "question au projet…";
     KeyUpstream: "ask the project for its latest version (network)", "demander au projet sa dernière version (réseau)";
+    CmdNote: "Show or write a note about an application; an empty text deletes it", "Afficher ou écrire une note sur une application ; un texte vide l'efface";
+    CmdTag: "Put an application in a collection", "Ajouter une application à une collection";
+    CmdUntag: "Take an application out of a collection", "Retirer une application d'une collection";
+    CmdExport: "Write the list of installed applications, to install them elsewhere", "Écrire la liste des applications installées, pour les installer ailleurs";
+    CmdImport: "Install what an exported list contains and is missing here, after confirmation", "Installer ce qu'une liste exportée contient et qui manque ici, après confirmation";
+    ArgNote: "Text of the note", "Texte de la note";
+    ArgCollection: "Name of the collection", "Nom de la collection";
+    ArgOnlyCollection: "Only the applications of this collection", "Seulement les applications de cette collection";
+    ArgOnlyFavorites: "Only favorites", "Seulement les favoris";
+    ArgWithNotes: "Include your notes", "Inclure vos notes";
+    ArgProfile: "Launch profile to use", "Profil de lancement à utiliser";
+    ArgSelection: "Exported file", "Fichier exporté";
+    Note: "Note", "Note";
+    Collections: "Collections", "Collections";
+    Profiles: "Launch profiles", "Profils de lancement";
+    Profile: "Profile", "Profil";
+    NoProfile: "none", "aucun";
+    ProfileNotFound: "No such profile", "Profil introuvable";
+    Variables: "Variables", "Variables";
+    SaveAs: "Save as", "Enregistrer sous";
+    BadVariable: "variables are written NAME=value", "une variable s'écrit NOM=valeur";
+    NameNeeded: "give the profile a name first", "donnez d'abord un nom au profil";
+    ProfileSaved: "profile saved", "profil enregistré";
+    ProfileDeleted: "profile deleted", "profil supprimé";
+    LeftOut: "Left out, not from a package", "Non exportées, sans paquet";
+    AllHere: "Everything on this list is already installed.", "Tout ce que contient cette liste est déjà installé.";
+    OneLine: "a note is a single line", "une note tient sur une ligne";
+    NowhereFound: "Not found from here, in the repositories or the AUR", "Introuvables d'ici, dans les dépôts ou l'AUR";
+    ChoicesAdded: "Favorites, collections and notes added", "Favoris, collections et notes ajoutés";
+    UnknownCommand: "Unknown command in [keys]", "Commande inconnue dans [keys]";
+    BadKey: "Not a usable key in [keys]", "Touche inutilisable dans [keys]";
+    KeyTwice: "Two commands on the same key in [keys]", "Deux commandes sur la même touche dans [keys]";
+    BadColor: "Not a color in [theme]", "Pas une couleur dans [theme]";
+    BadRole: "Unknown role in [theme]", "Rôle inconnu dans [theme]";
+    Dashboard: "Dashboard", "Tableau de bord";
+    DashUpToDate: "Up to date", "À jour";
+    DashNotKnown: "Status unknown", "Statut inconnu";
+    LastScan: "Last scan", "Dernière analyse";
+    LastLaunches: "Last launches", "Derniers lancements";
+    LastOperations: "Last operations", "Dernières opérations";
+    KeyNote: "write a note", "écrire une note";
+    KeyCollections: "collections, separated by commas; search with #name", "collections, séparées par des virgules ; recherche par #nom";
+    KeySave: "save", "enregistrer";
+    KeySaveProfile: "save the profile", "enregistrer le profil";
+    KeyDeleteProfile: "delete it", "le supprimer";
     CmdInstall: "Install a package, after confirmation", "Installer un paquet, après confirmation";
     CmdUpgrade: "Update the whole system, after confirmation", "Mettre à jour tout le système, après confirmation";
     CmdRemove: "Remove the package of an application, after confirmation", "Supprimer le paquet d'une application, après confirmation";

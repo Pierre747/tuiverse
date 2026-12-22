@@ -241,7 +241,7 @@ fn desktop_entries_scripts_and_corrections() {
     let choice = AppChoices {
         interface: Some(Interface::Cli),
         hidden: true,
-        favorite: false,
+        ..Default::default()
     };
     let term_id = id("term");
     s.library.apps.insert(term_id.clone(), choice);

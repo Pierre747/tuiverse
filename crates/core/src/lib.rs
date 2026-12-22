@@ -11,5 +11,6 @@ pub mod desktop;
 pub mod inventory;
 pub mod model;
 pub mod path_scan;
+pub mod selection;
 pub mod store;
 pub mod text;

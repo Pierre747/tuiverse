@@ -123,11 +123,11 @@ pacman = ["bottom"]
 
 1. Aucun thread ne lit le clavier : pendant l'exécution, toutes les touches vont au programme.
 2. Quitter l'écran alternatif et le mode raw, puis rétablir l'état du terminal enregistré au démarrage.
-3. Lancer le programme directement (chemin absolu, arguments séparés, dossier choisi), sans shell. Les variables viendront avec les profils, en phase 6.
+3. Lancer le programme directement (chemin absolu, arguments séparés, dossier choisi), sans shell. Un profil peut ajouter des variables d'environnement.
 4. Ignorer Ctrl-C et Ctrl-\ dans TUIverse pendant l'exécution. Ctrl-Z suspend les deux, `fg` les reprend.
 5. Au retour, désactiver souris et collage encadré laissés actifs, vider l'entrée, reprendre l'écran et afficher un code de sortie non nul.
 
-Un gestionnaire de panique et la gestion de SIGTERM assurent la même restauration. Les opérations de paquets passent par ce mécanisme au MVP : pacman et sudo ont le vrai terminal, donc TUIverse ne voit jamais le mot de passe et la progression est native. En contrepartie, l'interface est masquée pendant l'opération. Un panneau intégré (pseudo-terminal) est prévu en phase 6 pour lever cette limite.
+Un gestionnaire de panique et la gestion de SIGTERM assurent la même restauration. Les opérations de paquets passent par ce mécanisme au MVP : pacman et sudo ont le vrai terminal, donc TUIverse ne voit jamais le mot de passe et la progression est native. En contrepartie, l'interface est masquée pendant l'opération. Un panneau intégré (pseudo-terminal) lèverait cette limite, mais il a été écarté : voir § 18.
 
 ## 7. Choix technologiques
 
@@ -184,7 +184,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 | 3. Pacman, Paru, Yay | Recherche dans les dépôts et l'AUR, statuts de mise à jour | Les statuts concordent avec `checkupdates` et l'outil AUR |
 | 4. Opérations | Installer, mettre à jour, supprimer ; aperçu, journal, `--dry-run` | Critères du §10 remplis. **MVP, version 0.2** |
 | 5. Catalogue | Vue Catalogue, validation en CI, contributions, versions amont | Une contribution externe suit le guide sans aide |
-| 6. Confort | Thèmes, logos, panneau intégré, profils, collections, import et export | |
+| 6. Confort | Thèmes, symboles, touches, profils, notes, collections, import et export | Fait, sauf le panneau intégré et les logos graphiques (§ 18) |
 | 7. Autres gestionnaires | Cargo, pipx, uv, npm, Go, puis APT, DNF, Flatpak, Homebrew… | Chaque adaptateur a ses fixtures et un test en conteneur |
 | 8. Publication | Fuzzing, performances, paquets AUR, deb, rpm, crates.io, ARM64 | Version 1.0 |
 
@@ -285,3 +285,16 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Contributions.** `draft` prépare l'entrée mais laisse vides description et catégorie, que `check-entry` refuse tant qu'elles le sont. En CI, une pull request n'est contrôlée que sur ses propres entrées ; tout le catalogue l'est chaque semaine.
 - **Guide éprouvé.** Un agent sans autre contexte que le dépôt a suivi le guide et produit deux entrées valides. Il a aussi trouvé que `cargo run -- check-entry` plantait sur une entrée fautive, déjà compilée dans le programme. C'est corrigé. Une contribution humaine reste à venir.
 - **Non vérifié.** La lecture des étiquettes est testée avec le vrai `git` sur un dépôt local, pas encore sur une forge publique.
+
+## 18. Écarts constatés en phase 6
+
+- **Pas de panneau intégré.** Dans un pseudo-terminal, chaque frappe passe par TUIverse, donc aussi le mot de passe demandé par `sudo`. Cela contredit la règle du § 8. Demander `sudo` avant d'ouvrir le panneau ne suffit pas : par défaut, l'autorisation ne vaut que pour le terminal où elle a été donnée. Les opérations gardent donc le vrai terminal.
+- **Pas de logos graphiques.** Il faudrait des images dont la licence autorise la redistribution, projet par projet, et aucune source fiable ne le dit. Les télécharger demanderait du réseau pour un simple affichage. À la place, un symbole par catégorie, facultatif et désactivé par défaut. Aucune autorisation d'auteur n'est en jeu, et rien n'est à détecter dans le terminal.
+- **Symboles.** Chacun occupe une colonne et existe dans DejaVu Sans Mono. Les icônes Nerd Fonts sont prises dans la plage Font Awesome 4. La console Linux n'en affiche aucune.
+- **Thèmes.** Un test calcule le contraste : 4,5 au moins pour `dark` et `light`, 7 pour `contrast`. Rien n'est garanti pour `terminal` ni pour les couleurs personnalisées. `NO_COLOR` l'emporte toujours.
+- **Touches.** Seules les commandes à une lettre changent. Deux commandes sur la même touche sont refusées, car l'une d'elles peut supprimer un logiciel. Les touches des fenêtres de confirmation ne changent pas.
+- **Profils.** Les variables sont lues comme `NOM=valeur`, sans shell ni substitution. Elles sont stockées en clair, dans un fichier lisible par vous seul. `info` et `export` n'en montrent au plus que le nom du profil.
+- **Import.** Le fichier nomme des paquets, jamais des commandes. Chaque nom est validé, puis cherché par le gestionnaire local. Dépôts et AUR donnent deux opérations, chacune avec son plan. Un refus arrête tout, favoris et notes compris. Sinon, ils s'ajoutent à ce qui existe, sans rien remplacer.
+- **Import entre gestionnaires.** Un paquet venu d'un autre gestionnaire est signalé, pas traduit : ce sera à revoir en phase 7.
+- **Restent à faire.** Alias, sélection multiple, souris, lancement dans un nouveau terminal, notifications.
+- **Non vérifié.** Les icônes Nerd Fonts n'ont pas été vues dans un terminal équipé de cette police. L'import depuis l'AUR est testé avec un remplaçant de Paru.

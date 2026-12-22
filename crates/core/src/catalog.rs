@@ -80,6 +80,10 @@ impl Category {
         Self::Other,
     ];
 
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::LIST.into_iter().find(|c| c.key() == key)
+    }
+
     pub fn key(self) -> String {
         match serde_json::to_value(self) {
             Ok(serde_json::Value::String(s)) => s,

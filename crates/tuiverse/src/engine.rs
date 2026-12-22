@@ -11,15 +11,15 @@ use std::{
 use rustix::process::geteuid;
 use serde::Serialize;
 use tuiverse_core::{
-    adapter::{AdapterWarning, Found, Operation, PackageManager, Plan, PlanNote, Query},
+    adapter::{AdapterWarning, Found, Operation, PackageManager, Plan, PlanNote, Query, Target},
     catalog::{Catalog, Entry},
     desktop,
     inventory::{self, Inventory, Sources},
     model::{AppId, Application, Interface},
     path_scan::{self, PathIssue, SearchDir},
     store::{
-        AnalysisCache, Announced, AppChoices, AurHelper, Colors, Config, Dirs, History, Journal,
-        Launch, Library, Performed, Snapshot, Updates, Upstream,
+        AnalysisCache, Announced, AppChoices, AurHelper, Config, Dirs, History, Journal, Launch,
+        Library, Performed, Snapshot, Updates, Upstream,
     },
     text::printable,
 };
@@ -41,7 +41,7 @@ pub struct Engine {
     pub catalog: Catalog,
     pub search: Vec<SearchDir>,
     pub issues: Vec<PathIssue>,
-    pub colors: Colors,
+    pub config: Config,
     aur_helper: AurHelper,
     managers: OnceLock<Vec<Box<dyn PackageManager>>>,
 }
@@ -74,8 +74,8 @@ impl Engine {
             catalog: Catalog::embedded(),
             search,
             issues,
-            colors: config.colors,
             aur_helper: config.aur_helper,
+            config,
             managers: OnceLock::new(),
         }
     }
@@ -226,8 +226,9 @@ impl Engine {
         let mut command = plan.command.iter().cloned();
         let result = launch::run(&Request {
             program: command.next().unwrap_or_default().into(),
-            args: command.collect(),
+            args: command.map(Into::into).collect(),
             dir: None,
+            env: Vec::new(),
         });
         if may_write() {
             let performed = Performed {
@@ -247,10 +248,7 @@ impl Engine {
     pub fn to_install(&self, query: &str) -> Result<Operation> {
         let l = self.lang;
         if let Some((repository, name)) = query.split_once('/') {
-            return Ok(Operation::Install {
-                repository: repository.into(),
-                name: name.into(),
-            });
+            return Ok(Operation::install(repository, name));
         }
         let manager = self.managers().first();
         let manager = manager.ok_or_else(|| t(l, Text::NoManager).to_owned())?;
@@ -269,10 +267,7 @@ impl Engine {
         if let (None, [name, ..]) = (found, names.as_slice()) {
             // Known to exist, but not in the repositories: the plan says what
             // is missing, such as a tool for the AUR.
-            return Ok(Operation::Install {
-                repository: "aur".into(),
-                name: name.clone(),
-            });
+            return Ok(Operation::install("aur", name));
         }
         // Why the search was incomplete only matters when it finds nothing.
         let found = found.ok_or_else(|| {
@@ -281,10 +276,35 @@ impl Engine {
             let all: Vec<String> = std::iter::once(first).chain(why).collect();
             all.join("\n")
         })?;
-        Ok(Operation::Install {
-            repository: found.repository.clone(),
-            name: found.name.clone(),
-        })
+        Ok(Operation::install(&found.repository, &found.name))
+    }
+
+    /// Where packages named by a selection can be installed from here: from the
+    /// repositories, from the AUR, and those nothing offers.
+    pub fn locate(&self, names: &[String]) -> Result<(Vec<Target>, Vec<Target>, Vec<String>)> {
+        let manager = self.managers().first();
+        let manager = manager.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
+        let found = manager.search(&Query {
+            terms: Vec::new(),
+            names: names.to_vec(),
+        });
+        let (mut repositories, mut aur, mut missing) = (Vec::new(), Vec::new(), Vec::new());
+        for n in names {
+            let offers = found.found.iter().filter(|f| f.name == *n);
+            let Some(f) = offers.min_by_key(|f| f.repository == "aur") else {
+                missing.push(n.clone());
+                continue;
+            };
+            let target = Target {
+                repository: f.repository.clone(),
+                name: n.clone(),
+            };
+            match f.repository.as_str() {
+                "aur" => aur.push(target),
+                _ => repositories.push(target),
+            }
+        }
+        Ok((repositories, aur, missing))
     }
 
     /// Package to remove for an application, or for a package name.

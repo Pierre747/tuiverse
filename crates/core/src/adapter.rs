@@ -39,13 +39,31 @@ pub trait PackageManager: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Operation {
-    /// Also rebuilds or updates a package of the AUR.
-    Install { repository: String, name: String },
+    /// Also rebuilds or updates packages of the AUR. Never mixes the AUR and
+    /// repositories: they are not installed by the same program.
+    Install { packages: Vec<Target> },
     /// Everything at once: Arch does not support updating a single package of
     /// its repositories.
     Upgrade { aur: bool },
     /// `unneeded`: also the dependencies nothing else needs.
     Remove { name: String, unneeded: bool },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Target {
+    pub repository: String,
+    pub name: String,
+}
+
+impl Operation {
+    pub fn install(repository: &str, name: &str) -> Self {
+        Self::Install {
+            packages: vec![Target {
+                repository: repository.to_owned(),
+                name: name.to_owned(),
+            }],
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

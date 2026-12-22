@@ -1,6 +1,10 @@
 //! State of the interface and reaction to keys. No terminal access.
 
-use std::{cmp::Reverse, collections::HashMap, path::PathBuf};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, HashMap},
+    path::PathBuf,
+};
 
 use nucleo_matcher::{
     Config, Matcher, Utf32Str,
@@ -9,16 +13,16 @@ use nucleo_matcher::{
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan},
-    catalog::Entry,
+    catalog::{Category, Entry},
     model::{AppId, Application, Confidence, Interface, Repository},
-    store::{Announced, Launch, Updates, Upstream},
+    store::{Announced, AppChoices, Launch, Profile, Updates, Upstream, collection_names},
 };
 
-use super::input::Input;
+use super::{input::Input, keys::Keymap};
 use crate::{
     engine::{Engine, Hit},
     lang::{Lang, Text, category, pair, t},
-    launch::{Request, split_args},
+    launch::Request,
     report,
 };
 
@@ -127,18 +131,30 @@ pub struct Form {
     pub id: AppId,
     pub programs: Vec<PathBuf>,
     pub program: usize,
+    pub profiles: Vec<Profile>,
+    /// 0: none, else index in `profiles` plus one.
+    pub profile: usize,
     pub args: Input,
     pub dir: Input,
-    /// 0: program, 1: arguments, 2: directory.
+    pub env: Input,
+    /// Name to save the profile under.
+    pub name: Input,
+    /// Profile, program, arguments, directory, variables, name.
     pub field: usize,
+    /// Or good news about a profile.
     pub error: Option<Text>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Popup {
-    Help,
+    /// First line shown.
+    Help(u16),
     Classify(AppId, usize),
     Launch(Form),
+    /// Text of a note, or names of collections.
+    Edit(AppId, Edited, Input),
+    /// Label and value.
+    Dashboard(Vec<(String, String)>),
     /// `None`: which package is not known yet.
     Preparing(Option<Operation>),
     /// First line shown.
@@ -154,10 +170,34 @@ pub const TYPES: [Option<Interface>; 5] = [
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edited {
+    Note,
+    Collections,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
     Favorite(bool),
     Hidden(bool),
     Interface(Option<Interface>),
+    Note(String),
+    Collections(BTreeSet<String>),
+    SaveProfile(Profile),
+    DeleteProfile(String),
+}
+
+impl Change {
+    pub fn apply(&self, c: &mut AppChoices) {
+        match self {
+            Self::Favorite(on) => c.favorite = *on,
+            Self::Hidden(on) => c.hidden = *on,
+            Self::Interface(i) => c.interface = *i,
+            Self::Note(text) => c.note.clone_from(text),
+            Self::Collections(names) => c.collections.clone_from(names),
+            Self::SaveProfile(p) => c.save_profile(p.clone()),
+            Self::DeleteProfile(name) => c.profiles.retain(|p| p.name != *name),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,6 +211,7 @@ pub enum Action {
     /// Asks the repositories, on the network.
     Search(String),
     CheckUpdates,
+    Dashboard,
     Plan(Operation),
     /// Prepares the installation of an application of the catalog.
     PlanEntry(String),
@@ -184,6 +225,7 @@ pub struct Listed {
     pub id: String,
     pub name: String,
     pub category: &'static str,
+    pub symbol: Category,
     pub description: String,
     /// Shown when it is not installed.
     pub fields: Vec<(String, String)>,
@@ -224,6 +266,9 @@ pub struct State {
     /// A project was asked for its version.
     pub asking: bool,
     pub updates: Updates,
+    /// What the user chose, by application id.
+    pub choices: BTreeMap<String, AppChoices>,
+    pub keys: Keymap,
     pub online: Online,
     pub catalog: Vec<Listed>,
     /// Indexes in `catalog`, in display order.
@@ -253,6 +298,8 @@ impl State {
             checking: false,
             asking: false,
             updates,
+            choices: BTreeMap::new(),
+            keys: Keymap::default(),
             online: Online::default(),
             catalog: Vec::new(),
             listed: Vec::new(),
@@ -266,6 +313,7 @@ impl State {
             id: e.id.clone(),
             name: e.name.clone(),
             category: category(engine.lang, e.categories[0]),
+            symbol: e.categories[0],
             description: engine.entry_description(e).to_owned(),
             fields: report::entry(engine, e, None).0,
             names: e.commands.clone(),
@@ -378,6 +426,7 @@ impl State {
 
     /// A choice was saved: show it without waiting for a scan.
     pub fn apply(&mut self, id: &AppId, change: Change) {
+        change.apply(self.choices.entry(id.to_string()).or_default());
         if let Some(i) = self.items.iter_mut().find(|i| i.app.id == *id) {
             match change {
                 Change::Favorite(on) => i.app.favorite = on,
@@ -386,7 +435,7 @@ impl State {
                     i.app.classification.interface = interface;
                     i.app.classification.confidence = Confidence::Manual;
                 }
-                Change::Interface(None) => {}
+                _ => {}
             }
         }
         self.refresh(Some(id.clone()));
@@ -412,6 +461,7 @@ impl State {
                     input.paste(text);
                 }
             }
+            Some(Popup::Edit(_, _, input)) => input.paste(text),
             None if self.searching && self.filter == Filter::Online => {
                 self.online.query.paste(text);
             }
@@ -441,7 +491,13 @@ impl State {
         }
     }
 
-    fn list_key(&mut self, key: KeyEvent) -> Action {
+    fn list_key(&mut self, mut key: KeyEvent) -> Action {
+        if let KeyCode::Char(c) = key.code {
+            match self.keys.command(c) {
+                Some(usual) => key.code = KeyCode::Char(usual),
+                None => return Action::None,
+            }
+        }
         if key
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
@@ -450,7 +506,7 @@ impl State {
         }
         match key.code {
             KeyCode::Char('q') => return Action::Quit,
-            KeyCode::Char('?') => self.popup = Some(Popup::Help),
+            KeyCode::Char('?') => self.popup = Some(Popup::Help(0)),
             KeyCode::Char('/') => {
                 self.searching = true;
                 self.reading = false;
@@ -501,7 +557,14 @@ impl State {
                     .selected()
                     .map(|i| Popup::Classify(i.app.id.clone(), 0));
             }
-            KeyCode::Char('a') => self.popup = self.selected().map(Form::popup),
+            KeyCode::Char('a') => {
+                self.popup = self
+                    .selected()
+                    .map(|i| Form::popup(i, self.chosen(&i.app.id)));
+            }
+            KeyCode::Char('n') => self.edit(Edited::Note),
+            KeyCode::Char('t') => self.edit(Edited::Collections),
+            KeyCode::Char('D') => return Action::Dashboard,
             KeyCode::Enter if self.filter == Filter::Online => {
                 self.reading = self.count() > 0;
             }
@@ -557,7 +620,33 @@ impl State {
     fn popup_key(&mut self, popup: Popup, key: KeyEvent) -> Action {
         // `self.popup` was emptied: closing is the default.
         match popup {
-            Popup::Help => Action::None,
+            Popup::Dashboard(_) => Action::None,
+            Popup::Help(scroll) => {
+                let scroll = match key.code {
+                    KeyCode::Char('j') | KeyCode::Down => scroll.saturating_add(1),
+                    KeyCode::Char('k') | KeyCode::Up => scroll.saturating_sub(1),
+                    KeyCode::PageDown => scroll.saturating_add(10),
+                    KeyCode::PageUp => scroll.saturating_sub(10),
+                    _ => return Action::None,
+                };
+                self.popup = Some(Popup::Help(scroll));
+                Action::None
+            }
+            Popup::Edit(id, what, mut input) => {
+                match key.code {
+                    KeyCode::Esc => return Action::None,
+                    KeyCode::Enter => {
+                        let change = match what {
+                            Edited::Note => Change::Note(input.0.trim().to_owned()),
+                            Edited::Collections => Change::Collections(collection_names(&input.0)),
+                        };
+                        return Action::Change(id, change);
+                    }
+                    _ => input.key(key),
+                };
+                self.popup = Some(Popup::Edit(id, what, input));
+                Action::None
+            }
             // Other keys wait, so that none answers the question to come.
             Popup::Preparing(operation) => {
                 if key.code != KeyCode::Esc {
@@ -599,12 +688,24 @@ impl State {
                 let n = form.programs.len();
                 match key.code {
                     KeyCode::Esc => return Action::None,
-                    KeyCode::Tab | KeyCode::Down => form.field = (form.field + 1) % 3,
-                    KeyCode::BackTab | KeyCode::Up => form.field = (form.field + 2) % 3,
-                    KeyCode::Right | KeyCode::Char('l') if form.field == 0 => {
+                    KeyCode::Char('s') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        return self.save_profile(form);
+                    }
+                    KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        return self.delete_profile(form);
+                    }
+                    KeyCode::Tab | KeyCode::Down => form.field = (form.field + 1) % Form::FIELDS,
+                    KeyCode::BackTab | KeyCode::Up => {
+                        form.field = (form.field + Form::FIELDS - 1) % Form::FIELDS;
+                    }
+                    KeyCode::Right | KeyCode::Char('l') if form.field == 0 => form.turn(1),
+                    KeyCode::Left | KeyCode::Char('h') if form.field == 0 => {
+                        form.turn(form.profiles.len());
+                    }
+                    KeyCode::Right | KeyCode::Char('l') if form.field == 1 => {
                         form.program = (form.program + 1) % n;
                     }
-                    KeyCode::Left | KeyCode::Char('h') if form.field == 0 => {
+                    KeyCode::Left | KeyCode::Char('h') if form.field == 1 => {
                         form.program = (form.program + n - 1) % n;
                     }
                     KeyCode::Enter => match form.request() {
@@ -621,6 +722,65 @@ impl State {
                 Action::None
             }
         }
+    }
+
+    pub fn chosen(&self, id: &AppId) -> Option<&AppChoices> {
+        self.choices.get(&id.to_string())
+    }
+
+    fn edit(&mut self, what: Edited) {
+        let Some(item) = self.selected() else { return };
+        let id = item.app.id.clone();
+        let old = self.chosen(&id).map(|c| match what {
+            Edited::Note => c.note.clone(),
+            Edited::Collections => {
+                let names: Vec<&str> = c.collections.iter().map(String::as_str).collect();
+                names.join(", ")
+            }
+        });
+        self.popup = Some(Popup::Edit(id, what, Input(old.unwrap_or_default())));
+    }
+
+    /// The form stays open: the profile can be launched right away.
+    fn save_profile(&mut self, mut form: Form) -> Action {
+        let name = form.name.0.trim().to_owned();
+        form.error = match form.request() {
+            _ if name.is_empty() => Some(Text::NameNeeded),
+            Err(e) => Some(e),
+            Ok(_) => None,
+        };
+        if form.error.is_some() {
+            self.popup = Some(Popup::Launch(form));
+            return Action::None;
+        }
+        let profile = Profile {
+            name: name.clone(),
+            args: form.args.0.clone(),
+            dir: form.dir.0.trim().to_owned(),
+            env: form.env.0.clone(),
+        };
+        form.profiles.retain(|p| p.name != name);
+        form.profiles.push(profile.clone());
+        form.profile = form.profiles.len();
+        form.error = Some(Text::ProfileSaved);
+        let id = form.id.clone();
+        self.popup = Some(Popup::Launch(form));
+        Action::Change(id, Change::SaveProfile(profile))
+    }
+
+    fn delete_profile(&mut self, mut form: Form) -> Action {
+        let action = match form.profile.checked_sub(1) {
+            Some(i) => {
+                let gone = form.profiles.remove(i);
+                form.profile = 0;
+                form.name.0.clear();
+                form.error = Some(Text::ProfileDeleted);
+                Action::Change(form.id.clone(), Change::DeleteProfile(gone.name))
+            }
+            None => Action::None,
+        };
+        self.popup = Some(Popup::Launch(form));
+        action
     }
 
     fn prepare(&mut self, operation: Operation) -> Action {
@@ -651,10 +811,8 @@ impl State {
 
     fn install(&mut self) -> Action {
         if let Some(h) = self.selected_hit() {
-            return self.prepare(Operation::Install {
-                repository: h.found.repository.clone(),
-                name: h.found.name.clone(),
-            });
+            let operation = Operation::install(&h.found.repository, &h.found.name);
+            return self.prepare(operation);
         }
         if let (None, Some(l)) = (self.selected(), self.selected_entry()) {
             let id = l.id.clone();
@@ -665,10 +823,8 @@ impl State {
             return Action::None;
         };
         if p.repository == Repository::Foreign && self.updates.has_update(p) {
-            return self.prepare(Operation::Install {
-                repository: "aur".into(),
-                name: p.name.clone(),
-            });
+            let operation = Operation::install("aur", &p.name);
+            return self.prepare(operation);
         }
         self.message = Some(t(self.lang, Text::UpgradeInstead).into());
         Action::None
@@ -703,14 +859,10 @@ impl State {
         };
         if !item.app.classification.interface.is_terminal_ui() {
             // The list of all programs also holds `reboot`: never on a single key.
-            self.popup = Some(Form::popup(item));
+            self.popup = Some(Form::popup(item, self.chosen(&item.app.id)));
             return Action::None;
         }
-        let request = Request {
-            program: item.app.default_executable.clone(),
-            args: Vec::new(),
-            dir: None,
-        };
+        let request = Request::new(item.app.default_executable.clone());
         Action::Run(item.app.id.clone(), request)
     }
 
@@ -756,8 +908,10 @@ impl State {
             return self.refresh_catalog(id);
         }
         let kept = self.items.iter().enumerate();
+        let (query, wanted) = split_collections(&self.query.0);
+        let query = query.as_str();
         let kept = kept.filter(|(_, i)| self.filter.accepts(i));
-        let query = self.query.0.trim();
+        let kept = kept.filter(|(_, i)| self.is_in(&i.app.id.to_string(), &wanted));
         self.visible = if query.is_empty() {
             let mut v: Vec<usize> = kept.map(|(n, _)| n).collect();
             let sort = match self.filter {
@@ -786,7 +940,11 @@ impl State {
         } else {
             let mut search = Search::new(query);
             let mut scored: Vec<(u32, usize)> = kept
-                .filter_map(|(n, i)| Some((search.score(&i.app.name, &i.names, &i.details)?, n)))
+                .filter_map(|(n, i)| {
+                    let note = self.chosen(&i.app.id).map(|c| c.note.to_lowercase());
+                    let details = format!("{} {}", i.details, note.unwrap_or_default());
+                    Some((search.score(&i.app.name, &i.names, &details)?, n))
+                })
                 .collect();
             scored.sort_by_key(|&(score, n)| (Reverse(score), n));
             scored.into_iter().map(|(_, n)| n).collect()
@@ -800,8 +958,10 @@ impl State {
     }
 
     fn refresh_catalog(&mut self, id: Option<AppId>) {
-        let query = self.query.0.trim();
+        let (query, wanted) = split_collections(&self.query.0);
+        let query = query.as_str();
         let all = self.catalog.iter().enumerate();
+        let all = all.filter(|(_, l)| self.is_in(&l.id, &wanted));
         self.listed = if query.is_empty() {
             let mut v: Vec<usize> = all.map(|(n, _)| n).collect();
             if self.sort == Sort::Category {
@@ -822,6 +982,18 @@ impl State {
         };
         let found = id.map(place);
         self.settle(found);
+    }
+
+    /// Whether an application is in a collection starting like each of `wanted`.
+    fn is_in(&self, id: &str, wanted: &[String]) -> bool {
+        wanted.iter().all(|w| {
+            let mut names = self
+                .choices
+                .get(id)
+                .into_iter()
+                .flat_map(|c| &c.collections);
+            names.any(|n| n.to_lowercase().starts_with(w.as_str()))
+        })
     }
 
     /// Cursor after the list changed: where the selection went, if there was
@@ -889,6 +1061,14 @@ impl Item {
     }
 }
 
+/// `#work git`: the text to search, then the collections.
+fn split_collections(query: &str) -> (String, Vec<String>) {
+    let (tags, words): (Vec<&str>, Vec<&str>) =
+        query.split_whitespace().partition(|w| w.starts_with('#'));
+    let tags = tags.iter().map(|t| t[1..].to_lowercase()).collect();
+    (words.join(" "), tags)
+}
+
 struct Search {
     matcher: Matcher,
     pattern: Pattern,
@@ -932,7 +1112,9 @@ impl Search {
 }
 
 impl Form {
-    fn popup(item: &Item) -> Popup {
+    pub const FIELDS: usize = 6;
+
+    fn popup(item: &Item, choices: Option<&AppChoices>) -> Popup {
         let mut programs = vec![item.app.default_executable.clone()];
         for e in item.app.executables() {
             if !programs.contains(&e.path) {
@@ -944,38 +1126,42 @@ impl Form {
             id: item.app.id.clone(),
             programs,
             program: 0,
+            profiles: choices.map(|c| c.profiles.clone()).unwrap_or_default(),
+            profile: 0,
             args: Input::default(),
             dir: Input(dir.to_string_lossy().into_owned()),
-            field: 1,
+            env: Input::default(),
+            name: Input::default(),
+            field: 2,
             error: None,
         })
     }
 
-    fn input(&mut self) -> Option<&mut Input> {
+    /// Shows another profile. The first position is "none", and leaves the
+    /// fields as they are.
+    fn turn(&mut self, by: usize) {
+        self.profile = (self.profile + by) % (self.profiles.len() + 1);
+        if let Some(p) = self.profile.checked_sub(1).map(|i| &self.profiles[i]) {
+            self.args.0.clone_from(&p.args);
+            self.dir.0.clone_from(&p.dir);
+            self.env.0.clone_from(&p.env);
+            self.name.0.clone_from(&p.name);
+        }
+    }
+
+    pub fn input(&mut self) -> Option<&mut Input> {
         match self.field {
-            1 => Some(&mut self.args),
-            2 => Some(&mut self.dir),
+            2 => Some(&mut self.args),
+            3 => Some(&mut self.dir),
+            4 => Some(&mut self.env),
+            5 => Some(&mut self.name),
             _ => None,
         }
     }
 
     fn request(&self) -> Result<Request, Text> {
-        let args = split_args(&self.args.0).ok_or(Text::UnclosedQuote)?;
-        let dir = self.dir.0.trim();
-        let home = std::env::home_dir().unwrap_or_default();
-        let dir = match dir.strip_prefix('~') {
-            Some("") => home,
-            Some(rest) if rest.starts_with('/') => home.join(&rest[1..]),
-            _ => PathBuf::from(dir),
-        };
-        if !dir.is_dir() {
-            return Err(Text::NotDirectory);
-        }
-        Ok(Request {
-            program: self.programs[self.program].clone(),
-            args,
-            dir: Some(dir),
-        })
+        let program = self.programs[self.program].clone();
+        Request::new(program).with(&self.args.0, &self.dir.0, &self.env.0)
     }
 }
 
@@ -1070,6 +1256,7 @@ pub mod tests {
                 id: id.into(),
                 name: id.into(),
                 category,
+                symbol: Category::Other,
                 description: "Texte".into(),
                 fields: vec![("Site".into(), "https://example.org".into())],
                 names: vec![],
@@ -1270,7 +1457,7 @@ pub mod tests {
             panic!()
         };
         assert_eq!(
-            (id.to_string().as_str(), change),
+            (id.to_string().as_str(), change.clone()),
             ("gitui", Change::Hidden(true))
         );
         s.apply(&id, change);

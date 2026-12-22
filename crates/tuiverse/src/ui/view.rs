@@ -1,90 +1,34 @@
 //! Drawing. Reads the state, and only writes sizes and scroll limits back.
 
-use std::env;
-
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Style,
     text::{Line, Span},
     widgets::{Block, Clear, Paragraph},
 };
 use tuiverse_core::{
     adapter::{Checked, Operation},
+    catalog::Category,
     model::{AppId, Confidence, Interface},
-    store::{Colors, Updates},
+    store::{AppChoices, Updates},
     text::printable,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use super::state::{Filter, Form, Item, Listed, Popup, Sort, State, TYPES};
+use super::{
+    keys::Keymap,
+    state::{Edited, Filter, Form, Item, Listed, Popup, Sort, State, TYPES},
+    theme::Theme,
+};
 use crate::{
     engine::Hit,
-    lang::{Lang, Text, confidence, evidence, interface, pair, t},
+    lang::{Lang, Text, category, confidence, evidence, interface, pair, t},
     report,
 };
 
 /// From this width, list and details are side by side.
 const WIDE: u16 = 100;
-
-pub struct Theme {
-    base: Style,
-    accent: Style,
-    dim: Style,
-    good: Style,
-    warn: Style,
-    selected: Style,
-    star: &'static str,
-    up: &'static str,
-}
-
-impl Theme {
-    pub fn new(colors: Colors) -> Self {
-        // https://no-color.org
-        let none = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
-        let mut theme = Self::with(if none { Colors::None } else { colors });
-        if env::var("TERM").is_ok_and(|t| t == "linux") {
-            theme.star = "*";
-            theme.up = "^";
-        }
-        theme
-    }
-
-    fn with(colors: Colors) -> Self {
-        // Palette of 256 colors: works nearly everywhere, unlike 24-bit colors.
-        let base = match colors {
-            Colors::Dark => Style::new().fg(Color::Indexed(252)).bg(Color::Indexed(234)),
-            _ => Style::new(),
-        };
-        let (star, up) = ("★", "↑");
-        if colors == Colors::None {
-            return Self {
-                base,
-                accent: Style::new().bold(),
-                dim: Style::new(),
-                good: Style::new(),
-                warn: Style::new().bold(),
-                selected: Style::new().add_modifier(Modifier::REVERSED),
-                star,
-                up,
-            };
-        }
-        let fg = |n| Style::new().fg(Color::Indexed(n));
-        Self {
-            base,
-            accent: fg(141),
-            dim: fg(246),
-            good: fg(114),
-            warn: fg(215),
-            selected: Style::new()
-                .fg(Color::Indexed(231))
-                .bg(Color::Indexed(60))
-                .bold(),
-            star,
-            up,
-        }
-    }
-}
 
 pub fn draw(f: &mut Frame, s: &mut State, th: &Theme) {
     let area = f.area();
@@ -124,7 +68,48 @@ pub fn draw(f: &mut Frame, s: &mut State, th: &Theme) {
     }
     f.render_widget(footer_line(s, th), footer);
     match &s.popup {
-        Some(Popup::Help) => draw_help(f, s.lang, th),
+        Some(Popup::Help(_)) => draw_help(f, s, th),
+        Some(Popup::Edit(id, what, input)) => {
+            let name = s.items.iter().find(|i| i.app.id == *id);
+            let name = name.map_or(String::new(), |i| i.app.name.clone());
+            let label = match what {
+                Edited::Note => Text::Note,
+                Edited::Collections => Text::Collections,
+            };
+            let title = printable(&pair(s.lang, t(s.lang, label), name));
+            let width = 76.min(area.width);
+            let room = (width as usize).saturating_sub(5);
+            let shown = tail(&printable(&input.0), room);
+            let x = shown.width() as u16;
+            let mut lines = vec![Line::raw(shown)];
+            if *what == Edited::Collections {
+                let mut known: Vec<&str> = s
+                    .choices
+                    .values()
+                    .flat_map(|c| c.collections.iter().map(String::as_str))
+                    .collect();
+                known.sort_unstable();
+                known.dedup();
+                let known = printable(&known.join(", "));
+                lines.push(Line::raw(""));
+                let known = wrap(&known, room).into_iter().take(4);
+                lines.extend(known.map(|l| Line::styled(l, th.dim)));
+            }
+            let inside = popup(f, th, &title, lines, width);
+            f.set_cursor_position(((inside.x + x).min(area.right() - 1), inside.y));
+        }
+        Some(Popup::Dashboard(all)) => {
+            let label = all.iter().map(|(k, _)| k.width()).max().unwrap_or(0) + 2;
+            let width = 76.min(area.width);
+            let room = (width as usize).saturating_sub(label + 4);
+            let lines = all.iter().map(|(k, v)| {
+                Line::from(vec![
+                    Span::styled(fit(k, label), th.accent),
+                    Span::raw(fit(&printable(v), room)),
+                ])
+            });
+            popup(f, th, t(s.lang, Text::Dashboard), lines.collect(), width);
+        }
         Some(Popup::Classify(_, i)) => {
             let lines = TYPES.iter().enumerate().map(|(n, k)| {
                 let label = k.map_or(t(s.lang, Text::Automatic), |k| interface(s.lang, k));
@@ -293,16 +278,19 @@ fn row(lang: Lang, i: &Item, selected: bool, th: &Theme, width: usize) -> Line<'
         " "
     };
     let name = (width / 3).clamp(12, 24);
+    let category = i.app.categories.first();
+    let icon = th.icon(category.and_then(|c| Category::from_key(c)));
+    let mut used = 3 + icon.width() + name + 10;
     let mut spans = vec![
         Span::styled(star, plain(th.warn)),
         Span::styled(format!("{up} "), plain(th.good)),
+        Span::styled(icon, plain(th.accent)),
         Span::raw(fit(&printable(&i.app.name), name)),
         Span::styled(
             format!(" {}", fit(interface(lang, c.interface), 9)),
             plain(th.accent),
         ),
     ];
-    let mut used = 3 + name + 10;
     // The description says more; the details show both.
     if width >= used + 40 {
         let style = match c.confidence {
@@ -366,8 +354,13 @@ fn listed_row(
 ) -> Line<'static> {
     let plain = |style: Style| if selected { Style::new() } else { style };
     let name = (width / 3).clamp(12, 24);
-    let mut spans = vec![Span::raw(format!("   {}", fit(&l.name, name)))];
-    let mut used = 3 + name;
+    let icon = th.icon(Some(l.symbol));
+    let mut used = 3 + icon.width() + name;
+    let mut spans = vec![
+        Span::raw("   "),
+        Span::styled(icon, plain(th.accent)),
+        Span::raw(fit(&l.name, name)),
+    ];
     if width >= 50 {
         let label = format!(" {}", fit(l.category, 17));
         used += label.width();
@@ -402,6 +395,7 @@ fn listed_details(s: &State, l: &Listed, th: &Theme, width: usize) -> Vec<Line<'
     out.extend(fields);
     out.push((String::new(), Style::new()));
     for (key, text) in [("i", Text::KeyInstallShort), ("U", Text::KeyUpstream)] {
+        let key = s.keys.label(key);
         out.push((format!("{key} {}", t(s.lang, text)), th.accent));
     }
     lines(out, width)
@@ -416,7 +410,7 @@ fn lines(all: Vec<(String, Style)>, width: usize) -> Vec<Line<'static>> {
         .collect()
 }
 
-fn hit_details(lang: Lang, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'static>> {
+fn hit_details(lang: Lang, keys: &Keymap, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'static>> {
     let l = |k| t(lang, k);
     let f = &h.found;
     let kind = match h.application {
@@ -446,7 +440,8 @@ fn hit_details(lang: Lang, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'stati
     }
     if f.installed.is_none() {
         out.push((String::new(), Style::new()));
-        out.push((format!("i {}", l(Text::KeyInstallShort)), th.accent));
+        let key = keys.label("i");
+        out.push((format!("{key} {}", l(Text::KeyInstallShort)), th.accent));
     }
     lines(out, width)
 }
@@ -454,8 +449,8 @@ fn hit_details(lang: Lang, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'stati
 fn draw_details(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
     let width = area.width as usize;
     let mut lines = match (s.selected_hit(), s.selected(), s.selected_entry()) {
-        (Some(hit), ..) => hit_details(s.lang, hit, th, width),
-        (_, Some(item), _) => details(s.lang, item, &s.updates, th, width),
+        (Some(hit), ..) => hit_details(s.lang, &s.keys, hit, th, width),
+        (_, Some(item), _) => details(s.lang, item, s.chosen(&item.app.id), &s.updates, th, width),
         (.., Some(l)) => listed_details(s, l, th, width),
         _ => return,
     };
@@ -475,6 +470,7 @@ fn draw_details(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
 fn details(
     lang: Lang,
     i: &Item,
+    choices: Option<&AppChoices>,
     updates: &Updates,
     th: &Theme,
     width: usize,
@@ -491,6 +487,19 @@ fn details(
         );
     };
     text(&i.description, Style::new());
+    if let Some(c) = choices {
+        let names: Vec<&str> = c.collections.iter().map(String::as_str).collect();
+        let profiles: Vec<&str> = c.profiles.iter().map(|p| p.name.as_str()).collect();
+        for (label, value) in [
+            (Text::Note, c.note.clone()),
+            (Text::Collections, names.join(", ")),
+            (Text::Profiles, profiles.join(", ")),
+        ] {
+            if !value.is_empty() {
+                text(&pair(lang, l(label), value), th.accent);
+            }
+        }
+    }
     text("", Style::new());
     let kind = format!(
         "{} ({})",
@@ -508,8 +517,13 @@ fn details(
         );
     }
     if !a.categories.is_empty() {
+        let name = |k: &'_ String| match Category::from_key(k) {
+            Some(c) => category(lang, c).to_owned(),
+            None => k.clone(),
+        };
+        let names: Vec<String> = a.categories.iter().map(name).collect();
         text(
-            &pair(lang, l(Text::Categories), a.categories.join(", ")),
+            &pair(lang, l(Text::Categories), names.join(", ")),
             Style::new(),
         );
     }
@@ -579,12 +593,16 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
         return Line::styled(printable(m), th.warn);
     }
     let hints: &[(&str, Text)] = match (&s.popup, s.searching, s.reading) {
-        (Some(Popup::Launch(_)), ..) => &[
+        (Some(Popup::Launch(form)), ..) => &[
             ("Enter", Text::KeyLaunch),
             ("Tab", Text::KeyNextField),
             ("Esc", Text::KeyBack),
-        ],
-        (Some(Popup::Help), ..) => &[("Esc", Text::KeyBack)],
+            ("Ctrl-S", Text::KeySaveProfile),
+            ("Ctrl-D", Text::KeyDeleteProfile),
+        ][..if form.profile > 0 { 5 } else { 4 }],
+        (Some(Popup::Edit(..)), ..) => &[("Enter", Text::KeySave), ("Esc", Text::KeyBack)],
+        (Some(Popup::Help(_)), ..) => &[("j k", Text::KeyMove), ("Esc", Text::KeyBack)],
+        (Some(Popup::Dashboard(_)), ..) => &[("Esc", Text::KeyBack)],
         (Some(Popup::Preparing(_)), ..) => &[("Esc", Text::KeyCancel)],
         (Some(Popup::Confirm(plan, _)), ..) => &[
             ("y", Text::KeyConfirm),
@@ -635,9 +653,14 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
             ("q", Text::KeyQuit),
         ],
     };
+    // Keys inside popups never change.
+    let shown = |key: &'static str| match s.popup {
+        Some(_) => key_name(s.lang, key).to_owned(),
+        None => s.keys.label(key_name(s.lang, key)),
+    };
     let spans = hints.iter().flat_map(|(key, text)| {
         [
-            Span::styled(key_name(s.lang, key), th.accent),
+            Span::styled(shown(key), th.accent),
             Span::styled(format!(" {}  ", t(s.lang, *text)), th.dim),
         ]
     });
@@ -653,7 +676,11 @@ fn key_name(lang: Lang, key: &'static str) -> &'static str {
     }
 }
 
-fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
+fn draw_help(f: &mut Frame, s: &mut State, th: &Theme) {
+    let lang = s.lang;
+    let Some(Popup::Help(scroll)) = &mut s.popup else {
+        return;
+    };
     let keys = [
         ("Enter", Text::KeyLaunch),
         ("a", Text::KeyLaunchWith),
@@ -673,17 +700,29 @@ fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
         ("u", Text::KeyUpgrade),
         ("d", Text::KeyRemove),
         ("U", Text::KeyUpstream),
+        ("n", Text::KeyNote),
+        ("t", Text::KeyCollections),
+        ("D", Text::Dashboard),
         ("Ctrl-Z", Text::KeySuspend),
         ("Esc", Text::KeyBack),
         ("q", Text::KeyQuit),
     ];
     let lines = keys.into_iter().map(|(key, text)| {
         Line::from(vec![
-            Span::styled(fit(key_name(lang, key), 11), th.accent),
+            Span::styled(fit(&s.keys.label(key_name(lang, key)), 11), th.accent),
             t(lang, text).into(),
         ])
     });
-    popup(f, th, t(lang, Text::KeyHelp), lines.collect(), 72);
+    // The footer keeps the keys.
+    let height = f.area().height.saturating_sub(4);
+    let total = lines.len() as u16;
+    *scroll = (*scroll).min(total.saturating_sub(height));
+    let mut title = t(lang, Text::KeyHelp).to_owned();
+    if total > height {
+        title = format!("{title}  {}/{total} ↓", (*scroll + height).min(total));
+    }
+    let lines = lines.skip(*scroll as usize).take(height as usize);
+    popup(f, th, &title, lines.collect(), 76);
 }
 
 fn draw_plan(f: &mut Frame, s: &mut State, th: &Theme) {
@@ -716,10 +755,21 @@ fn draw_form(f: &mut Frame, lang: Lang, th: &Theme, form: &Form) {
         1 => program,
         n => format!("{program}  ‹{}/{n}›", form.program + 1),
     };
+    let profile = match form.profile.checked_sub(1) {
+        Some(n) => &form.profiles[n].name,
+        None => t(lang, Text::NoProfile),
+    };
+    let profile = match form.profiles.len() {
+        0 => profile.to_owned(),
+        n => format!("{}  ‹{}/{n}›", printable(profile), form.profile),
+    };
     let fields = [
+        (Text::Profile, profile),
         (Text::Program, program),
         (Text::Arguments, printable(&form.args.0)),
         (Text::Directory, printable(&form.dir.0)),
+        (Text::Variables, printable(&form.env.0)),
+        (Text::SaveAs, printable(&form.name.0)),
     ];
     let labels = fields.each_ref().map(|(k, _)| t(lang, *k).width());
     let label = labels.into_iter().max().unwrap_or(0) + 2;
@@ -730,11 +780,11 @@ fn draw_form(f: &mut Frame, lang: Lang, th: &Theme, form: &Form) {
     for (n, (key, value)) in fields.iter().enumerate() {
         let active = n == form.field;
         let shown = tail(value, room);
-        if active && n > 0 {
+        if active && n > 1 {
             cursor = Some((label + shown.width(), n));
         }
         let style = if active { th.accent.bold() } else { th.dim };
-        let value = match active && n == 0 {
+        let value = match active && n <= 1 {
             true => Span::styled(shown, th.selected),
             false => Span::raw(shown),
         };
@@ -838,13 +888,18 @@ fn wrap(s: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use ratatui::{Terminal, backend::TestBackend};
+    use tuiverse_core::store::{Colors, Config, Profile};
 
     use super::super::state::tests::{hit, press, state};
     use super::*;
 
     fn render(s: &mut State, w: u16, h: u16) -> String {
         let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
-        let theme = Theme::with(Colors::None);
+        let config = Config {
+            colors: Colors::None,
+            ..Config::default()
+        };
+        let theme = Theme::with(Lang::En, &config).unwrap();
         term.draw(|f| draw(f, s, &theme)).unwrap();
         term.backend().to_string()
     }
@@ -902,6 +957,8 @@ mod tests {
             "?",
             "c",
             "a",
+            "n",
+            "t",
             "/gi",
             "l",
             "/zzz",
@@ -924,18 +981,49 @@ mod tests {
     }
 
     #[test]
-    fn help_fits_in_eighty_by_twenty_four() {
+    fn help_shows_every_key() {
         for lang in [Lang::Fr, Lang::En] {
             let mut s = state();
             s.lang = lang;
             press(&mut s, "?");
+            assert!(render(&mut s, 80, 24).contains(t(lang, Text::KeyLaunchWith)));
+            press(&mut s, "jjjjjjjjjjjj");
             let out = render(&mut s, 80, 24);
             assert!(
                 out.contains("Ctrl-Z") && out.contains(t(lang, Text::KeyQuit)),
                 "{out}"
             );
-            assert!(out.contains(t(lang, Text::KeyLaunchWith)), "{out}");
         }
+    }
+
+    #[test]
+    fn chosen_keys_are_shown_and_obeyed() {
+        let mut s = state();
+        let config = [("help".to_owned(), 'H'), ("quit".to_owned(), 'Q')].into();
+        s.keys = Keymap::new(Lang::Fr, &config).unwrap();
+        let out = render(&mut s, 80, 24);
+        assert!(out.contains("H aide") && out.contains("Q quitter"), "{out}");
+        press(&mut s, "?");
+        assert!(s.popup.is_none());
+        press(&mut s, "H");
+        assert!(render(&mut s, 80, 24).contains("j k"));
+        assert!(matches!(s.popup, Some(Popup::Help(_))));
+    }
+
+    #[test]
+    fn profile_variables_stay_out_of_the_details() {
+        let mut s = state();
+        let id = s.selected().unwrap().app.id.to_string();
+        let choices = s.choices.entry(id).or_default();
+        choices.note = "à essayer".into();
+        choices.save_profile(Profile {
+            name: "maison".into(),
+            env: "TOKEN=secret".into(),
+            ..Profile::default()
+        });
+        let out = render(&mut s, 150, 30);
+        assert!(out.contains("à essayer") && out.contains("maison"), "{out}");
+        assert!(!out.contains("secret"), "{out}");
     }
 
     #[test]

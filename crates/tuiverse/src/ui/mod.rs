@@ -3,8 +3,11 @@
 //! [`state`] decides, without touching the terminal; [`view`] draws. No thread
 //! reads the keyboard: while an application runs, all keys are for it.
 
+mod dashboard;
 mod input;
+mod keys;
 mod state;
+mod theme;
 mod view;
 
 use std::{
@@ -49,11 +52,18 @@ use crate::{
     lang::{Text, pair, t},
     launch::{self, Outcome},
 };
+use keys::Keymap;
 use state::{Action, Change, State};
-use view::Theme;
+use theme::Theme;
 
 /// Shorter than this, output was probably meant to be read.
 const BRIEF: Duration = Duration::from_secs(1);
+
+/// Mistakes in the settings only the interface uses.
+pub fn check_config(engine: &Engine) -> Result<()> {
+    Theme::new(engine.lang, &engine.config)?;
+    Keymap::new(engine.lang, &engine.config.keys).map(|_| ())
+}
 
 pub fn run(engine: Engine) -> Result<()> {
     let library = Library::load(&engine.dirs).map_err(|e| e.to_string())?;
@@ -63,6 +73,9 @@ pub fn run(engine: Engine) -> Result<()> {
         History::load(&engine.dirs),
         Updates::load(&engine.dirs),
     );
+    state.keys = Keymap::new(engine.lang, &engine.config.keys)?;
+    let theme = Theme::new(engine.lang, &engine.config)?;
+    state.choices.clone_from(&library.apps);
     state.set_catalog(&engine);
     if let Some(snapshot) = Snapshot::load(&engine.dirs) {
         let mut apps = snapshot.applications;
@@ -76,7 +89,6 @@ pub fn run(engine: Engine) -> Result<()> {
     let error = |e: io::Error| e.to_string();
     let signals = Signals::register().map_err(error)?;
     watch_window(signals.stop.clone());
-    let theme = Theme::new(engine.colors);
     let mut screen = Screen::enter().map_err(error)?;
     event_loop(&engine, &mut state, &theme, &signals, &mut screen).map_err(error)
 }
@@ -193,6 +205,10 @@ fn event_loop(
                     state.checking = true;
                 }
             }
+            Action::Dashboard => {
+                let lines = dashboard::lines(engine, state);
+                state.popup = Some(state::Popup::Dashboard(lines));
+            }
             // An earlier plan still being prepared is forgotten.
             Action::Plan(operation) => {
                 plan = Some(start(engine, move |e| e.plan(&operation)));
@@ -227,16 +243,12 @@ fn event_loop(
                 state.scanning = true;
             }
             Action::Change(id, change) => {
-                let saved = engine.choose(&id, |c| match change {
-                    Change::Favorite(on) => c.favorite = on,
-                    Change::Hidden(on) => c.hidden = on,
-                    Change::Interface(i) => c.interface = i,
-                });
-                match saved {
+                let rescan = matches!(change, Change::Interface(_));
+                match engine.choose(&id, |c| change.apply(c)) {
                     Ok(()) => state.apply(&id, change),
                     Err(e) => state.message = Some(e),
                 }
-                if matches!(change, Change::Interface(_)) {
+                if rescan {
                     // Only a scan knows what `automatic` gives. One already
                     // running may have read the old choice: replace it.
                     scan = Some(start(engine, scan_all));

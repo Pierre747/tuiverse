@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Launch profiles: arguments, directory and environment variables, saved from the launch form (`a`, then Ctrl-S) and used with `launch --profile`. Their content never appears in logs, exports or JSON.
+- Notes (`n`, `note`) and collections (`t`, `tag`, `untag`), found with `/` and `/#name`.
+- `export` writes the list of installed applications; `import` installs what is missing on another machine, after confirmation.
+- Themes `light` and `contrast`, and your own colors in `[theme]`.
+- Your own keys in `[keys]`; two commands on one key are refused.
+- Optional symbol of the category in lists: `icons = "unicode"` or `"nerd"`.
+- Dashboard: `D`.
+- Changed: in `--dry-run --json`, an installation now has a list of `packages`.
+- An older version refuses to open `library.toml` once it holds notes, collections or profiles, rather than lose them.
+
 ## 0.3.0 (unreleased)
 
 - Catalog view and `catalog`: every application of the catalog, installed or not, with its category. `i` installs it.

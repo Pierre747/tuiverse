@@ -50,6 +50,7 @@ pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
     let mut issues: Vec<String> = path_issues
         .map(|(p, k)| format!("\"{}\": {}", p.display(), l(k)))
         .collect();
+    issues.extend(crate::ui::check_config(app).err());
     issues.extend(
         inventory
             .failures

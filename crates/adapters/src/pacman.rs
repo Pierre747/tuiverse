@@ -17,7 +17,7 @@ use rustix::{
 use tuiverse_core::{
     adapter::{
         AdapterError, AdapterWarning, Checked, Found, Notice, Operation, Ownership, PackageChange,
-        PackageManager, Plan, PlanError, PlanNote, Query, Search, UpdateCheck,
+        PackageManager, Plan, PlanError, PlanNote, Query, Search, Target, UpdateCheck,
     },
     model::{ManagerId, Package, Repository},
     store::AurHelper,
@@ -159,77 +159,90 @@ impl Pacman {
             .count()
     }
 
-    fn plan_install(&self, repository: &str, name: &str) -> Result<Plan, PlanError> {
-        for part in [repository, name] {
+    fn plan_install(&self, packages: &[Target]) -> Result<Plan, PlanError> {
+        for part in packages.iter().flat_map(|t| [&t.repository, &t.name]) {
             if !valid_name(part) {
-                return Err(PlanError::InvalidName(part.to_owned()));
+                return Err(PlanError::InvalidName(part.clone()));
             }
         }
+        let is_aur = |t: &Target| t.repository == AUR;
+        if packages.iter().any(is_aur) {
+            if let Some(t) = packages.iter().find(|t| !is_aur(t)) {
+                let mixed = format!("{}/{}", t.repository, t.name);
+                return Err(PlanError::InvalidName(mixed));
+            }
+            return self.plan_build(packages);
+        }
+        // Installing one again could bring a newer version alone.
         let installed = self.installed();
-        let already = |version: &String| PlanError::AlreadyInstalled {
-            name: name.to_owned(),
-            version: version.clone(),
-        };
-        let operation = Operation::Install {
-            repository: repository.to_owned(),
-            name: name.to_owned(),
-        };
-        let target = format!("{repository}/{name}");
-        let pending = self.pending();
-        if repository == AUR {
-            let aur = self.aur.as_ref().ok_or(PlanError::NoAurHelper)?;
-            if geteuid().is_root() {
-                return Err(PlanError::AurAsRoot);
-            }
-            let found = aur.named(&self.id(), &[name.to_owned()]);
-            let found = found.map_err(PlanError::Refused)?.into_iter().next();
-            let found = found.ok_or_else(|| PlanError::Refused(format!("{target}: not found")))?;
-            let from = installed.get(name);
-            if let Some(v) = from.filter(|v| **v == found.version && !follows_a_repository(name)) {
-                return Err(already(v));
-            }
-            let mut notes = vec![PlanNote::BuiltFromAur {
-                tool: aur.name.to_owned(),
-            }];
-            if pending > 0 {
-                notes.push(PlanNote::PendingUpdates(pending));
-            }
-            return Ok(Plan {
-                operation,
-                alternative: None,
-                command: words(&[aur.program.as_os_str()], &["-S", "--", &target]),
-                changes: vec![PackageChange {
-                    name: name.to_owned(),
-                    repository: Some(AUR.into()),
-                    from: from.cloned(),
-                    to: Some(found.version),
-                }],
-                notes,
-            });
-        }
-        // Installing it again could bring a newer version alone.
-        if let Some(v) = installed.get(name) {
-            return Err(already(v));
-        }
-        let alone = match pending {
-            0 => self.preview(&self.db, &["-S", "--", &target]),
+        let missing = wanted(packages, |t| installed.get(&t.name).cloned())?;
+        let targets = targets(&missing);
+        let alone = match self.pending() {
+            0 => self.preview(&self.db, &with_targets(&["-S", "--"], &targets)),
             _ => Err(String::new()),
         };
         let (action, found, notes) = match alone {
             Ok(found) => ("-S", found, Vec::new()),
-            // Either updates wait, or the package is too recent for our databases.
+            // Either updates wait, or a package is too recent for our databases.
             Err(_) => {
                 let found = self
-                    .preview(self.best_db(), &["-Su", "--", &target])
+                    .preview(self.best_db(), &with_targets(&["-Su", "--"], &targets))
                     .map_err(PlanError::Refused)?;
                 ("-Syu", found, vec![PlanNote::WithFullUpgrade])
             }
         };
+        let args = with_targets(&[action, "--"], &targets);
         Ok(Plan {
-            operation,
+            operation: Operation::Install { packages: missing },
             alternative: None,
-            command: words(&self.privileged()?, &[action, "--", &target]),
+            command: words(&self.privileged()?, &args),
             changes: changes(found, &installed),
+            notes,
+        })
+    }
+
+    fn plan_build(&self, packages: &[Target]) -> Result<Plan, PlanError> {
+        let aur = self.aur.as_ref().ok_or(PlanError::NoAurHelper)?;
+        if geteuid().is_root() {
+            return Err(PlanError::AurAsRoot);
+        }
+        let names: Vec<String> = packages.iter().map(|t| t.name.clone()).collect();
+        let found = aur.named(&self.id(), &names).map_err(PlanError::Refused)?;
+        let found: HashMap<&str, &str> = found
+            .iter()
+            .map(|f| (f.name.as_str(), f.version.as_str()))
+            .collect();
+        if let Some(n) = names.iter().find(|n| !found.contains_key(n.as_str())) {
+            return Err(PlanError::Refused(format!("{AUR}/{n}: not found")));
+        }
+        let installed = self.installed();
+        let missing = wanted(packages, |t| {
+            let v = installed.get(&t.name)?;
+            let current = found[t.name.as_str()] == v && !follows_a_repository(&t.name);
+            current.then(|| v.clone())
+        })?;
+        let mut notes = vec![PlanNote::BuiltFromAur {
+            tool: aur.name.to_owned(),
+        }];
+        match self.pending() {
+            0 => {}
+            n => notes.push(PlanNote::PendingUpdates(n)),
+        }
+        let targets = targets(&missing);
+        let args = with_targets(&["-S", "--"], &targets);
+        Ok(Plan {
+            alternative: None,
+            command: words(&[aur.program.as_os_str()], &args),
+            changes: missing
+                .iter()
+                .map(|t| PackageChange {
+                    name: t.name.clone(),
+                    repository: Some(AUR.into()),
+                    from: installed.get(&t.name).cloned(),
+                    to: Some(found[t.name.as_str()].to_owned()),
+                })
+                .collect(),
+            operation: Operation::Install { packages: missing },
             notes,
         })
     }
@@ -505,7 +518,7 @@ impl PackageManager for Pacman {
             return Err(PlanError::Locked(lock));
         }
         match operation {
-            Operation::Install { repository, name } => self.plan_install(repository, name),
+            Operation::Install { packages } => self.plan_install(packages),
             Operation::Upgrade { aur } => self.plan_upgrade(*aur),
             Operation::Remove { name, unneeded } => self.plan_remove(name, *unneeded),
         }
@@ -513,6 +526,35 @@ impl PackageManager for Pacman {
 }
 
 const AUR: &str = "aur";
+
+/// Packages left to install. `current` is the version that makes one useless.
+fn wanted(
+    packages: &[Target],
+    current: impl Fn(&Target) -> Option<String>,
+) -> Result<Vec<Target>, PlanError> {
+    let missing = packages.iter().filter(|t| current(t).is_none());
+    let missing: Vec<Target> = missing.cloned().collect();
+    match (missing.is_empty(), packages.first()) {
+        (false, _) => Ok(missing),
+        (true, Some(t)) => Err(PlanError::AlreadyInstalled {
+            version: current(t).unwrap_or_default(),
+            name: t.name.clone(),
+        }),
+        (true, None) => Err(PlanError::NothingToDo),
+    }
+}
+
+fn targets(packages: &[Target]) -> Vec<String> {
+    let names = packages
+        .iter()
+        .map(|t| format!("{}/{}", t.repository, t.name));
+    names.collect()
+}
+
+fn with_targets<'a>(args: &[&'a str], targets: &'a [String]) -> Vec<&'a str> {
+    let args = args.iter().copied();
+    args.chain(targets.iter().map(String::as_str)).collect()
+}
 
 /// The mark tells answers apart from anything else pacman prints.
 const PRINT: &str = "tuiverse|%n|%v|%r";
