@@ -29,7 +29,9 @@ Trois noms sont pris, libres le 22 décembre 2026 : `tuiverse`, `tuiverse-core`,
 
 Le 22 décembre 2026, les inscriptions à l'AUR étaient fermées temporairement. La réouverture sera annoncée dans les [actualités d'Arch](https://archlinux.org/news/). Les noms `tuiverse` et `tuiverse-bin` étaient libres.
 
-Les deux recettes de la 1.0.0 sont prêtes dans `packaging/aur/`, sommes de contrôle et `.SRCINFO` compris. Elles ont été construites et installées sous Arch depuis les fichiers publiés.
+Depuis le passage à la 1.0.1, `packaging/aur.sh 1.0.1` est à relancer une fois la version publiée, pour les sommes de contrôle.
+
+Les deux recettes de la 1.0.0 étaient prêtes dans `packaging/aur/`, sommes de contrôle et `.SRCINFO` compris. Elles ont été construites et installées sous Arch depuis les fichiers publiés.
 
 Pour une version suivante, une fois ses fichiers en ligne, sous Arch Linux avec `pacman-contrib` :
 
