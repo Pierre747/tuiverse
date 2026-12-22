@@ -4,7 +4,7 @@ La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décisi
 
 ## État
 
-- La 1.0.0 est publiée sur GitHub depuis le 22 décembre 2026. Le dépôt est public.
+- La 1.0.0 puis la 1.0.1 sont publiées sur GitHub depuis le 22 décembre 2026. Le dépôt est public.
 - Paru et Yay n'ont pas encore été essayés sur une vraie machine. Un essai prudent : `tuiverse updates`, puis `tuiverse install aur/<paquet> --dry-run`.
 
 ## À chaque version
@@ -29,9 +29,7 @@ Trois noms sont pris, libres le 22 décembre 2026 : `tuiverse`, `tuiverse-core`,
 
 Le 22 décembre 2026, les inscriptions à l'AUR étaient fermées temporairement. La réouverture sera annoncée dans les [actualités d'Arch](https://archlinux.org/news/). Les noms `tuiverse` et `tuiverse-bin` étaient libres.
 
-Depuis le passage à la 1.0.1, `packaging/aur.sh 1.0.1` est à relancer une fois la version publiée, pour les sommes de contrôle.
-
-Les deux recettes de la 1.0.0 étaient prêtes dans `packaging/aur/`, sommes de contrôle et `.SRCINFO` compris. Elles ont été construites et installées sous Arch depuis les fichiers publiés.
+Les deux recettes de la 1.0.1 sont prêtes dans `packaging/aur/`, sommes de contrôle et `.SRCINFO` compris. Le workflow les construit et les installe sous Arch à chaque version ; `makepkg --verifysource` confirme les sommes des fichiers publiés.
 
 Pour une version suivante, une fois ses fichiers en ligne, sous Arch Linux avec `pacman-contrib` :
 
@@ -42,7 +40,7 @@ packaging/aur.sh 1.0.1
 Pour envoyer, avec un compte AUR et sa clé SSH, depuis la racine du dépôt :
 
 ```bash
-packaging/aur-push.sh "Version 1.0.0"
+packaging/aur-push.sh "Version 1.0.1"
 ```
 
 Le script montre ce qui change dans chaque paquet et demande avant d'envoyer. Il signe avec l'adresse anonyme de GitHub, car l'historique de l'AUR est public et définitif.
