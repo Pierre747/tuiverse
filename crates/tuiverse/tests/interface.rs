@@ -286,9 +286,14 @@ fn interrupt_is_for_the_application() {
     t.send("/catch\r");
     t.see("UP");
     t.send("\x03");
-    t.see("CAUGHT");
-    // Under or over one second, the interface comes back.
-    t.send("\r");
+    t.wait("caught", || t.alternate() || t.text().contains("CAUGHT"));
+    // After more than one second, it comes back without asking.
+    t.wait("the end", || {
+        t.alternate() || t.text().contains("Press Enter")
+    });
+    if !t.alternate() {
+        t.send("\r");
+    }
     t.ready_again();
     t.send("\x03");
     t.end();
@@ -449,4 +454,21 @@ fn closing_the_window_ends_it() {
         }
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// Whatever package manager the host has, the interface stays usable.
+#[test]
+fn searching_repositories_does_not_block() {
+    let s = Sandbox::new();
+    s.program("alpha", "echo");
+    let mut t = s.open();
+    t.ready();
+    t.send("\t\t\t");
+    t.see("Press / to search");
+    t.send("/no-such-package-anywhere\r");
+    t.see("No match.");
+    t.send("\t");
+    t.see("Nothing launched yet.");
+    t.send("q");
+    t.end();
 }

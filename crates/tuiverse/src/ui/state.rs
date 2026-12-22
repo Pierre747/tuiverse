@@ -8,19 +8,22 @@ use nucleo_matcher::{
 };
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tuiverse_core::{
+    adapter::Checked,
     model::{AppId, Application, Confidence, Interface},
-    store::Launch,
+    store::{Launch, Updates},
 };
 
 use super::input::Input;
 use crate::{
-    engine::Engine,
+    engine::{Engine, Hit},
     lang::{Lang, Text, t},
     launch::{Request, split_args},
 };
 
 pub struct Item {
     pub app: Application,
+    /// Last known answer about the package of the first copy.
+    pub update: Option<Checked>,
     pub description: String,
     /// Commands and packages: fuzzy search, in each one separately.
     names: Vec<String>,
@@ -33,6 +36,9 @@ pub struct Item {
 pub enum Filter {
     Apps,
     Favorites,
+    Updates,
+    /// Not a filter on the inventory: packages found in the repositories.
+    Online,
     Recent,
     Outside,
     Hidden,
@@ -40,9 +46,11 @@ pub enum Filter {
 }
 
 impl Filter {
-    pub const LIST: [Self; 6] = [
+    pub const LIST: [Self; 8] = [
         Self::Apps,
         Self::Favorites,
+        Self::Updates,
+        Self::Online,
         Self::Recent,
         Self::Outside,
         Self::Hidden,
@@ -53,6 +61,8 @@ impl Filter {
         match self {
             Self::Apps => Text::FilterApps,
             Self::Favorites => Text::FilterFavorites,
+            Self::Updates => Text::FilterUpdates,
+            Self::Online => Text::FilterOnline,
             Self::Recent => Text::FilterRecent,
             Self::Outside => Text::FilterOutside,
             Self::Hidden => Text::FilterHidden,
@@ -65,9 +75,11 @@ impl Filter {
         match self {
             Self::Hidden => i.app.hidden,
             Self::All => true,
+            Self::Online => false,
             _ if i.app.hidden => false,
             Self::Apps => terminal,
             Self::Favorites => i.app.favorite,
+            Self::Updates => i.update.as_ref().is_some_and(|c| c.available.is_some()),
             Self::Recent => i.last_launch.is_some(),
             Self::Outside => terminal && !matches!(i.app.id, AppId::Catalog(_)),
         }
@@ -146,6 +158,19 @@ pub enum Action {
     Rescan,
     Change(AppId, Change),
     Run(AppId, Request),
+    /// Asks the repositories, on the network.
+    Search(String),
+    CheckUpdates,
+}
+
+/// Search in the repositories.
+#[derive(Default)]
+pub struct Online {
+    pub query: Input,
+    /// Query that `hits` answers.
+    pub asked: Option<String>,
+    pub hits: Vec<Hit>,
+    pub running: bool,
 }
 
 pub struct State {
@@ -167,12 +192,15 @@ pub struct State {
     pub popup: Option<Popup>,
     pub message: Option<String>,
     pub scanning: bool,
+    pub checking: bool,
+    pub updates: Updates,
+    pub online: Online,
     /// Height of the list, set by the view.
     pub page: usize,
 }
 
 impl State {
-    pub fn new(lang: Lang, history: Vec<Launch>) -> Self {
+    pub fn new(lang: Lang, history: Vec<Launch>, updates: Updates) -> Self {
         Self {
             lang,
             items: Vec::new(),
@@ -188,6 +216,9 @@ impl State {
             popup: None,
             message: None,
             scanning: false,
+            checking: false,
+            updates,
+            online: Online::default(),
             page: 10,
         }
     }
@@ -205,10 +236,48 @@ impl State {
                 let extra = extra
                     .into_iter()
                     .flat_map(|e| e.tags.iter().cloned().chain(e.language.clone()));
-                Item::new(app, description, extra, &self.history)
+                Item::new(app, description, extra, &self.history, &self.updates)
             })
             .collect();
         self.refresh(selected);
+    }
+
+    pub fn set_updates(&mut self, updates: Updates) {
+        for i in &mut self.items {
+            i.update = i.app.package().and_then(|p| updates.of(p)).cloned();
+        }
+        self.updates = updates;
+        self.refresh_same();
+    }
+
+    pub fn set_hits(&mut self, hits: Vec<Hit>) {
+        self.online.hits = hits;
+        self.online.running = false;
+        if self.filter == Filter::Online {
+            self.go(0);
+        }
+    }
+
+    pub fn selected_hit(&self) -> Option<&Hit> {
+        self.online
+            .hits
+            .get(self.cursor)
+            .filter(|_| self.filter == Filter::Online)
+    }
+
+    /// Lines in the current view.
+    fn count(&self) -> usize {
+        match self.filter {
+            Filter::Online => self.online.hits.len(),
+            _ => self.visible.len(),
+        }
+    }
+
+    pub fn query(&self) -> &Input {
+        match self.filter {
+            Filter::Online => &self.online.query,
+            _ => &self.query,
+        }
     }
 
     pub fn selected(&self) -> Option<&Item> {
@@ -250,6 +319,9 @@ impl State {
                 if let Some(input) = f.input() {
                     input.paste(text);
                 }
+            }
+            None if self.searching && self.filter == Filter::Online => {
+                self.online.query.paste(text);
             }
             None if self.searching => {
                 self.query.paste(text);
@@ -297,7 +369,7 @@ impl State {
             }
             KeyCode::Char('g') => self.go(0),
             KeyCode::Char('G') => self.go(usize::MAX),
-            KeyCode::Char('l') | KeyCode::Right => self.reading = self.selected().is_some(),
+            KeyCode::Char('l') | KeyCode::Right => self.reading = self.count() > 0,
             KeyCode::Char('h') | KeyCode::Left => self.reading = false,
             KeyCode::Esc => {
                 if self.reading {
@@ -313,6 +385,7 @@ impl State {
                 self.refresh_same();
             }
             KeyCode::Char('r') => return Action::Rescan,
+            KeyCode::Char('v') => return Action::CheckUpdates,
             KeyCode::Char('f') => {
                 return self.change(|a| Change::Favorite(!a.favorite));
             }
@@ -323,6 +396,9 @@ impl State {
                     .map(|i| Popup::Classify(i.app.id.clone(), 0));
             }
             KeyCode::Char('a') => self.popup = self.selected().map(Form::popup),
+            KeyCode::Enter if self.filter == Filter::Online => {
+                self.reading = self.count() > 0;
+            }
             KeyCode::Enter => return self.launch(),
             _ => self.move_key(key),
         }
@@ -330,6 +406,21 @@ impl State {
     }
 
     fn search_key(&mut self, key: KeyEvent) -> Action {
+        if self.filter == Filter::Online {
+            match key.code {
+                KeyCode::Esc => self.searching = false,
+                KeyCode::Enter => {
+                    let text = self.online.query.0.trim().to_owned();
+                    if !text.is_empty() {
+                        self.searching = false;
+                        return Action::Search(text);
+                    }
+                }
+                _ if self.online.query.key(key) => {}
+                _ => self.move_key(key),
+            }
+            return Action::None;
+        }
         match key.code {
             // First keep the results, then forget them.
             KeyCode::Esc => self.searching = false,
@@ -428,13 +519,19 @@ impl State {
     fn turn(&mut self, by: usize) {
         let list = Filter::LIST;
         let i = list.iter().position(|f| *f == self.filter).unwrap_or(0);
+        let old = self.filter;
         self.filter = list[(i + by) % list.len()];
         self.reading = false;
+        if [old, self.filter].contains(&Filter::Online) {
+            // Its query is another one, and means network access.
+            self.searching = false;
+            self.go(0);
+        }
         self.refresh_same();
     }
 
     fn go(&mut self, to: usize) {
-        self.cursor = to.min(self.visible.len().saturating_sub(1));
+        self.cursor = to.min(self.count().saturating_sub(1));
         self.detail_scroll = 0;
     }
 
@@ -447,6 +544,9 @@ impl State {
     /// `id`, the best result is selected. An entry that has just left the list
     /// hands the cursor to its neighbour.
     fn refresh(&mut self, id: Option<AppId>) {
+        if self.filter == Filter::Online {
+            return;
+        }
         let kept = self.items.iter().enumerate();
         let kept = kept.filter(|(_, i)| self.filter.accepts(i));
         let query = self.query.0.trim();
@@ -503,10 +603,16 @@ impl State {
 
     pub fn empty_text(&self) -> &'static str {
         let text = match self.filter {
+            Filter::Online if self.online.running => Text::SearchingOnline,
+            Filter::Online if self.online.asked.is_none() => Text::EmptyOnline,
+            Filter::Online => Text::EmptySearch,
             _ if !self.query.0.trim().is_empty() => Text::EmptySearch,
             _ if self.scanning && self.items.is_empty() => Text::Scanning,
             Filter::Favorites => Text::EmptyFavorites,
             Filter::Recent => Text::EmptyRecent,
+            Filter::Updates if self.checking => Text::Checking,
+            Filter::Updates if self.updates.checked_at.is_empty() => Text::NeverChecked,
+            Filter::Updates => Text::NoUpdateKnown,
             _ => Text::NoneFound,
         };
         t(self.lang, text)
@@ -519,6 +625,7 @@ impl Item {
         description: String,
         extra: impl Iterator<Item = String>,
         history: &HashMap<String, u64>,
+        updates: &Updates,
     ) -> Self {
         let mut names: Vec<String> = app.executables().map(|e| e.command.clone()).collect();
         let mut details = vec![description.clone()];
@@ -532,6 +639,7 @@ impl Item {
         details.extend(app.categories.iter().cloned());
         details.extend(extra);
         Self {
+            update: app.package().and_then(|p| updates.of(p)).cloned(),
             last_launch: history.get(&app.id.to_string()).copied(),
             names,
             details: details.join(" ").to_lowercase(),
@@ -674,6 +782,7 @@ pub mod tests {
                 id: "lazygit".into(),
                 program: "/usr/bin/lazygit".into(),
             }],
+            Updates::default(),
         );
         let catalog = |n: &str| AppId::Catalog(n.into());
         let path = |n: &str| AppId::Path(format!("/usr/bin/{n}").into());
@@ -709,6 +818,7 @@ pub mod tests {
                 description.into(),
                 std::iter::empty(),
                 &s.history,
+                &s.updates,
             ));
         }
         s.refresh(None);
@@ -778,12 +888,52 @@ pub mod tests {
         let mut s = state();
         press(&mut s, "\t");
         assert!(names(&s).is_empty());
-        press(&mut s, "\t");
+        press(&mut s, "\t\t\t");
         assert_eq!(names(&s), ["lazygit"]);
         press(&mut s, "\t");
         assert_eq!(names(&s), ["watch"]);
         press(&mut s, "\t\t");
+        assert_eq!(s.filter, Filter::All);
         assert_eq!(names(&s).len(), 5);
+    }
+
+    pub fn hit(name: &str, application: bool) -> Hit {
+        Hit {
+            found: tuiverse_core::adapter::Found {
+                manager: ManagerId("pacman".into()),
+                repository: "extra".into(),
+                name: name.into(),
+                version: "1.0-1".into(),
+                description: "Outil".into(),
+                installed: None,
+                votes: None,
+                out_of_date: false,
+            },
+            application: application.then(|| name.into()),
+        }
+    }
+
+    #[test]
+    fn repositories_are_only_asked_on_enter() {
+        let mut s = state();
+        press(&mut s, "jj\t\t\t");
+        assert_eq!((s.filter, s.cursor), (Filter::Online, 0));
+        for k in ["f", "x", "c", "a", "\n"] {
+            assert_eq!(press(&mut s, k), Action::None, "{k}");
+            assert!(s.popup.is_none());
+        }
+        assert_eq!(press(&mut s, "/\n"), Action::None, "empty query");
+        assert_eq!(press(&mut s, "q r"), Action::None, "letters, not commands");
+        assert_eq!(press(&mut s, "\n"), Action::Search("q r".into()));
+        s.set_hits(vec![hit("a", true), hit("b", false)]);
+        press(&mut s, "j");
+        assert_eq!(s.selected_hit().unwrap().found.name, "b");
+        // A scan that ends does not move the cursor.
+        s.refresh(None);
+        assert_eq!(s.cursor, 1);
+        press(&mut s, "/\t");
+        assert!(!s.searching && s.selected_hit().is_none());
+        assert_eq!(s.query.0, "", "the two searches are separate");
     }
 
     #[test]
@@ -855,7 +1005,7 @@ pub mod tests {
 
     #[test]
     fn nothing_selected_is_not_a_crash() {
-        let mut s = State::new(Lang::En, vec![]);
+        let mut s = State::new(Lang::En, vec![], Updates::default());
         for k in [
             "\n", "f", "x", "c", "a", "l", "j", "k", "G", "s", "\t", "/z\n",
         ] {

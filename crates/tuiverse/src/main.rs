@@ -9,6 +9,7 @@ mod report;
 mod ui;
 
 use std::{
+    collections::HashSet,
     ffi::OsString,
     io::{self, IsTerminal, Write},
     path::PathBuf,
@@ -19,13 +20,13 @@ use clap::ArgMatches;
 use serde::Deserialize;
 use tuiverse_core::{
     model::{Application, Interface},
-    store::{AppChoices, Config, Dirs, Snapshot},
+    store::{AppChoices, Config, Dirs, Snapshot, Updates},
     text::printable,
 };
 
 use engine::{Engine, Result, Scan};
 use lang::{Lang, Text, pair, t};
-use report::Applications;
+use report::{Applications, UpdateLine};
 
 fn main() -> ExitCode {
     // The language of the help comes from the configuration, so read it first.
@@ -108,7 +109,8 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             Ok(if json {
                 report::json(Applications { applications })
             } else {
-                report::info(lang, app, engine.description(app))
+                let updates = Updates::load(&engine.dirs);
+                report::info(lang, app, engine.description(app), &updates)
             })
         }
         "launch" => {
@@ -128,6 +130,46 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 engine.warn(&e.to_string());
             }
             Err(launch::replace(&program, &given))
+        }
+        "search" => {
+            let terms: Vec<&str> = args
+                .get_many::<String>("terms")
+                .map(|v| v.map(String::as_str).collect())
+                .unwrap_or_default();
+            let (hits, notices) = engine.search(&terms.join(" "));
+            notices.iter().for_each(|n| engine.warn(n));
+            Ok(if json {
+                report::json(serde_json::json!({ "packages": hits, "notices": notices }))
+            } else {
+                report::hits(lang, &hits)
+            })
+        }
+        "updates" => {
+            // Installed versions may have changed: what follows compares them.
+            let apps = scan(true)?.inventory.applications;
+            let (updates, notices) = engine.check_updates()?;
+            notices.iter().for_each(|n| engine.warn(n));
+            let packages: HashSet<(&str, &str)> = visible(&apps, false, true)
+                .into_iter()
+                .flat_map(|a| a.installations.iter().filter_map(|i| i.package.as_ref()))
+                .map(|p| (p.manager.0.as_str(), p.name.as_str()))
+                .collect();
+            let lines: Vec<UpdateLine> = updates
+                .available()
+                .map(|(manager, name, checked)| UpdateLine {
+                    application: packages.contains(&(manager, name)),
+                    manager: manager.into(),
+                    name: name.into(),
+                    checked: checked.clone(),
+                })
+                .collect();
+            Ok(if json {
+                report::json(serde_json::json!({
+                    "checked_at": updates.checked_at, "updates": lines, "notices": notices,
+                }))
+            } else {
+                report::updates(lang, &lines, flag("all"))
+            })
         }
         "doctor" => Ok(doctor::run(&engine, &scan(true)?.inventory, json)),
         "classify" => {

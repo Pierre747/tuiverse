@@ -136,6 +136,32 @@ impl Catalog {
             .find(|e| e.commands.iter().any(|c| c == command))
     }
 
+    /// Entry that names this very package, if there is only one.
+    pub fn by_package(&self, manager: &str, package: &str) -> Option<&Entry> {
+        let key = (manager.to_owned(), package.to_owned());
+        match self.by_package.get(&key)?.as_slice() {
+            [one] => Some(&self.entries[*one]),
+            _ => None,
+        }
+    }
+
+    /// Entries where every word appears: names, descriptions in any language,
+    /// categories, tags.
+    pub fn search(&self, terms: &[String]) -> Vec<&Entry> {
+        let terms: Vec<String> = terms.iter().map(|t| t.to_lowercase()).collect();
+        let matches = |e: &&Entry| {
+            let mut text = format!("{} {} {}", e.id, e.name, e.description.en);
+            let more = e.description.fr.iter().chain(&e.commands).chain(&e.tags);
+            for part in more.cloned().chain(e.categories.iter().map(|c| c.key())) {
+                text.push(' ');
+                text.push_str(&part);
+            }
+            let text = text.to_lowercase();
+            terms.iter().all(|t| text.contains(t))
+        };
+        self.entries.iter().filter(matches).collect()
+    }
+
     pub fn get(&self, id: &str) -> Option<&Entry> {
         self.entries.iter().find(|e| e.id == id)
     }

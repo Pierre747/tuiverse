@@ -8,7 +8,7 @@ use std::{
 };
 
 use tuiverse_core::{
-    adapter::{AdapterError, Ownership, PackageManager},
+    adapter::{AdapterError, Ownership, PackageManager, Query, Search, UpdateCheck},
     catalog::Catalog,
     desktop::DesktopEntry,
     inventory::{Inventory, Sources, scan},
@@ -47,6 +47,14 @@ impl PackageManager for Fake {
             o.packages.push(package.clone());
         }
         Ok(o)
+    }
+
+    fn search(&self, _: &Query) -> Search {
+        Search::default()
+    }
+
+    fn check_updates(&self) -> UpdateCheck {
+        UpdateCheck::default()
     }
 }
 

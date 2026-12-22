@@ -21,9 +21,72 @@ pub fn system_program(name: &str) -> Option<PathBuf> {
 
 /// Output in English, whatever the locale, because it is parsed.
 pub fn output<S: AsRef<OsStr>>(program: &Path, args: &[S]) -> io::Result<Output> {
+    output_with(program, args, &[])
+}
+
+pub fn output_with<S: AsRef<OsStr>>(
+    program: &Path,
+    args: &[S],
+    env: &[(&str, &OsStr)],
+) -> io::Result<Output> {
     Command::new(program)
         .args(args)
         .env("LC_ALL", "C")
+        // These programs call others by name: only those of the system.
+        .env("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
+        .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()
+}
+
+/// Standard output, or the first error line. Some programs answer "nothing"
+/// with a failure code: `quiet_failure` accepts it when no error is written.
+pub fn text(out: io::Result<Output>, quiet_failure: bool) -> Result<String, String> {
+    let out = out.map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let errors = plain(&String::from_utf8_lossy(&out.stderr));
+        let mut lines = errors.lines().map(str::trim).filter(|l| !l.is_empty());
+        let first = lines.clone().find(|l| !l.starts_with("warning:"));
+        match first.or_else(|| lines.next()) {
+            Some(line) => return Err(line.to_owned()),
+            None if !quiet_failure => return Err(out.status.to_string()),
+            None => {}
+        }
+    }
+    Ok(plain(&String::from_utf8_lossy(&out.stdout)))
+}
+
+/// Without colors and links, in case a configuration file forces them.
+fn plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\x1b' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                chars.by_ref().find(|c| ('@'..='~').contains(c));
+            }
+            Some(']') => {
+                while let Some(c) = chars.next() {
+                    if c == '\x07' || (c == '\x1b' && chars.next_if_eq(&'\\').is_some()) {
+                        break;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn decorations_are_removed() {
+        let s = "\x1b]8;;https://x\x1b\\\x1b[1;35maur\x1b[0m\x1b]8;;\x07/a\x1b[";
+        assert_eq!(super::plain(s), "aur/a");
+    }
 }

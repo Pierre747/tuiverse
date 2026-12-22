@@ -39,12 +39,12 @@ use signal_hook::{
 };
 use std::os::unix::process::ExitStatusExt;
 use tuiverse_core::{
-    store::{History, Library, Snapshot},
+    store::{History, Library, Snapshot, Updates},
     text::printable,
 };
 
 use crate::{
-    engine::{Engine, Result, Scan},
+    engine::{Engine, Hit, Result, Scan},
     lang::{Text, pair, t},
     launch::{self, Outcome, Request},
 };
@@ -57,7 +57,11 @@ const BRIEF: Duration = Duration::from_secs(1);
 pub fn run(engine: Engine) -> Result<()> {
     let library = Library::load(&engine.dirs).map_err(|e| e.to_string())?;
     let engine = Arc::new(engine);
-    let mut state = State::new(engine.lang, History::load(&engine.dirs));
+    let mut state = State::new(
+        engine.lang,
+        History::load(&engine.dirs),
+        Updates::load(&engine.dirs),
+    );
     if let Some(snapshot) = Snapshot::load(&engine.dirs) {
         let mut apps = snapshot.applications;
         for a in &mut apps {
@@ -82,7 +86,9 @@ fn event_loop(
     signals: &Signals,
     screen: &mut Screen,
 ) -> io::Result<()> {
-    let mut scan = Some(start_scan(engine));
+    let mut scan = Some(start(engine, scan_all));
+    let mut search: Option<Receiver<Hits>> = None;
+    let mut check: Option<Receiver<Checks>> = None;
     state.scanning = true;
     let mut dirty = true;
     loop {
@@ -90,12 +96,31 @@ fn event_loop(
             scan = None;
             state.scanning = false;
             dirty = true;
-            match result {
+            match result.and_then(|r| r) {
                 Ok(s) => {
                     state.set_apps(s.inventory.applications, engine);
                     if let Some(w) = s.warnings.first() {
                         state.message = Some(w.clone());
                     }
+                }
+                Err(e) => state.message = Some(e),
+            }
+        }
+        if let Some(result) = search.as_ref().and_then(finished) {
+            search = None;
+            dirty = true;
+            let (hits, notices) = result.unwrap_or_else(|e| (Vec::new(), vec![e]));
+            state.set_hits(hits);
+            state.message = notices.first().cloned();
+        }
+        if let Some(result) = check.as_ref().and_then(finished) {
+            check = None;
+            state.checking = false;
+            dirty = true;
+            match result.and_then(|r| r) {
+                Ok((updates, notices)) => {
+                    state.set_updates(updates);
+                    state.message = notices.first().cloned();
                 }
                 Err(e) => state.message = Some(e),
             }
@@ -108,7 +133,8 @@ fn event_loop(
             dirty = false;
         }
         // Also how often a finished scan and signals are noticed.
-        let wait = if scan.is_some() { 50 } else { 250 };
+        let busy = scan.is_some() || search.is_some() || check.is_some();
+        let wait = if busy { 50 } else { 250 };
         if !event::poll(Duration::from_millis(wait))? {
             continue;
         }
@@ -128,8 +154,21 @@ fn event_loop(
             }
             Action::Rescan => {
                 if scan.is_none() {
-                    scan = Some(start_scan(engine));
+                    scan = Some(start(engine, scan_all));
                     state.scanning = true;
+                }
+            }
+            Action::Search(text) => {
+                state.online.asked = Some(text.clone());
+                state.online.hits.clear();
+                state.online.running = true;
+                // An earlier search still running is simply forgotten.
+                search = Some(start(engine, move |e| e.search(&text)));
+            }
+            Action::CheckUpdates => {
+                if check.is_none() {
+                    check = Some(start(engine, Engine::check_updates));
+                    state.checking = true;
                 }
             }
             Action::Change(id, change) => {
@@ -145,7 +184,7 @@ fn event_loop(
                 if matches!(change, Change::Interface(_)) {
                     // Only a scan knows what `automatic` gives. One already
                     // running may have read the old choice: replace it.
-                    scan = Some(start_scan(engine));
+                    scan = Some(start(engine, scan_all));
                     state.scanning = true;
                 }
             }
@@ -212,21 +251,31 @@ fn report_end(engine: &Engine, request: &Request, result: io::Result<Outcome>) -
     Ok(())
 }
 
-fn start_scan(engine: &Arc<Engine>) -> Receiver<Result<Scan>> {
+type Hits = (Vec<Hit>, Vec<String>);
+type Checks = Result<(Updates, Vec<String>)>;
+
+fn scan_all(engine: &Engine) -> Result<Scan> {
+    engine.scan(true)
+}
+
+fn start<T: Send + 'static>(
+    engine: &Arc<Engine>,
+    work: impl FnOnce(&Engine) -> T + Send + 'static,
+) -> Receiver<T> {
     let (tx, rx) = mpsc::channel();
     let engine = engine.clone();
     thread::spawn(move || {
         // The receiver is gone when the interface no longer wants this result.
-        let _ = tx.send(engine.scan(true));
+        let _ = tx.send(work(&engine));
     });
     rx
 }
 
-fn finished(rx: &Receiver<Result<Scan>>) -> Option<Result<Scan>> {
+fn finished<T>(rx: &Receiver<T>) -> Option<Result<T>> {
     match rx.try_recv() {
-        Ok(result) => Some(result),
+        Ok(result) => Some(Ok(result)),
         Err(TryRecvError::Empty) => None,
-        Err(TryRecvError::Disconnected) => Some(Err("scan failed".into())),
+        Err(TryRecvError::Disconnected) => Some(Err("internal error".into())),
     }
 }
 

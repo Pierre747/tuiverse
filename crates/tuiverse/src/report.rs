@@ -4,11 +4,11 @@
 use std::fmt::Write;
 
 use serde::Serialize;
-use tuiverse_core::{model::*, text::printable};
+use tuiverse_core::{adapter::Checked, model::*, store::Updates, text::printable};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    engine::now,
+    engine::{Hit, now},
     lang::{Lang, Text, confidence, evidence, interface, pair, t},
 };
 
@@ -138,7 +138,85 @@ pub fn summary(lang: Lang, apps: &[&Application], examined: usize) -> String {
     f.render(0)
 }
 
-pub fn info(lang: Lang, a: &Application, description: Option<&str>) -> String {
+/// `None` when the answer is unknown.
+pub fn update(lang: Lang, updates: &Updates, p: &Package) -> Option<String> {
+    let checked = updates.of(p)?;
+    let mut s = match &checked.available {
+        Some(v) => v.clone(),
+        None => t(lang, Text::UpToDate).to_owned(),
+    };
+    if checked.ignored {
+        let _ = write!(s, ", {}", t(lang, Text::Ignored));
+    }
+    if let Some(at) = updates.checked_at.get(&p.manager.0) {
+        let _ = write!(s, " ({} {})", t(lang, Text::CheckedOn), date(*at as i64));
+    }
+    Some(s)
+}
+
+pub fn hits(lang: Lang, hits: &[Hit]) -> String {
+    if hits.is_empty() {
+        return format!("{}\n", t(lang, Text::EmptySearch));
+    }
+    let header = [
+        Text::ColName,
+        Text::ColType,
+        Text::ColVersion,
+        Text::ColOrigin,
+        Text::ColInstalled,
+        Text::ColDescription,
+    ]
+    .map(|k| t(lang, k).to_owned());
+    let rows = hits.iter().map(|h| {
+        let f = &h.found;
+        let kind = h.application.as_ref().map_or("", |_| "TUI");
+        [
+            f.name.clone(),
+            kind.into(),
+            f.version.clone(),
+            f.repository.clone(),
+            f.installed.clone().unwrap_or_default(),
+            f.description.clone(),
+        ]
+        .map(|s| printable(&s))
+    });
+    table(&std::iter::once(header).chain(rows).collect::<Vec<_>>())
+}
+
+#[derive(Serialize)]
+pub struct UpdateLine {
+    pub manager: String,
+    pub name: String,
+    /// It provides a terminal application.
+    pub application: bool,
+    #[serde(flatten)]
+    pub checked: Checked,
+}
+
+pub fn updates(lang: Lang, lines: &[UpdateLine], all: bool) -> String {
+    let apps = lines.iter().filter(|l| l.application).count();
+    let label = t(lang, Text::UpdatesFound);
+    let which = pair(lang, t(lang, Text::OfWhichApps), apps);
+    let mut out = pair(lang, label, format!("{} ({which})\n", lines.len()));
+    let header =
+        [Text::ColName, Text::ColInstalled, Text::ColAvailable].map(|k| t(lang, k).to_owned());
+    let mut rows = vec![header];
+    for l in lines.iter().filter(|l| all || l.application) {
+        let mut available = l.checked.available.clone().unwrap_or_default();
+        if l.checked.ignored {
+            let _ = write!(available, " ({})", t(lang, Text::Ignored));
+        }
+        let row = [l.name.clone(), l.checked.installed.clone(), available];
+        rows.push(row.map(|s| printable(&s)));
+    }
+    if rows.len() > 1 {
+        out.push('\n');
+        out.push_str(&table(&rows));
+    }
+    out
+}
+
+pub fn info(lang: Lang, a: &Application, description: Option<&str>, updates: &Updates) -> String {
     let l = |k| t(lang, k);
     let c = &a.classification;
     let mut out = format!("{}\n", printable(&a.name));
@@ -168,7 +246,12 @@ pub fn info(lang: Lang, a: &Application, description: Option<&str>) -> String {
         let _ = writeln!(out, "\n{} {}", l(Text::Installation), n + 1);
         let mut f = Fields::new();
         match &i.package {
-            Some(p) => package(lang, p, &mut f),
+            Some(p) => {
+                package(lang, p, &mut f);
+                let update = update(lang, updates, p);
+                let unknown = || t(lang, Text::Unknown).to_owned();
+                f.add(l(Text::Update), update.unwrap_or_else(unknown));
+            }
             None => {
                 f.add(l(Text::Package), l(Text::Unmanaged).into());
                 f.add(l(Text::Version), l(Text::Unknown).into());

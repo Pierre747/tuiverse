@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Search in the pacman repositories and the AUR: `search`, and the Repositories view.
+- Update checks that leave the system untouched: `updates`, the Updates view, and the status in details.
+
 ## 0.1.0 (unreleased)
 
 - Full-screen interface: search, views, sorting, details, favorites, help.

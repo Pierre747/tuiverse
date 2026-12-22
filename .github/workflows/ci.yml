@@ -37,3 +37,13 @@ jobs:
               -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
               "$image" bash /t/arch.sh
           done
+      - name: Searches and updates, offline
+        run: |
+          for image in archlinux cachyos/cachyos; do
+            echo "== $image"
+            printf 'FROM %s\nRUN pacman -Syu --disable-sandbox --noconfirm --needed pacman-contrib fakeroot\n' "$image" |
+              docker build -q -t with-contrib -
+            docker run --rm --network none -v "$PWD/tests:/t:ro" \
+              -v "$PWD/target/$TARGET/release/tuiverse:/usr/local/bin/tuiverse:ro" \
+              with-contrib bash /t/updates.sh
+          done

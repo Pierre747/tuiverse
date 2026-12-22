@@ -4,7 +4,10 @@ use std::{collections::HashMap, env::consts::ARCH, fs, path::PathBuf};
 
 use serde::Serialize;
 use tuiverse_core::{
-    adapter::AdapterWarning, inventory::Inventory, path_scan::PathIssue, store::Library,
+    adapter::{AdapterWarning, Notice},
+    inventory::Inventory,
+    path_scan::PathIssue,
+    store::Library,
 };
 
 use crate::{
@@ -63,7 +66,7 @@ pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
         system: os.get("PRETTY_NAME").cloned(),
         distribution: os.get("ID").cloned(),
         architecture: ARCH,
-        managers: tuiverse_adapters::detected(&directories)
+        managers: tuiverse_adapters::detected(&directories, app.managers())
             .into_iter()
             .map(|(name, path, supported)| Manager {
                 name,
@@ -127,6 +130,16 @@ pub fn describe(lang: Lang, w: &AdapterWarning) -> String {
             pair(lang, t(lang, Text::RepositoriesUnavailable), e)
         }
         AdapterWarning::UnreadableEntry(e) => pair(lang, t(lang, Text::UnreadableEntry), e),
+    }
+}
+
+pub fn notice(lang: Lang, n: &Notice) -> String {
+    match n {
+        Notice::Failed { source, reason } => format!("{source}: {reason}"),
+        Notice::NotRefreshed { missing_tool } => {
+            format!("{} {missing_tool}", t(lang, Text::NotRefreshed))
+        }
+        Notice::NoHelper { packages } => format!("{packages} {}", t(lang, Text::NoHelper)),
     }
 }
 

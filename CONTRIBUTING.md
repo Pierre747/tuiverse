@@ -4,7 +4,7 @@
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-`tests/arch.sh` is the end-to-end test. Its header gives the container command.
+`tests/arch.sh` and `tests/updates.sh` are the end-to-end tests. Their headers give the container commands.
 
 ## Add an application to the catalog
 

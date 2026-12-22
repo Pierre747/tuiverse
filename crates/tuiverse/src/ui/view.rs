@@ -10,14 +10,16 @@ use ratatui::{
     widgets::{Block, Clear, Paragraph},
 };
 use tuiverse_core::{
+    adapter::Checked,
     model::{AppId, Confidence, Interface},
-    store::Colors,
+    store::{Colors, Updates},
     text::printable,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use super::state::{Filter, Form, Item, Popup, State, TYPES};
 use crate::{
+    engine::Hit,
     lang::{Lang, Text, confidence, evidence, interface, pair, t},
     report,
 };
@@ -33,6 +35,7 @@ pub struct Theme {
     warn: Style,
     selected: Style,
     star: &'static str,
+    up: &'static str,
 }
 
 impl Theme {
@@ -42,6 +45,7 @@ impl Theme {
         let mut theme = Self::with(if none { Colors::None } else { colors });
         if env::var("TERM").is_ok_and(|t| t == "linux") {
             theme.star = "*";
+            theme.up = "^";
         }
         theme
     }
@@ -52,7 +56,7 @@ impl Theme {
             Colors::Dark => Style::new().fg(Color::Indexed(252)).bg(Color::Indexed(234)),
             _ => Style::new(),
         };
-        let star = "★";
+        let (star, up) = ("★", "↑");
         if colors == Colors::None {
             return Self {
                 base,
@@ -62,6 +66,7 @@ impl Theme {
                 warn: Style::new().bold(),
                 selected: Style::new().add_modifier(Modifier::REVERSED),
                 star,
+                up,
             };
         }
         let fg = |n| Style::new().fg(Color::Indexed(n));
@@ -76,6 +81,7 @@ impl Theme {
                 .bg(Color::Indexed(60))
                 .bold(),
             star,
+            up,
         }
     }
 }
@@ -135,7 +141,10 @@ pub fn draw(f: &mut Frame, s: &mut State, th: &Theme) {
 fn tab_line(s: &State, th: &Theme, width: u16) -> Line<'static> {
     let count = |f: Filter| s.items.iter().filter(|i| f.accepts(i)).count();
     let tab = |f: Filter| {
-        let text = format!("{} {}", t(s.lang, f.label()), count(f));
+        let mut text = t(s.lang, f.label()).to_owned();
+        if f != Filter::Online {
+            text = format!("{text} {}", count(f));
+        }
         let style = if f == s.filter {
             th.accent.bold().underlined()
         } else {
@@ -155,21 +164,61 @@ fn tab_line(s: &State, th: &Theme, width: u16) -> Line<'static> {
             line.extend([tab, "   ".into()]);
         }
     } else {
-        line.extend(["‹ ".into(), tab(s.filter), " ›".into()]);
+        // As many neighbours as possible around the current tab.
+        let widths: Vec<usize> = all.iter().map(Span::width).collect();
+        let current = Filter::LIST.iter().position(|f| *f == s.filter);
+        let (mut a, mut b) = (current.unwrap_or(0), current.unwrap_or(0) + 1);
+        let room = (width as usize).saturating_sub(4);
+        let fits =
+            |a: usize, b: usize| widths[a..b].iter().sum::<usize>() + 3 * (b - a - 1) <= room;
+        loop {
+            let left = a > 0 && fits(a - 1, b);
+            let right = b < all.len() && fits(a, b + 1);
+            let center = current.unwrap_or(0);
+            match (left, right) {
+                (false, false) => break,
+                (true, true) if center - a > b - 1 - center => b += 1,
+                (true, _) => a -= 1,
+                (_, true) => b += 1,
+            }
+        }
+        line.push(if a > 0 { "‹ ".into() } else { "".into() });
+        for (n, tab) in all[a..b].iter().enumerate() {
+            line.extend([if n > 0 { "   " } else { "" }.into(), tab.clone()]);
+        }
+        line.push(if b < all.len() {
+            " ›".into()
+        } else {
+            "".into()
+        });
     }
     Line::from(line)
 }
 
 fn draw_search(f: &mut Frame, s: &State, th: &Theme, area: Rect) {
-    let query = printable(&s.query.0);
-    let sort = match (s.query.0.trim().is_empty(), s.filter) {
-        (false, _) => Text::Relevance,
+    let query = printable(&s.query().0);
+    let sort = match (s.query().0.trim().is_empty(), s.filter) {
+        (_, Filter::Online) | (false, _) => Text::Relevance,
         (true, Filter::Recent) => Text::SortRecent,
         _ => s.sort.label(),
     };
     let mut right = format!("{} {}", t(s.lang, Text::SortedBy), t(s.lang, sort));
-    if s.scanning {
-        right = format!("{} {right}", t(s.lang, Text::Scanning));
+    if s.filter == Filter::Updates
+        && let Some(at) = s.updates.checked_at.values().min()
+    {
+        let total = s.updates.available().count();
+        let checked = t(s.lang, Text::CheckedOn);
+        let label = pair(s.lang, t(s.lang, Text::UpdatesFound), total);
+        right = format!("{label}, {checked} {}", report::date(*at as i64));
+    }
+    for (busy, text) in [
+        (s.scanning, Text::Scanning),
+        (s.checking, Text::Checking),
+        (s.online.running, Text::SearchingOnline),
+    ] {
+        if busy {
+            right = t(s.lang, text).to_owned();
+        }
     }
     let left = if s.searching || !query.is_empty() {
         let style = if s.searching { th.accent } else { th.dim };
@@ -192,7 +241,13 @@ fn draw_search(f: &mut Frame, s: &State, th: &Theme, area: Rect) {
 
 fn draw_list(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
     s.page = area.height as usize;
-    if s.visible.is_empty() {
+    let online = s.filter == Filter::Online;
+    let count = if online {
+        s.online.hits.len()
+    } else {
+        s.visible.len()
+    };
+    if count == 0 {
         f.render_widget(Paragraph::new(s.empty_text()).style(th.dim), area);
         return;
     }
@@ -201,10 +256,14 @@ fn draw_list(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
     let top = s
         .cursor
         .saturating_sub(height / 2)
-        .min(s.visible.len().saturating_sub(height));
-    let rows = s.visible.iter().enumerate().skip(top).take(height);
-    let lines: Vec<Line> = rows
-        .map(|(n, &i)| row(s.lang, &s.items[i], n == s.cursor, th, area.width as usize))
+        .min(count.saturating_sub(height));
+    let width = area.width as usize;
+    let lines: Vec<Line> = (top..count)
+        .take(height)
+        .map(|n| match online {
+            true => hit_row(s.lang, &s.online.hits[n], n == s.cursor, th, width),
+            false => row(s.lang, &s.items[s.visible[n]], n == s.cursor, th, width),
+        })
         .collect();
     f.render_widget(Paragraph::new(lines), area);
 }
@@ -213,16 +272,23 @@ fn row(lang: Lang, i: &Item, selected: bool, th: &Theme, width: usize) -> Line<'
     let c = &i.app.classification;
     let plain = |style: Style| if selected { Style::new() } else { style };
     let star = if i.app.favorite { th.star } else { " " };
+    let newer = |c: &Checked| c.available.is_some() && !c.ignored;
+    let up = if i.update.as_ref().is_some_and(newer) {
+        th.up
+    } else {
+        " "
+    };
     let name = (width / 3).clamp(12, 24);
     let mut spans = vec![
-        Span::styled(format!("{star} "), plain(th.warn)),
+        Span::styled(star, plain(th.warn)),
+        Span::styled(format!("{up} "), plain(th.good)),
         Span::raw(fit(&printable(&i.app.name), name)),
         Span::styled(
             format!(" {}", fit(interface(lang, c.interface), 9)),
             plain(th.accent),
         ),
     ];
-    let mut used = 2 + name + 10;
+    let mut used = 3 + name + 10;
     // The description says more; the details show both.
     if width >= used + 40 {
         let style = match c.confidence {
@@ -250,17 +316,91 @@ fn row(lang: Lang, i: &Item, selected: bool, th: &Theme, width: usize) -> Line<'
     }
 }
 
-fn draw_details(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
-    let Some(item) = s.selected() else {
-        return;
+fn hit_row(lang: Lang, h: &Hit, selected: bool, th: &Theme, width: usize) -> Line<'static> {
+    let f = &h.found;
+    let plain = |style: Style| if selected { Style::new() } else { style };
+    let kind = if h.application.is_some() { "TUI" } else { "" };
+    let name = (width / 3).clamp(12, 24);
+    let mut spans = vec![
+        Span::raw(format!("   {} ", fit(&printable(&f.name), name))),
+        Span::styled(fit(kind, 4), plain(th.accent)),
+        Span::styled(fit(&printable(&f.repository), 9), plain(th.dim)),
+    ];
+    let mut used = 3 + name + 1 + 4 + 9;
+    if f.installed.is_some() {
+        let mark = format!("{} ", t(lang, Text::InstalledMark));
+        used += mark.width();
+        spans.push(Span::styled(mark, plain(th.good)));
+    }
+    let rest = fit(&printable(&f.description), width.saturating_sub(used));
+    spans.push(Span::styled(rest, plain(th.dim)));
+    let line = Line::from(spans);
+    if selected {
+        line.style(th.selected)
+    } else {
+        line
+    }
+}
+
+fn hit_details(lang: Lang, h: &Hit, th: &Theme, width: usize) -> Vec<Line<'static>> {
+    let l = |k| t(lang, k);
+    let f = &h.found;
+    let kind = match h.application {
+        Some(_) => "TUI",
+        None => l(Text::TypeUnknown),
     };
-    let lines = details(s.lang, item, th, area.width as usize);
+    let package = format!("{} {}/{}", f.manager.0, f.repository, f.name);
+    let mut out = vec![
+        (
+            h.application.clone().unwrap_or_else(|| f.name.clone()),
+            th.accent.bold(),
+        ),
+        (f.description.clone(), Style::new()),
+        (String::new(), Style::new()),
+        (pair(lang, l(Text::Type), kind), Style::new()),
+        (pair(lang, l(Text::Package), package), Style::new()),
+        (pair(lang, l(Text::Version), &f.version), Style::new()),
+    ];
+    if let Some(v) = &f.installed {
+        out.push((format!("{} ({v})", l(Text::InstalledMark)), th.good));
+    }
+    if let Some(v) = f.votes {
+        out.push((pair(lang, l(Text::Votes), v), Style::new()));
+    }
+    if f.out_of_date {
+        out.push((l(Text::OutOfDate).into(), th.warn));
+    }
+    if f.installed.is_none() {
+        out.push((String::new(), Style::new()));
+        out.push((l(Text::KeyInstallLater).into(), th.dim));
+    }
+    out.into_iter()
+        .flat_map(|(text, style)| {
+            let lines = wrap(&printable(&text), width);
+            lines.into_iter().map(move |w| Line::styled(w, style))
+        })
+        .collect()
+}
+
+fn draw_details(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
+    let width = area.width as usize;
+    let lines = match (s.selected_hit(), s.selected()) {
+        (Some(hit), _) => hit_details(s.lang, hit, th, width),
+        (_, Some(item)) => details(s.lang, item, &s.updates, th, width),
+        _ => return,
+    };
     let max = (lines.len() as u16).saturating_sub(area.height);
     s.detail_scroll = s.detail_scroll.min(max);
     f.render_widget(Paragraph::new(lines).scroll((s.detail_scroll, 0)), area);
 }
 
-fn details(lang: Lang, i: &Item, th: &Theme, width: usize) -> Vec<Line<'static>> {
+fn details(
+    lang: Lang,
+    i: &Item,
+    updates: &Updates,
+    th: &Theme,
+    width: usize,
+) -> Vec<Line<'static>> {
     let l = |k| t(lang, k);
     let a = &i.app;
     let c = &a.classification;
@@ -313,6 +453,14 @@ fn details(lang: Lang, i: &Item, th: &Theme, width: usize) -> Vec<Line<'static>>
                 );
                 let version = p.version.as_deref().unwrap_or(l(Text::Unknown));
                 text(&pair(lang, l(Text::Version), version), Style::new());
+                let update = report::update(lang, updates, p);
+                let style = if updates.has_update(p) {
+                    th.good
+                } else {
+                    Style::new()
+                };
+                let update = update.unwrap_or_else(|| l(Text::Unknown).into());
+                text(&pair(lang, l(Text::Update), update), style);
                 if !p.licenses.is_empty() {
                     text(
                         &pair(lang, l(Text::License), p.licenses.join(", ")),
@@ -370,6 +518,13 @@ fn footer_line(s: &State, th: &Theme) -> Line<'static> {
             ("j k", Text::KeyMove),
             ("h", Text::KeyBack),
         ],
+        _ if s.filter == Filter::Online => &[
+            ("/", Text::KeySearch),
+            ("Enter", Text::KeyDetails),
+            ("Tab", Text::KeyFilter),
+            ("?", Text::KeyHelp),
+            ("q", Text::KeyQuit),
+        ],
         _ => &[
             ("Enter", Text::KeyLaunch),
             ("/", Text::KeySearch),
@@ -410,6 +565,7 @@ fn draw_help(f: &mut Frame, lang: Lang, th: &Theme) {
         ("c", Text::KeyClassify),
         ("x", Text::KeyHide),
         ("r", Text::KeyRefresh),
+        ("v", Text::KeyCheck),
         ("Ctrl-Z", Text::KeySuspend),
         ("Esc", Text::KeyBack),
         ("q", Text::KeyQuit),
@@ -552,7 +708,7 @@ fn wrap(s: &str, width: usize) -> Vec<String> {
 mod tests {
     use ratatui::{Terminal, backend::TestBackend};
 
-    use super::super::state::tests::{press, state};
+    use super::super::state::tests::{hit, press, state};
     use super::*;
 
     fn render(s: &mut State, w: u16, h: u16) -> String {
@@ -580,14 +736,41 @@ mod tests {
 
     #[test]
     fn wide_shows_both() {
-        let out = render(&mut state(), 120, 30);
+        let out = render(&mut state(), 130, 30);
         assert!(out.contains("TUIverse") && out.contains("Installation") && out.contains("gitui"));
     }
 
     #[test]
+    fn updates_and_repositories() {
+        let mut s = state();
+        press(&mut s, "\t\t");
+        let out = render(&mut s, 80, 24);
+        assert!(out.contains("Pas encore vérifié"), "{out}");
+        assert!(out.contains("Dépôts") && out.contains("Favoris"), "{out}");
+        s.items[0].update = Some(Checked {
+            installed: "1".into(),
+            available: Some("2".into()),
+            ignored: false,
+        });
+        press(&mut s, "\t\t\t\t\t\t");
+        assert!(render(&mut s, 80, 24).contains("↑ btop"));
+        press(&mut s, "\t\t\t");
+        s.set_hits(vec![hit("zellij", true), hit("other", false)]);
+        press(&mut s, "j");
+        let out = render(&mut s, 130, 24);
+        assert!(
+            out.contains("zellij") && out.contains("inconnu, hors catalogue"),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn any_size_and_any_popup() {
-        for keys in ["", "?", "c", "a", "/gi", "l", "/zzz", "\t"] {
+        for keys in [
+            "", "?", "c", "a", "/gi", "l", "/zzz", "\t", "\t\t", "\t\t\t", "\t\t\tjl",
+        ] {
             let mut s = state();
+            s.set_hits(vec![hit("zellij", true), hit("other", false)]);
             press(&mut s, keys);
             for w in [1, 5, 29, 30, 31, 60, 99, 100, 200] {
                 for h in [1, 7, 8, 12, 50] {

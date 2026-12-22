@@ -14,8 +14,9 @@ use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
+    adapter::{Checked, UpdateCheck},
     binary::{ANALYZER_VERSION, Analysis},
-    model::{Application, Interface},
+    model::{Application, Interface, ManagerId, Package},
 };
 
 #[derive(Debug, Clone)]
@@ -70,6 +71,20 @@ pub struct Config {
     /// `en` or `fr`; the locale decides when absent.
     pub language: Option<String>,
     pub colors: Colors,
+    pub aur_helper: AurHelper,
+}
+
+/// Which program answers for the AUR.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AurHelper {
+    /// Paru, else Yay.
+    #[default]
+    Auto,
+    Paru,
+    Yay,
+    /// Leave the AUR alone.
+    None,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -91,6 +106,7 @@ impl Default for Config {
             standard_paths: true,
             language: None,
             colors: Colors::default(),
+            aur_helper: AurHelper::default(),
         }
     }
 }
@@ -249,6 +265,72 @@ impl Snapshot {
     }
 }
 
+/// Result of the last update checks. Can be lost at any time.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Updates {
+    version: u32,
+    /// Seconds since the Unix epoch, by manager.
+    pub checked_at: BTreeMap<String, u64>,
+    managers: BTreeMap<String, BTreeMap<String, Checked>>,
+}
+
+impl Updates {
+    const VERSION: u32 = 1;
+
+    fn path(dirs: &Dirs) -> PathBuf {
+        dirs.cache.join("updates.json")
+    }
+
+    pub fn load(dirs: &Dirs) -> Self {
+        fs::read(Self::path(dirs))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Self>(&b).ok())
+            .filter(|u| u.version == Self::VERSION)
+            .unwrap_or_default()
+    }
+
+    pub fn save(&mut self, dirs: &Dirs) -> io::Result<()> {
+        self.version = Self::VERSION;
+        fs::create_dir_all(&dirs.cache)?;
+        write_atomic(&Self::path(dirs), &serde_json::to_vec(self)?)
+    }
+
+    /// An incomplete check does not erase what an earlier one found.
+    pub fn record(&mut self, manager: &ManagerId, check: &UpdateCheck, at: u64) {
+        let known = self.managers.entry(manager.0.clone()).or_default();
+        if check.notices.is_empty() {
+            known.clear();
+        }
+        known.extend(check.packages.clone());
+        if !check.packages.is_empty() {
+            self.checked_at.insert(manager.0.clone(), at);
+        }
+    }
+
+    /// `None` is "unknown": never checked, or updated since.
+    pub fn of(&self, p: &Package) -> Option<&Checked> {
+        self.managers
+            .get(&p.manager.0)?
+            .get(&p.name)
+            .filter(|c| Some(&c.installed) == p.version.as_ref())
+    }
+
+    pub fn has_update(&self, p: &Package) -> bool {
+        self.of(p)
+            .is_some_and(|c| c.available.is_some() && !c.ignored)
+    }
+
+    /// Manager, package, answer; packages with something newer only.
+    pub fn available(&self) -> impl Iterator<Item = (&str, &str, &Checked)> {
+        self.managers.iter().flat_map(|(m, packages)| {
+            packages
+                .iter()
+                .filter(|(_, c)| c.available.is_some())
+                .map(move |(name, c)| (m.as_str(), name.as_str(), c))
+        })
+    }
+}
+
 /// One launch. Arguments are left out: they may contain secrets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Launch {
@@ -400,6 +482,40 @@ mod tests {
         History::add(&d, &launch(4001)).unwrap();
         let all = History::load(&d);
         assert_eq!((all.len(), all.last()), (2000, Some(&launch(4001))));
+    }
+
+    #[test]
+    fn an_answer_is_only_about_the_version_it_compared() {
+        let checked = |available: Option<&str>| Checked {
+            installed: "1-1".into(),
+            available: available.map(str::to_owned),
+            ignored: false,
+        };
+        let check = |name: &str, c, notices| UpdateCheck {
+            packages: [(name.to_owned(), c)].into(),
+            notices,
+        };
+        let mut p: Package = serde_json::from_value(serde_json::json!({
+            "manager": "pacman", "name": "a", "version": "1-1", "repository": { "kind": "unknown" },
+            "licenses": [], "dependencies": [], "provides": [],
+        }))
+        .unwrap();
+        let id = p.manager.clone();
+        let mut u = Updates::default();
+        assert_eq!(u.of(&p), None);
+        u.record(&id, &check("a", checked(Some("2-1")), vec![]), 5);
+        assert!(u.has_update(&p));
+        // A failure elsewhere keeps what is known, a full check replaces it.
+        let failed = crate::adapter::Notice::NoHelper { packages: 1 };
+        u.record(&id, &check("b", checked(None), vec![failed]), 6);
+        assert!(u.has_update(&p));
+        p.version = Some("2-1".into());
+        assert_eq!(u.of(&p), None, "updated since: unknown, not up to date");
+        let t = tempfile::tempdir().unwrap();
+        u.save(&dirs(t.path())).unwrap();
+        assert_eq!(Updates::load(&dirs(t.path())), u);
+        u.record(&id, &check("b", checked(None), vec![]), 7);
+        assert_eq!(u.available().count(), 0);
     }
 
     #[test]

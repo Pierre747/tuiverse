@@ -74,6 +74,22 @@ pub fn command(lang: Lang) -> Command {
                     .help(h(Text::ArgArgs)),
             ),
         )
+        .subcommand(
+            sub("search", Text::CmdSearch)
+                .arg(
+                    Arg::new("terms")
+                        .required(true)
+                        .num_args(1..)
+                        .help_heading("Arguments")
+                        .help(h(Text::ArgTerms)),
+                )
+                .arg(json()),
+        )
+        .subcommand(
+            sub("updates", Text::CmdUpdates)
+                .arg(flag("all", Text::ArgAllUpdates))
+                .arg(json()),
+        )
         .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
         .subcommand(
             sub("classify", Text::CmdClassify).arg(app()).arg(

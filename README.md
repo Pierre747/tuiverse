@@ -19,10 +19,11 @@ Find and start the terminal applications installed on your machine, and see wher
 | `/` | Search names, commands, packages, descriptions, categories |
 | `j` `k`, arrows, `g` `G` | Move |
 | `l` `h` | Details, list |
-| Tab | Next view: favorites, recent, not in catalog, hidden, all programs |
+| Tab | Next view: favorites, updates, repositories, recent, not in catalog, hidden, all programs |
 | `s` | Change sort order |
 | `f` `x` `c` | Favorite, hide, correct the type |
 | `r` | Scan again |
+| `v` | Check for updates |
 | `?` `q` | Help, quit |
 
 ## Commands
@@ -40,11 +41,14 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **Nothing leaves your machine.** This version makes no network access.
+- **No network unless you ask.** Only searching repositories and checking for updates use it, through pacman, Paru or Yay. The AUR then receives the words you search, or the names of your packages from outside the repositories. Nothing else leaves your machine.
+- **The system is not changed.** Updates are checked on a copy of the pacman databases.
 
 | Command | Purpose |
 |---|---|
 | `launch <app> [arguments]` | Start without opening the interface |
+| `search <words>` | Search the repositories and the AUR |
+| `updates` | Check for updates. `--all` includes every package |
 | `scan` | Summary. `--full` ignores cached analyses |
 | `list` | Detected applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
@@ -52,10 +56,13 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 | `classify <app> <type>` | Correct a verdict |
 | `favorite`, `unfavorite`, `hide`, `unhide`, `add <path>` | Adjust the list |
 
-`scan`, `list`, `info` and `doctor` accept `--json`.
+`scan`, `list`, `info`, `search`, `updates` and `doctor` accept `--json`.
 
 ## Limits
 
+- Checking the repositories needs `pacman-contrib` (`checkupdates`). Without it, TUIverse says that updates may be missing.
+- The AUR needs Paru or Yay, installed in `/usr/bin`. **Neither has been tested for real yet**: the form of their answers comes from their source code.
+- A `-git` package stays "unknown" unless the AUR announces something newer.
 - Only **pacman** packages are read (Arch Linux, CachyOS). Elsewhere, programs are found but without version or origin.
 - Detection is not exhaustive. Static analysis says that a program *can* take over the screen, which is also true of some command-line tools. The [study](docs/01-etude.md) gives figures.
 
@@ -71,7 +78,7 @@ Rust 1.88 or later. For a fully static binary, add `--target x86_64-unknown-linu
 
 | Path | Content |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, `colors = "dark"` (or `"terminal"`, `"none"`), `standard_paths = false` to only use the `PATH` |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, `language = "en"`, `colors = "dark"` (or `"terminal"`, `"none"`), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`) |
 | `~/.local/share/tuiverse/library.toml` | Your favorites and corrections. The only file worth backing up |
 | `~/.local/state/tuiverse/history.jsonl` | Applications launched and when, without arguments |
 | `~/.cache/tuiverse/` | Can be deleted at any time |

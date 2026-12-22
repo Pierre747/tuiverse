@@ -239,3 +239,15 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Arguments.** Le formulaire comprend guillemets et barres obliques inverses, mais ne développe ni variable, ni motif, ni commande. L'historique ne les enregistre pas : ils peuvent contenir un secret.
 - **Recherche.** Floue sur chaque nom, commande ou paquet ; par mots dans les descriptions, où une recherche floue trouverait presque tout.
 - **Reporté.** Touches configurables et notes : phase 6. Le numéro de version installée est affiché, mais pas encore de statut de mise à jour (phase 3).
+
+## 14. Écarts constatés en phase 3
+
+- **Vérification par `checkupdates`.** TUIverse lui donne son propre répertoire de bases (`CHECKUPDATES_DB`), réutilisé ensuite par la recherche. Les bases du système ne bougent pas : les rafraîchir seules préparerait une mise à jour partielle.
+- **Sans `pacman-contrib`.** Les bases du système restent lues. Ce qu'elles annoncent de plus récent est affiché, mais aucun paquet n'est dit « à jour ».
+- **Une réponse vaut pour une version.** Chaque résultat garde la version installée au moment de la comparaison. Si elle a changé depuis, le statut redevient « inconnu ».
+- **AUR par `-Si`, pas `-Qua`.** `-Qua` sort avec le code 1, qu'il n'y ait rien ou qu'il y ait une erreur. `-Si` donne la version de chaque paquet, et une absence se voit. La comparaison revient à `vercmp`.
+- **Paquets `-git`.** L'AUR affiche la version du jour où la recette a été modifiée. Sans version plus récente, la réponse est « inconnu ».
+- **Recherche en texte simple.** `pacman -Ss` attend des expressions régulières : `c++` y trouve presque tout. Les mots sont échappés.
+- **Nature des résultats.** Seul le catalogue permet de dire qu'un paquet non installé est une TUI. Les autres sont affichés sans type.
+- **Programmes auxiliaires.** Ils reçoivent un `PATH` limité au système : `checkupdates` appelle `pacman` et `fakeroot` par leur nom, et un homonyme dans `~/.local/bin` serait exécuté.
+- **Non vérifié.** Les vrais Paru et Yay. Les tests utilisent un remplaçant écrit d'après leur code source.
