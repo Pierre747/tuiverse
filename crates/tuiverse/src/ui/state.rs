@@ -9,15 +9,17 @@ use nucleo_matcher::{
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan},
+    catalog::Entry,
     model::{AppId, Application, Confidence, Interface, Repository},
-    store::{Launch, Updates},
+    store::{Announced, Launch, Updates, Upstream},
 };
 
 use super::input::Input;
 use crate::{
     engine::{Engine, Hit},
-    lang::{Lang, Text, t},
+    lang::{Lang, Text, category, pair, t},
     launch::{Request, split_args},
+    report,
 };
 
 pub struct Item {
@@ -37,6 +39,8 @@ pub enum Filter {
     Apps,
     Favorites,
     Updates,
+    /// Not a filter on the inventory: applications of the catalog.
+    Catalog,
     /// Not a filter on the inventory: packages found in the repositories.
     Online,
     Recent,
@@ -46,10 +50,11 @@ pub enum Filter {
 }
 
 impl Filter {
-    pub const LIST: [Self; 8] = [
+    pub const LIST: [Self; 9] = [
         Self::Apps,
         Self::Favorites,
         Self::Updates,
+        Self::Catalog,
         Self::Online,
         Self::Recent,
         Self::Outside,
@@ -62,6 +67,7 @@ impl Filter {
             Self::Apps => Text::FilterApps,
             Self::Favorites => Text::FilterFavorites,
             Self::Updates => Text::FilterUpdates,
+            Self::Catalog => Text::FilterCatalog,
             Self::Online => Text::FilterOnline,
             Self::Recent => Text::FilterRecent,
             Self::Outside => Text::FilterOutside,
@@ -75,7 +81,7 @@ impl Filter {
         match self {
             Self::Hidden => i.app.hidden,
             Self::All => true,
-            Self::Online => false,
+            Self::Catalog | Self::Online => false,
             _ if i.app.hidden => false,
             Self::Apps => terminal,
             Self::Favorites => i.app.favorite,
@@ -133,7 +139,8 @@ pub enum Popup {
     Help,
     Classify(AppId, usize),
     Launch(Form),
-    Preparing(Operation),
+    /// `None`: which package is not known yet.
+    Preparing(Option<Operation>),
     /// First line shown.
     Confirm(Box<Plan>, u16),
 }
@@ -165,7 +172,23 @@ pub enum Action {
     Search(String),
     CheckUpdates,
     Plan(Operation),
+    /// Prepares the installation of an application of the catalog.
+    PlanEntry(String),
+    /// Asks a project for its latest version, on the network.
+    Upstream(String),
     Perform(Box<Plan>),
+}
+
+/// An application of the catalog, installed or not.
+pub struct Listed {
+    pub id: String,
+    pub name: String,
+    pub category: &'static str,
+    pub description: String,
+    /// Shown when it is not installed.
+    pub fields: Vec<(String, String)>,
+    names: Vec<String>,
+    details: String,
 }
 
 /// Search in the repositories.
@@ -198,8 +221,14 @@ pub struct State {
     pub message: Option<String>,
     pub scanning: bool,
     pub checking: bool,
+    /// A project was asked for its version.
+    pub asking: bool,
     pub updates: Updates,
     pub online: Online,
+    pub catalog: Vec<Listed>,
+    /// Indexes in `catalog`, in display order.
+    pub listed: Vec<usize>,
+    pub upstream: Upstream,
     /// Height of the list, set by the view.
     pub page: usize,
 }
@@ -222,14 +251,47 @@ impl State {
             message: None,
             scanning: false,
             checking: false,
+            asking: false,
             updates,
             online: Online::default(),
+            catalog: Vec::new(),
+            listed: Vec::new(),
+            upstream: Upstream::default(),
             page: 10,
         }
     }
 
+    pub fn set_catalog(&mut self, engine: &Engine) {
+        let listed = |e: &Entry| Listed {
+            id: e.id.clone(),
+            name: e.name.clone(),
+            category: category(engine.lang, e.categories[0]),
+            description: engine.entry_description(e).to_owned(),
+            fields: report::entry(engine, e, None).0,
+            names: e.commands.clone(),
+            details: engine.search_text(e),
+        };
+        self.catalog = engine.catalog.entries().iter().map(listed).collect();
+        self.catalog.sort_by_key(|l| l.name.to_lowercase());
+        self.upstream = Upstream::load(&engine.dirs);
+    }
+
+    pub fn answered(&mut self, id: String, answer: Result<Announced, String>) {
+        match answer {
+            Ok(a) => {
+                self.message = Some(pair(
+                    self.lang,
+                    t(self.lang, Text::UpstreamVersion),
+                    report::announced(self.lang, &a),
+                ));
+                self.upstream.0.insert(id, a);
+            }
+            Err(e) => self.message = Some(e.replace('\n', " ")),
+        }
+    }
+
     pub fn set_apps(&mut self, apps: Vec<Application>, engine: &Engine) {
-        let selected = self.selected().map(|i| i.app.id.clone());
+        let selected = self.selected_id();
         self.items = apps
             .into_iter()
             .map(|app| {
@@ -271,9 +333,10 @@ impl State {
     }
 
     /// Lines in the current view.
-    fn count(&self) -> usize {
+    pub fn count(&self) -> usize {
         match self.filter {
             Filter::Online => self.online.hits.len(),
+            Filter::Catalog => self.listed.len(),
             _ => self.visible.len(),
         }
     }
@@ -285,8 +348,32 @@ impl State {
         }
     }
 
+    /// Installed application under the cursor.
     pub fn selected(&self) -> Option<&Item> {
-        self.visible.get(self.cursor).map(|&i| &self.items[i])
+        match self.filter {
+            Filter::Online => None,
+            Filter::Catalog => self.installed(self.selected_entry()?),
+            _ => self.visible.get(self.cursor).map(|&i| &self.items[i]),
+        }
+    }
+
+    pub fn selected_entry(&self) -> Option<&Listed> {
+        let i = self.listed.get(self.cursor);
+        i.filter(|_| self.filter == Filter::Catalog)
+            .map(|&i| &self.catalog[i])
+    }
+
+    pub fn installed(&self, l: &Listed) -> Option<&Item> {
+        let same = |i: &&Item| matches!(&i.app.id, AppId::Catalog(id) if *id == l.id);
+        self.items.iter().find(same)
+    }
+
+    /// Of the line under the cursor, installed or not.
+    pub fn selected_id(&self) -> Option<AppId> {
+        match self.selected_entry() {
+            Some(l) => Some(AppId::Catalog(l.id.clone())),
+            None => self.selected().map(|i| i.app.id.clone()),
+        }
     }
 
     /// A choice was saved: show it without waiting for a scan.
@@ -385,8 +472,13 @@ impl State {
                 }
             }
             KeyCode::Char('s') => {
-                let i = Sort::LIST.iter().position(|s| *s == self.sort).unwrap_or(0);
-                self.sort = Sort::LIST[(i + 1) % Sort::LIST.len()];
+                // Two of them make sense for what may not be installed.
+                let list = match self.filter {
+                    Filter::Catalog => &[Sort::Name, Sort::Category][..],
+                    _ => &Sort::LIST[..],
+                };
+                let i = list.iter().position(|s| *s == self.sort);
+                self.sort = list[i.map_or(0, |i| i + 1) % list.len()];
                 self.refresh_same();
             }
             KeyCode::Char('r') => return Action::Rescan,
@@ -394,6 +486,12 @@ impl State {
             KeyCode::Char('i') => return self.install(),
             KeyCode::Char('u') => return self.prepare(Operation::Upgrade { aur: true }),
             KeyCode::Char('d') => return self.remove(),
+            KeyCode::Char('U') => {
+                if let Some(AppId::Catalog(id)) = self.selected_id() {
+                    return Action::Upstream(id);
+                }
+                self.message = Some(t(self.lang, Text::NoRepository).into());
+            }
             KeyCode::Char('f') => {
                 return self.change(|a| Change::Favorite(!a.favorite));
             }
@@ -526,7 +624,7 @@ impl State {
     }
 
     fn prepare(&mut self, operation: Operation) -> Action {
-        self.popup = Some(Popup::Preparing(operation.clone()));
+        self.popup = Some(Popup::Preparing(Some(operation.clone())));
         Action::Plan(operation)
     }
 
@@ -558,6 +656,11 @@ impl State {
                 name: h.found.name.clone(),
             });
         }
+        if let (None, Some(l)) = (self.selected(), self.selected_entry()) {
+            let id = l.id.clone();
+            self.popup = Some(Popup::Preparing(None));
+            return Action::PlanEntry(id);
+        }
         let Some(p) = self.selected().and_then(|i| i.app.package()) else {
             return Action::None;
         };
@@ -577,7 +680,7 @@ impl State {
             (None, Some(i)) if self.filter != Filter::Online => {
                 i.app.package().map(|p| p.name.clone())
             }
-            _ if self.count() == 0 => return Action::None,
+            _ if self.count() == 0 || self.selected_entry().is_some() => return Action::None,
             _ => None,
         };
         match name {
@@ -594,6 +697,8 @@ impl State {
 
     fn launch(&mut self) -> Action {
         let Some(item) = self.selected() else {
+            // Not installed: there is only something to read.
+            self.reading = self.selected_entry().is_some();
             return Action::None;
         };
         if !item.app.classification.interface.is_terminal_ui() {
@@ -619,6 +724,8 @@ impl State {
         let list = Filter::LIST;
         let i = list.iter().position(|f| *f == self.filter).unwrap_or(0);
         let old = self.filter;
+        // Kept where both views have it.
+        let id = self.selected_id();
         self.filter = list[(i + by) % list.len()];
         self.reading = false;
         if [old, self.filter].contains(&Filter::Online) {
@@ -626,7 +733,7 @@ impl State {
             self.searching = false;
             self.go(0);
         }
-        self.refresh_same();
+        self.refresh(id);
     }
 
     fn go(&mut self, to: usize) {
@@ -635,8 +742,7 @@ impl State {
     }
 
     fn refresh_same(&mut self) {
-        let id = self.selected().map(|i| i.app.id.clone());
-        self.refresh(id);
+        self.refresh(self.selected_id());
     }
 
     /// Computes the visible list, then selects `id` if it is there. Without
@@ -645,6 +751,9 @@ impl State {
     fn refresh(&mut self, id: Option<AppId>) {
         if self.filter == Filter::Online {
             return;
+        }
+        if self.filter == Filter::Catalog {
+            return self.refresh_catalog(id);
         }
         let kept = self.items.iter().enumerate();
         let kept = kept.filter(|(_, i)| self.filter.accepts(i));
@@ -677,18 +786,50 @@ impl State {
         } else {
             let mut search = Search::new(query);
             let mut scored: Vec<(u32, usize)> = kept
-                .filter_map(|(n, i)| Some((search.score(i)?, n)))
+                .filter_map(|(n, i)| Some((search.score(&i.app.name, &i.names, &i.details)?, n)))
                 .collect();
             scored.sort_by_key(|&(score, n)| (Reverse(score), n));
             scored.into_iter().map(|(_, n)| n).collect()
         };
-        match id {
+        let place = |id| {
+            let mut all = self.visible.iter();
+            all.position(|&n| self.items[n].app.id == id)
+        };
+        let found = id.map(place);
+        self.settle(found);
+    }
+
+    fn refresh_catalog(&mut self, id: Option<AppId>) {
+        let query = self.query.0.trim();
+        let all = self.catalog.iter().enumerate();
+        self.listed = if query.is_empty() {
+            let mut v: Vec<usize> = all.map(|(n, _)| n).collect();
+            if self.sort == Sort::Category {
+                v.sort_by_key(|&n| self.catalog[n].category);
+            }
+            v
+        } else {
+            let mut search = Search::new(query);
+            let mut scored: Vec<(u32, usize)> = all
+                .filter_map(|(n, l)| Some((search.score(&l.name, &l.names, &l.details)?, n)))
+                .collect();
+            scored.sort_by_key(|&(score, n)| (Reverse(score), n));
+            scored.into_iter().map(|(_, n)| n).collect()
+        };
+        let place = |id| {
+            let mut all = self.listed.iter();
+            all.position(|&n| matches!(&id, AppId::Catalog(id) if self.catalog[n].id == *id))
+        };
+        let found = id.map(place);
+        self.settle(found);
+    }
+
+    /// Cursor after the list changed: where the selection went, if there was
+    /// one and it is still there.
+    fn settle(&mut self, selection: Option<Option<usize>>) {
+        match selection {
             None => self.go(0),
-            Some(id) => {
-                let found = self
-                    .visible
-                    .iter()
-                    .position(|&n| self.items[n].app.id == id);
+            Some(found) => {
                 let same = found == Some(self.cursor);
                 let scroll = self.detail_scroll;
                 self.go(found.unwrap_or(self.cursor));
@@ -697,7 +838,7 @@ impl State {
                 }
             }
         }
-        self.reading &= !self.visible.is_empty();
+        self.reading &= self.count() > 0;
     }
 
     pub fn empty_text(&self) -> &'static str {
@@ -770,22 +911,22 @@ impl Search {
     }
 
     /// Names first. Fuzzy search in a sentence would match nearly anything.
-    fn score(&mut self, i: &Item) -> Option<u32> {
+    fn score(&mut self, name: &str, names: &[String], details: &str) -> Option<u32> {
         let mut fuzzy = |text: &str| {
             let text = Utf32Str::new(text, &mut self.buffer);
             self.pattern.score(text, &mut self.matcher)
         };
         // Among equals, the shortest name is the closest one.
-        let short = 100u32.saturating_sub(i.app.name.len() as u32);
-        if let Some(s) = fuzzy(&i.app.name) {
+        let short = 100u32.saturating_sub(name.len() as u32);
+        if let Some(s) = fuzzy(name) {
             return Some(1_000_000 + s * 100 + short);
         }
-        if let Some(s) = i.names.iter().filter_map(|n| fuzzy(n)).max() {
+        if let Some(s) = names.iter().filter_map(|n| fuzzy(n)).max() {
             return Some(100_000 + s * 10 + short);
         }
         self.words
             .iter()
-            .all(|w| i.details.contains(w))
+            .all(|w| details.contains(w))
             .then_some(short)
     }
 }
@@ -920,6 +1061,22 @@ pub mod tests {
                 &s.updates,
             ));
         }
+        for (id, category) in [
+            ("btop", "Surveillance"),
+            ("zellij", "Utilitaires"),
+            ("aerc", "Z"),
+        ] {
+            s.catalog.push(Listed {
+                id: id.into(),
+                name: id.into(),
+                category,
+                description: "Texte".into(),
+                fields: vec![("Site".into(), "https://example.org".into())],
+                names: vec![],
+                details: format!("{id} {category}").to_lowercase(),
+            });
+        }
+        s.catalog.sort_by(|a, b| a.name.cmp(&b.name));
         s.refresh(None);
         s
     }
@@ -1014,11 +1171,50 @@ pub mod tests {
     }
 
     #[test]
+    fn catalog_view() {
+        let mut s = state();
+        press(&mut s, "\t\t\t");
+        assert_eq!(s.filter, Filter::Catalog);
+        let listed = |s: &State| -> Vec<String> {
+            let all = s.listed.iter().map(|&i| s.catalog[i].name.clone());
+            all.collect()
+        };
+        assert_eq!(listed(&s), ["aerc", "btop", "zellij"]);
+        // Not installed: nothing to launch, hide or remove, but to install.
+        assert_eq!(press(&mut s, "k\nhfxd"), Action::None);
+        assert!(s.popup.is_none());
+        assert_eq!(press(&mut s, "i"), Action::PlanEntry("aerc".into()));
+        press(&mut s, "\x1b");
+        assert_eq!(press(&mut s, "U"), Action::Upstream("aerc".into()));
+        // Installed: the same keys as everywhere.
+        assert_eq!(program(press(&mut s, "j\n")), "/usr/bin/btop");
+        assert!(matches!(press(&mut s, "d"), Action::None | Action::Plan(_)));
+        s.popup = None;
+        press(&mut s, "s");
+        assert_eq!(s.sort, Sort::Category);
+        assert_eq!(listed(&s), ["btop", "zellij", "aerc"]);
+        assert_eq!(s.selected_entry().unwrap().name, "btop", "kept");
+        press(&mut s, "/util");
+        assert_eq!(listed(&s), ["zellij"]);
+    }
+
+    #[test]
+    fn repositories_never_act_on_the_inventory() {
+        let mut s = state();
+        press(&mut s, "j\t\t\t\t");
+        assert_eq!(s.filter, Filter::Online);
+        for key in ["f", "x", "c", "a", "d", "i", "U", "\n"] {
+            assert_eq!(press(&mut s, key), Action::None, "{key}");
+            assert!(s.popup.is_none(), "{key}");
+        }
+    }
+
+    #[test]
     fn views() {
         let mut s = state();
         press(&mut s, "\t");
         assert!(names(&s).is_empty());
-        press(&mut s, "\t\t\t");
+        press(&mut s, "\t\t\t\t");
         assert_eq!(names(&s), ["lazygit"]);
         press(&mut s, "\t");
         assert_eq!(names(&s), ["watch"]);
@@ -1046,7 +1242,7 @@ pub mod tests {
     #[test]
     fn repositories_are_only_asked_on_enter() {
         let mut s = state();
-        press(&mut s, "jj\t\t\t");
+        press(&mut s, "jj\t\t\t\t");
         assert_eq!((s.filter, s.cursor), (Filter::Online, 0));
         for k in ["f", "x", "c", "a", "\n"] {
             assert_eq!(press(&mut s, k), Action::None, "{k}");

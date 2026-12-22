@@ -40,7 +40,7 @@ use signal_hook::{
 use std::os::unix::process::ExitStatusExt;
 use tuiverse_core::{
     adapter::Plan,
-    store::{History, Library, Snapshot, Updates},
+    store::{Announced, History, Library, Snapshot, Updates},
     text::printable,
 };
 
@@ -63,6 +63,7 @@ pub fn run(engine: Engine) -> Result<()> {
         History::load(&engine.dirs),
         Updates::load(&engine.dirs),
     );
+    state.set_catalog(&engine);
     if let Some(snapshot) = Snapshot::load(&engine.dirs) {
         let mut apps = snapshot.applications;
         for a in &mut apps {
@@ -91,6 +92,7 @@ fn event_loop(
     let mut search: Option<Receiver<Hits>> = None;
     let mut check: Option<Receiver<Checks>> = None;
     let mut plan: Option<Receiver<Result<Plan>>> = None;
+    let mut upstream: Option<Receiver<(String, Result<Announced>)>> = None;
     state.scanning = true;
     let mut dirty = true;
     loop {
@@ -127,6 +129,15 @@ fn event_loop(
                 Err(e) => state.message = Some(e),
             }
         }
+        if let Some(result) = upstream.as_ref().and_then(finished) {
+            upstream = None;
+            state.asking = false;
+            dirty = true;
+            match result {
+                Ok((id, answer)) => state.answered(id, answer),
+                Err(e) => state.message = Some(e),
+            }
+        }
         if let Some(result) = plan.as_ref().and_then(finished) {
             plan = None;
             dirty = true;
@@ -140,7 +151,11 @@ fn event_loop(
             dirty = false;
         }
         // Also how often a finished scan and signals are noticed.
-        let busy = scan.is_some() || search.is_some() || check.is_some() || plan.is_some();
+        let busy = scan.is_some()
+            || search.is_some()
+            || check.is_some()
+            || plan.is_some()
+            || upstream.is_some();
         let wait = if busy { 50 } else { 250 };
         if !event::poll(Duration::from_millis(wait))? {
             continue;
@@ -181,6 +196,18 @@ fn event_loop(
             // An earlier plan still being prepared is forgotten.
             Action::Plan(operation) => {
                 plan = Some(start(engine, move |e| e.plan(&operation)));
+            }
+            Action::PlanEntry(id) => {
+                plan = Some(start(engine, move |e| e.plan_entry(&id)));
+            }
+            Action::Upstream(id) => {
+                if upstream.is_none() {
+                    state.asking = true;
+                    upstream = Some(start(engine, move |e| {
+                        let answer = e.upstream(&id);
+                        (id, answer)
+                    }));
+                }
             }
             Action::Perform(plan) => {
                 screen.leave()?;

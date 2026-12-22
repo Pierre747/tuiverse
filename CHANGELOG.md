@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Catalog view and `catalog`: every application of the catalog, installed or not, with its category. `i` installs it.
+- Latest version published by a project: `U` and `upstream`, read from its git tags.
+- Contributing without Rust: `draft`, `check-entry`, a guide in English and French.
+- The CI checks that packages of the catalog exist and ship their commands, on every change and every week.
+- Fixed: in the Repositories view, `f`, `x`, `c` and `a` could act on an installed application that was not shown.
+
 ## 0.2.0 (unreleased)
 
 - Install, update and remove: `install`, `upgrade`, `remove`, keys `i`, `u`, `d`. The command and the changes are shown first; `--dry-run` stops there.

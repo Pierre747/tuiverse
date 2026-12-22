@@ -4,7 +4,10 @@
 
 use std::env;
 
-use tuiverse_core::model::{Confidence, Evidence, Interface};
+use tuiverse_core::{
+    catalog::Category,
+    model::{Confidence, Evidence, Interface},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
@@ -164,6 +167,26 @@ texts! {
     Checking: "checking updates…", "vérification des mises à jour…";
     SearchingOnline: "searching…", "recherche en cours…";
     KeyCheck: "check for updates (network)", "vérifier les mises à jour (réseau)";
+    CmdCatalog: "List the applications of the catalog, installed or not", "Lister les applications du catalogue, installées ou non";
+    CmdUpstream: "Ask a project for its latest version (network)", "Demander à un projet sa dernière version (réseau)";
+    CmdDraft: "Write the start of a catalog entry for an installed program", "Écrire le début d'une entrée de catalogue pour un programme installé";
+    CmdCheckEntry: "Check catalog entries before contributing them", "Vérifier des entrées de catalogue avant de les proposer";
+    ArgWords: "Only entries with all these words", "Seulement les entrées contenant tous ces mots";
+    ArgFiles: "Files named <identifier>.toml", "Fichiers nommés <identifiant>.toml";
+    ColId: "IDENTIFIER", "IDENTIFIANT";
+    ColCategory: "CATEGORY", "CATÉGORIE";
+    FilterCatalog: "Catalog", "Catalogue";
+    Language: "Language", "Langage";
+    Packages: "Packages", "Paquets";
+    NotInstalled: "not installed", "non installé";
+    UpstreamVersion: "Latest version of the project", "Dernière version du projet";
+    NoRepository: "the catalog knows no repository for this application", "le catalogue ne connaît pas de dépôt pour cette application";
+    NoGit: "git is needed to ask a project for its version", "git est nécessaire pour demander sa version à un projet";
+    TooSlow: "no answer in time", "pas de réponse à temps";
+    AlreadyInCatalog: "Already in the catalog", "Déjà dans le catalogue";
+    EntryValid: "valid", "valide";
+    Asking: "asking the project…", "question au projet…";
+    KeyUpstream: "ask the project for its latest version (network)", "demander au projet sa dernière version (réseau)";
     CmdInstall: "Install a package, after confirmation", "Installer un paquet, après confirmation";
     CmdUpgrade: "Update the whole system, after confirmation", "Mettre à jour tout le système, après confirmation";
     CmdRemove: "Remove the package of an application, after confirmation", "Supprimer le paquet d'une application, après confirmation";
@@ -205,7 +228,7 @@ texts! {
     LogDone: "done", "réussi";
     LogFailed: "failed", "échoué";
     Preparing: "preparing…", "préparation…";
-    KeyInstall: "install (repositories view), or update an AUR package", "installer (vue Dépôts), ou mettre à jour un paquet AUR";
+    KeyInstall: "install (catalog, repositories), or update an AUR package", "installer (Catalogue, Dépôts), ou mettre à jour un paquet AUR";
     KeyInstallShort: "install", "installer";
     KeyUpgrade: "update the whole system", "mettre à jour tout le système";
     KeyRemove: "remove", "supprimer";
@@ -271,6 +294,33 @@ pub fn pair(lang: Lang, label: &str, value: impl std::fmt::Display) -> String {
     match lang {
         Lang::En => format!("{label}: {value}"),
         Lang::Fr => format!("{label} : {value}"),
+    }
+}
+
+pub fn category(lang: Lang, c: Category) -> &'static str {
+    let (en, fr) = match c {
+        Category::SystemMonitoring => ("System monitoring", "Surveillance"),
+        Category::FileManagers => ("Files", "Fichiers"),
+        Category::Network => ("Network", "Réseau"),
+        Category::Development => ("Development", "Développement"),
+        Category::Git => ("Git", "Git"),
+        Category::TextEditors => ("Text editors", "Éditeurs"),
+        Category::Multimedia => ("Multimedia", "Multimédia"),
+        Category::Audio => ("Audio", "Audio"),
+        Category::Productivity => ("Productivity", "Productivité"),
+        Category::Communication => ("Communication", "Communication"),
+        Category::Internet => ("Internet", "Internet"),
+        Category::Security => ("Security", "Sécurité"),
+        Category::Databases => ("Databases", "Bases de données"),
+        Category::WebBrowsing => ("Web browsing", "Web"),
+        Category::RadioSdr => ("Radio", "Radio"),
+        Category::Games => ("Games", "Jeux"),
+        Category::Utilities => ("Utilities", "Utilitaires"),
+        Category::Other => ("Other", "Autres"),
+    };
+    match lang {
+        Lang::En => en,
+        Lang::Fr => fr,
     }
 }
 

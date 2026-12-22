@@ -275,3 +275,13 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 | Première image en moins de 100 ms | Environ 50 ms |
 | Première analyse en moins de 3 s pour 5 000 exécutables | 2,8 s pour 6 275, sur 4 cœurs et sans pacman |
 | 80×24 et monochrome | Vérifié |
+
+## 17. Écarts constatés en phase 5
+
+- **Versions amont par `git ls-remote --tags`.** Le même mécanisme vaut pour toutes les forges, sans API, ni jeton, ni bibliothèque HTTP dans le binaire. `git` est lancé avec un environnement presque vide : HTTPS seulement, aucun identifiant, aucune configuration de l'utilisateur, 20 secondes au plus.
+- **Lire une version dans une étiquette.** Préversions et étiquettes d'autres composants sont écartées. Si dates et numéros se mélangent, la réponse est « inconnu ».
+- **Aucun verdict.** La version du projet est affichée à côté de celle du dépôt, sans alerte : une distribution a ses raisons d'attendre.
+- **Contrôle réel des paquets.** Un script vérifie dans les bases d'Arch que chaque paquet existe et fournit la commande. Premier passage : 98 paquets des dépôts et 11 de l'AUR, tous présents. `helix` y est installé sous ce nom et non `hx`, d'où la règle : une seule des commandes suffit.
+- **Contributions.** `draft` prépare l'entrée mais laisse vides description et catégorie, que `check-entry` refuse tant qu'elles le sont. En CI, une pull request n'est contrôlée que sur ses propres entrées ; tout le catalogue l'est chaque semaine.
+- **Guide éprouvé.** Un agent sans autre contexte que le dépôt a suivi le guide et produit deux entrées valides. Il a aussi trouvé que `cargo run -- check-entry` plantait sur une entrée fautive, déjà compilée dans le programme. C'est corrigé. Une contribution humaine reste à venir.
+- **Non vérifié.** La lecture des étiquettes est testée avec le vrai `git` sur un dépôt local, pas encore sur une forge publique.

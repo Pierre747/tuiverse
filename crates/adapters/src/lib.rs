@@ -4,6 +4,7 @@
 mod aur;
 mod command;
 pub mod pacman;
+pub mod upstream;
 
 use std::path::{Path, PathBuf};
 

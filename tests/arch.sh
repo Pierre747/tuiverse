@@ -70,6 +70,18 @@ run add /home/user/mine >/dev/null
 check  "program added by hand"           '^mine +TUI +manual +unknown +/home/user/mine$' "$(run list)"
 check  "JSON"                            '"schema": 1' "$(run list --json)"
 check  "doctor"                          'pacman \(supported\)' "$(run doctor)"
+check  "catalog, installed or not"       '^zellij .*' "$(run catalog)"
+check  "with the installed version"      '^bottom +System monitoring +1\.0-1 ' "$(run catalog monitoring)"
+check  "known but not installed"         'not installed' "$(run info zellij)"
+check  "only in the AUR: says so"        "Paru or Yay is needed" "$(run install bastet --dry-run 2>&1 || true)"
+rm -f /usr/bin/git # some images have it: no network here
+check  "upstream needs git"              'git is needed' "$(run upstream lazygit 2>&1 || true)"
+run draft mine >/tmp/mine.toml
+check  "draft of an entry"               '^commands = \["mine"\]$' "$(cat /tmp/mine.toml)"
+check  "incomplete draft is refused"     'mine: no category' "$(run check-entry /tmp/mine.toml 2>&1 || true)"
+sed -i 's/^categories = .*/categories = ["games"]/; s|^homepage = .*|homepage = "https://example.org"|; s/^en = .*/en = "A game"/' /tmp/mine.toml
+check  "completed, it is accepted"       '^mine: valid$' "$(run check-entry /tmp/mine.toml 2>&1 || true)"
+check  "already known"                   'Already in the catalog' "$(run draft bottom 2>&1 || true)"
 if run info does-not-exist 2>/dev/null; then echo "FAIL exit code"; fail=1; else echo "ok   exit code"; fi
 run list | head -1 >/dev/null
 

@@ -19,14 +19,15 @@ Find and start the terminal applications installed on your machine, and see wher
 | `/` | Search names, commands, packages, descriptions, categories |
 | `j` `k`, arrows, `g` `G` | Move |
 | `l` `h` | Details, list |
-| Tab | Next view: favorites, updates, repositories, recent, not in catalog, hidden, all programs |
+| Tab | Next view: favorites, updates, catalog, repositories, recent, not in catalog, hidden, all programs |
 | `s` | Change sort order |
 | `f` `x` `c` | Favorite, hide, correct the type |
 | `r` | Scan again |
 | `v` | Check for updates |
-| `i` | Install, from the Repositories view. On an AUR package with an update: update it |
+| `i` | Install, from the Catalog and Repositories views. On an AUR package with an update: update it |
 | `u` | Update the whole system |
 | `d` | Remove |
+| `U` | Ask the project itself for its latest version |
 | `?` `q` | Help, quit |
 
 ## Commands
@@ -44,19 +45,22 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **No network unless you ask.** Only searching repositories and checking for updates use it, through pacman, Paru or Yay. The AUR then receives the words you search, or the names of your packages from outside the repositories. Nothing else leaves your machine.
+- **No network unless you ask.** Searching repositories, checking for updates and installing go through pacman, Paru or Yay. The AUR then receives the words you search, or the names of your packages from outside the repositories. `U` asks the git repository of the chosen project. Nothing else leaves your machine.
 - **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. pacman, Paru or Yay then ask their own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
 - **Never a partial update.** If updates are waiting, installing a package updates the whole system, and says so.
 
 | Command | Purpose |
 |---|---|
 | `launch <app> [arguments]` | Start without opening the interface |
+| `catalog [words]` | Applications of the catalog, installed or not |
 | `search <words>` | Search the repositories and the AUR |
 | `updates` | Check for updates. `--all` includes every package |
 | `install <package>` | Install. `repository/name` chooses the repository, `aur/name` the AUR |
 | `upgrade` | Update the whole system. `--no-aur` leaves the AUR aside |
 | `remove <application>` | Remove. `--unneeded` also removes dependencies nothing else needs |
 | `log` | Operations done with TUIverse |
+| `upstream <application>` | Latest version published by the project, read from its git tags |
+| `draft <command>`, `check-entry <file>` | To [contribute to the catalog](crates/core/catalog/README.md) |
 | `scan` | Summary. `--full` ignores cached analyses |
 | `list` | Detected applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
@@ -70,6 +74,7 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 
 ## Limits
 
+- The latest version of a project needs `git`. It stays "unknown" if its tags do not follow a clear numbering, or if the catalog does not know its repository.
 - The dependencies of an AUR package are not in the preview: Paru or Yay shows them.
 - A package that conflicts with another, like `gvim` with `vim`, is refused at the preview. Install it with `pacman`, which offers the replacement.
 - Checking the repositories needs `pacman-contrib` (`checkupdates`). Without it, TUIverse says that updates may be missing.

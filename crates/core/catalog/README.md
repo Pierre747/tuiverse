@@ -1,3 +1,74 @@
-Catalog data in this directory is dedicated to the public domain under
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
-See [CONTRIBUTING.md](../../../CONTRIBUTING.md) to add an application.
+# Add an application to the catalog
+
+[Version française](README.fr.md)
+
+One file per application. You need to know the application, not Rust.
+
+## 1. Start the entry
+
+With the application installed:
+
+```bash
+tuiverse draft <command> > crates/core/catalog/<id>.toml
+```
+
+Without it, or without TUIverse, copy this:
+
+```toml
+id = "bottom"
+name = "bottom"
+interface = "tui"
+commands = ["btm"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/ClementTsang/bottom"
+
+[description]
+en = "Graphical process and system monitor"
+fr = "Moniteur graphique de processus et du système"
+
+[packages]
+pacman = ["bottom"]
+```
+
+## 2. Fill it in
+
+| Field | Content |
+|---|---|
+| `id` | Lowercase letters, digits and `-`. Same as the file name |
+| `name` | As the project writes it |
+| `interface` | `tui`, or `hybrid` if it is just as often an ordinary command |
+| `commands` | What is typed, not the package name. All of them if distributions differ |
+| `categories` | One or more, the main one first. See below |
+| `tags` | Optional. More words to search for, like `["cpu", "processes"]` |
+| `language` | Optional. Main programming language |
+| `homepage` | Must use `https` |
+| `repository` | Optional. `https` address of the git repository, if `homepage` is not already one on GitHub, GitLab or Codeberg. Used to ask for the latest version |
+| `description` | One line in `en`, 120 bytes at most. `fr` is welcome, not required |
+| `packages` | Exact names for `pacman`, from the official repositories or the AUR. Look them up on [archlinux.org](https://archlinux.org/packages/) and [the AUR](https://aur.archlinux.org/packages). The only package manager so far |
+
+Categories: `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. A small tool that fits nowhere else is in `utilities`.
+
+Rules:
+
+- The application takes over the terminal, like `htop`. A command that only prints text does not belong here.
+- Write the description yourself. Do not copy it from another list: awesome-tuis, for one, has no license.
+- There is no field for installation commands, on purpose.
+
+## 3. Check it
+
+```bash
+tuiverse check-entry crates/core/catalog/<id>.toml
+```
+
+Without TUIverse, `cargo test -p tuiverse-core` checks every entry, and `cargo run -- check-entry <file>` only yours.
+
+## 4. Open a pull request
+
+The CI checks the entry again, then that the packages exist and ship the command. For the AUR, it can only check that the package exists.
+
+Every week, the CI also checks the whole catalog, since packages get renamed or removed.
+
+## License
+
+Data in this directory is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). By contributing an entry, you agree to this.

@@ -1,20 +1,21 @@
 //! Text and JSON output. Everything read from the system goes through
 //! [`printable`] before it reaches the terminal.
 
-use std::fmt::Write;
+use std::{collections::HashMap, fmt::Write};
 
 use serde::Serialize;
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan, PlanError, PlanNote},
+    catalog::Entry,
     model::*,
-    store::{Performed, Updates},
+    store::{Announced, Performed, Updates},
     text::printable,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    engine::{Hit, now},
-    lang::{Lang, Text, confidence, evidence, interface, pair, t},
+    engine::{Engine, Hit, now},
+    lang::{Lang, Text, category, confidence, evidence, interface, pair, t},
 };
 
 /// Raised when a field changes meaning or disappears, not when one is added.
@@ -312,7 +313,7 @@ pub fn executable(lang: Lang, e: &Executable) -> String {
 }
 
 /// Aligned `label  value` lines; repeated labels are printed once.
-pub struct Fields(Vec<(String, String)>);
+pub struct Fields(pub Vec<(String, String)>);
 
 impl Fields {
     pub fn new() -> Self {
@@ -459,6 +460,76 @@ pub fn log(lang: Lang, all: &[Performed]) -> String {
         format!("{}  {end}  {command}\n", date(p.at as i64))
     });
     lines.collect()
+}
+
+/// Version of each installed application of the catalog, by identifier.
+pub fn installed_versions(apps: &[Application]) -> HashMap<&str, String> {
+    let known = |a: &Application| a.package().and_then(|p| p.version.clone());
+    apps.iter()
+        .filter_map(|a| match &a.id {
+            AppId::Catalog(id) => Some((id.as_str(), known(a).unwrap_or_default())),
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn catalog(engine: &Engine, entries: &[&Entry], installed: &HashMap<&str, String>) -> String {
+    let lang = engine.lang;
+    if entries.is_empty() {
+        return format!("{}\n", t(lang, Text::EmptySearch));
+    }
+    let header = [
+        Text::ColId,
+        Text::ColCategory,
+        Text::ColInstalled,
+        Text::ColDescription,
+    ]
+    .map(|k| t(lang, k).to_owned());
+    let rows = entries.iter().map(|e| {
+        let version = installed.get(e.id.as_str()).map(|v| match v.as_str() {
+            "" => t(lang, Text::InstalledMark).to_owned(),
+            v => printable(v),
+        });
+        [
+            e.id.clone(),
+            category(lang, e.categories[0]).into(),
+            version.unwrap_or_default(),
+            engine.entry_description(e).into(),
+        ]
+    });
+    table(&std::iter::once(header).chain(rows).collect::<Vec<_>>())
+}
+
+/// An application of the catalog that is not installed: label and value.
+pub fn entry(engine: &Engine, e: &Entry, upstream: Option<&Announced>) -> Fields {
+    let lang = engine.lang;
+    let l = |k| t(lang, k);
+    let mut f = Fields::new();
+    f.add(l(Text::Identifier), e.id.clone());
+    f.add(l(Text::Installation), l(Text::NotInstalled).into());
+    f.add(l(Text::Description), engine.entry_description(e).to_owned());
+    f.add(l(Text::Type), interface(lang, e.interface).into());
+    let names: Vec<&str> = e.categories.iter().map(|c| category(lang, *c)).collect();
+    f.add(l(Text::Categories), names.join(", "));
+    f.add_opt(l(Text::Language), e.language.clone());
+    f.add(l(Text::Homepage), e.homepage.clone());
+    f.add(l(Text::Commands), e.commands.join(", "));
+    f.list(
+        l(Text::Packages),
+        e.packages
+            .iter()
+            .map(|(manager, names)| format!("{} ({manager})", names.join(", "))),
+    );
+    if let Some(a) = upstream {
+        f.add(l(Text::UpstreamVersion), announced(lang, a));
+    }
+    f
+}
+
+pub fn announced(lang: Lang, a: &Announced) -> String {
+    let version = a.version.as_deref().unwrap_or(t(lang, Text::Unknown));
+    let when = date(a.checked_at as i64);
+    format!("{version} ({} {when})", t(lang, Text::CheckedOn))
 }
 
 #[cfg(test)]

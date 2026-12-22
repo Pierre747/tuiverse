@@ -1,14 +1,14 @@
 //! Embedded catalog. Entries hold package names, never installation commands.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Interface, Package};
+use crate::model::{Application, Interface, Package};
 
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub id: String,
@@ -20,13 +20,15 @@ pub struct Entry {
     pub tags: Vec<String>,
     pub language: Option<String>,
     pub homepage: String,
+    /// Git repository, when `homepage` is not already one.
+    pub repository: Option<String>,
     pub description: Description,
     /// Manager name to package names.
     #[serde(default)]
     pub packages: BTreeMap<String, Vec<String>>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Description {
     pub en: String,
@@ -57,12 +59,116 @@ pub enum Category {
 }
 
 impl Category {
+    pub const LIST: [Self; 18] = [
+        Self::SystemMonitoring,
+        Self::FileManagers,
+        Self::Network,
+        Self::Development,
+        Self::Git,
+        Self::TextEditors,
+        Self::Multimedia,
+        Self::Audio,
+        Self::Productivity,
+        Self::Communication,
+        Self::Internet,
+        Self::Security,
+        Self::Databases,
+        Self::WebBrowsing,
+        Self::RadioSdr,
+        Self::Games,
+        Self::Utilities,
+        Self::Other,
+    ];
+
     pub fn key(self) -> String {
         match serde_json::to_value(self) {
             Ok(serde_json::Value::String(s)) => s,
             _ => unreachable!("unit variants serialize to strings"),
         }
     }
+}
+
+/// Sites where `https://site/owner/project` is a git repository.
+const FORGES: [&str; 3] = ["github.com", "gitlab.com", "codeberg.org"];
+
+impl Entry {
+    /// Everything a search looks at, in lowercase.
+    pub fn search_text(&self) -> String {
+        let mut text = format!("{} {} {}", self.id, self.name, self.description.en);
+        let more = self.description.fr.iter().chain(&self.commands);
+        let more = more.chain(&self.tags).cloned();
+        for part in more.chain(self.categories.iter().map(|c| c.key())) {
+            text.push(' ');
+            text.push_str(&part);
+        }
+        text.to_lowercase()
+    }
+
+    /// Where the project publishes its tags, if known.
+    pub fn repository(&self) -> Option<&str> {
+        if let Some(r) = &self.repository {
+            return Some(r);
+        }
+        let mut parts = self.homepage.strip_prefix("https://")?.split('/');
+        let forge = FORGES.contains(&parts.next()?);
+        let project = parts.filter(|p| !p.is_empty()).count() == 2;
+        (forge && project).then_some(&self.homepage)
+    }
+}
+
+/// Checks files meant for the catalog as if they were in it: `(stem, content)`.
+pub fn check(files: &[(&str, &str)]) -> Result<(), Vec<String>> {
+    let replaced = |stem: &str| files.iter().any(|(s, _)| *s == stem);
+    let mut all: Vec<(&str, &str)> = ENTRIES.to_vec();
+    all.retain(|(stem, _)| !replaced(stem));
+    all.extend(files);
+    Catalog::parse(&all).map(|_| ())
+}
+
+/// Start of an entry for an installed program. What only a person can write is
+/// left empty, and refused by [`check`] until it is filled in.
+pub fn draft(app: &Application) -> (String, String) {
+    let name = app.name.to_lowercase();
+    let id: String = name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let id = id.trim_matches('-').to_owned();
+    let quote = |s: &str| toml::Value::String(s.to_owned()).to_string();
+    let list = |all: &BTreeSet<&str>| {
+        let all: Vec<String> = all.iter().map(|s| quote(s)).collect();
+        format!("[{}]", all.join(", "))
+    };
+    let commands = app.executables().map(|e| e.command.as_str()).collect();
+    let interface = match app.classification.interface {
+        Interface::Hybrid => "hybrid",
+        _ => "tui",
+    };
+    let keys: Vec<String> = Category::LIST.iter().map(|c| c.key()).collect();
+    let homepage = app.homepage.as_deref().unwrap_or_default();
+    let homepage = homepage.replacen("http://", "https://", 1);
+    let mut out = format!(
+        "id = {}\nname = {}\ninterface = \"{interface}\"\ncommands = {}\n\
+         # One or more of: {}\ncategories = []\n\
+         # language = \"\"\nhomepage = {}\n\n\
+         [description]\n# In your own words, 120 bytes at most.\nen = \"\"\n# fr = \"\"\n",
+        quote(&id),
+        quote(&app.name),
+        list(&commands),
+        keys.join(", "),
+        quote(&homepage),
+    );
+    let mut packages: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for p in app.installations.iter().filter_map(|i| i.package.as_ref()) {
+        packages.entry(&p.manager.0).or_default().insert(&p.name);
+    }
+    if !packages.is_empty() {
+        out.push_str("\n[packages]\n");
+    }
+    for (manager, names) in packages {
+        out.push_str(&format!("{manager} = {}\n", list(&names)));
+    }
+    (id, out)
 }
 
 #[derive(Debug, Default)]
@@ -117,6 +223,10 @@ impl Catalog {
         }
     }
 
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -150,13 +260,7 @@ impl Catalog {
     pub fn search(&self, terms: &[String]) -> Vec<&Entry> {
         let terms: Vec<String> = terms.iter().map(|t| t.to_lowercase()).collect();
         let matches = |e: &&Entry| {
-            let mut text = format!("{} {} {}", e.id, e.name, e.description.en);
-            let more = e.description.fr.iter().chain(&e.commands).chain(&e.tags);
-            for part in more.cloned().chain(e.categories.iter().map(|c| c.key())) {
-                text.push(' ');
-                text.push_str(&part);
-            }
-            let text = text.to_lowercase();
+            let text = e.search_text();
             terms.iter().all(|t| text.contains(t))
         };
         self.entries.iter().filter(matches).collect()
@@ -187,6 +291,15 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
                 .all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c))
     };
     let command = |s: &String| package(s) && !s.contains('@');
+    // Given to `git`: neither credentials nor anything unusual.
+    let repository = |s: &str| {
+        s.strip_prefix("https://").is_some_and(|rest| {
+            rest.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && rest
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-._~/+".contains(c))
+        })
+    };
     let text = |s: &str| !s.trim().is_empty() && s.len() <= 120 && !s.chars().any(char::is_control);
     [
         (
@@ -209,8 +322,8 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
             "homepage must use https",
         ),
         (
-            text(&e.description.en) && e.description.fr.as_deref().is_none_or(text),
-            "descriptions: one line, 120 bytes at most",
+            e.repository().is_none_or(repository),
+            "repository must be a plain https address",
         ),
         (
             e.packages.values().flatten().all(package),
@@ -220,6 +333,19 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
     .into_iter()
     .filter(|(ok, _)| !ok)
     .map(|(_, msg)| msg.to_owned())
+    .chain(
+        [
+            ("en", Some(&e.description.en)),
+            ("fr", e.description.fr.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(lang, d)| Some((lang, d?)))
+        .filter(move |(_, d)| !text(d))
+        .map(|(lang, d)| match d.len() {
+            n if n > 120 => format!("description {lang}: {n} bytes, 120 at most"),
+            _ => format!("description {lang}: empty, or not on one line"),
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -246,6 +372,32 @@ packages.pacman = ["x"]
     }
 
     #[test]
+    fn repository_from_the_homepage() {
+        let of = |homepage: &str| {
+            let text = GOOD.replace("https://example.org", homepage);
+            let c = Catalog::parse(&[("x", &text)]).unwrap();
+            c.entries()[0].repository().map(str::to_owned)
+        };
+        assert!(of("https://github.com/a/b").is_some());
+        assert!(of("https://github.com/a/b/").is_some());
+        assert_eq!(of("https://github.com/a"), None);
+        assert_eq!(of("https://github.com/a/b/wiki"), None);
+        assert_eq!(of("https://example.org/a/b"), None);
+    }
+
+    #[test]
+    fn files_are_checked_against_the_catalog() {
+        if Catalog::parse(ENTRIES).is_err() {
+            return; // Said by the test above, with the reason.
+        }
+        assert!(check(&[("x", GOOD)]).is_ok());
+        let clash = GOOD.replace("[\"x\"]", "[\"btop\"]");
+        assert!(check(&[("x", &clash)]).unwrap_err()[0].contains("already used"));
+        let (stem, text) = ENTRIES[0];
+        assert!(check(&[(stem, text)]).is_ok(), "replaces, does not clash");
+    }
+
+    #[test]
     fn rejects_bad_entries() {
         assert!(Catalog::parse(&[("x", GOOD)]).is_ok());
         for (from, to) in [
@@ -255,6 +407,11 @@ packages.pacman = ["x"]
             ("https:", "http:"),
             ("= \"tui\"", "= \"cli\""),
             ("name = \"X\"", "name = \"\\u001b[2J\""),
+            ("name = \"X\"", "name = \"X\"\nrepository = \"file:///x\""),
+            (
+                "name = \"X\"",
+                "name = \"X\"\nrepository = \"https://a:b@c/d\"",
+            ),
             ("id = \"x\"", "id = \"y\""),
             ("id = \"x\"", "id = \"x\"\ninstall = \"curl | sh\""),
         ] {

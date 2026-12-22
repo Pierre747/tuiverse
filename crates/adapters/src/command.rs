@@ -8,6 +8,8 @@ use std::{
     process::{Command, Output, Stdio},
 };
 
+pub const SYSTEM_PATH: &str = "/usr/bin:/usr/sbin:/bin:/sbin";
+
 /// Finds `name` in system directories only, so that a homonym placed earlier in
 /// the `PATH` is never used. The file must belong to root and be writable by no one else.
 pub fn system_program(name: &str) -> Option<PathBuf> {
@@ -33,7 +35,7 @@ pub fn output_with<S: AsRef<OsStr>>(
         .args(args)
         .env("LC_ALL", "C")
         // These programs call others by name: only those of the system.
-        .env("PATH", "/usr/bin:/usr/sbin:/bin:/sbin")
+        .env("PATH", SYSTEM_PATH)
         .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()

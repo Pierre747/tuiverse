@@ -1,0 +1,15 @@
+id = "tty-clock"
+name = "tty-clock"
+interface = "tui"
+commands = ["tty-clock"]
+categories = ["utilities"]
+tags = ["time", "date"]
+language = "C"
+homepage = "https://github.com/xorg62/tty-clock"
+
+[description]
+en = "Large digital clock that fills the terminal"
+fr = "Grande horloge numérique dans le terminal"
+
+[packages]
+pacman = ["tty-clock"]

@@ -265,6 +265,35 @@ impl Snapshot {
     }
 }
 
+/// Latest versions announced by the projects, by catalog identifier. Can be lost
+/// at any time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Upstream(pub BTreeMap<String, Announced>);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Announced {
+    /// `None`: the tags of the project do not tell.
+    pub version: Option<String>,
+    pub checked_at: u64,
+}
+
+impl Upstream {
+    fn path(dirs: &Dirs) -> PathBuf {
+        dirs.cache.join("upstream.json")
+    }
+
+    pub fn load(dirs: &Dirs) -> Self {
+        let bytes = fs::read(Self::path(dirs)).unwrap_or_default();
+        serde_json::from_slice(&bytes).unwrap_or_default()
+    }
+
+    pub fn save(&self, dirs: &Dirs) -> io::Result<()> {
+        fs::create_dir_all(&dirs.cache)?;
+        write_atomic(&Self::path(dirs), &serde_json::to_vec(self)?)
+    }
+}
+
 /// Result of the last update checks. Can be lost at any time.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Updates {

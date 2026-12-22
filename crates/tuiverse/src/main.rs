@@ -11,6 +11,7 @@ mod ui;
 use std::{
     collections::HashSet,
     ffi::OsString,
+    fs,
     io::{self, IsTerminal, Write},
     path::PathBuf,
     process::ExitCode,
@@ -25,12 +26,13 @@ use signal_hook::{
 };
 use tuiverse_core::{
     adapter::Operation,
-    model::{Application, Interface},
-    store::{AppChoices, Config, Dirs, Journal, Snapshot, Updates},
+    catalog::{self, Entry},
+    model::{AppId, Application, Interface},
+    store::{AppChoices, Config, Dirs, Journal, Snapshot, Updates, Upstream},
     text::printable,
 };
 
-use engine::{Engine, Result, Scan};
+use engine::{Engine, Result, Scan, matching};
 use lang::{Lang, Text, pair, t};
 use report::{Applications, UpdateLine};
 
@@ -44,6 +46,9 @@ fn main() -> ExitCode {
     });
     let args = cli::command(lang).get_matches();
     let result = (|| {
+        if let Some(("check-entry", args)) = args.subcommand() {
+            return check_entries(lang, args);
+        }
         let dirs = dirs.ok_or_else(|| t(lang, Text::NoHome).to_owned())?;
         let config = config.map_err(|e| e.to_string())?.unwrap_or_default();
         run(Engine::new(lang, dirs, config), &args)
@@ -110,13 +115,34 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         }
         "info" => {
             let apps = scan(true)?.inventory.applications;
-            let app = engine.find(&apps, text("app"))?;
+            let found = engine.find(&apps, text("app"));
+            // Not installed, but known: say what it is.
+            if let (true, Ok(e)) = (
+                matching(&apps, text("app")).is_empty(),
+                engine.entry(text("app")),
+            ) {
+                let known = Upstream::load(&engine.dirs);
+                return Ok(if json {
+                    report::json(serde_json::json!({ "applications": [], "catalog": [e] }))
+                } else {
+                    let fields = report::entry(&engine, e, known.0.get(&e.id));
+                    format!("{}\n{}", e.name, fields.render(2))
+                });
+            }
+            let app = found?;
             let applications = vec![app];
             Ok(if json {
                 report::json(Applications { applications })
             } else {
                 let updates = Updates::load(&engine.dirs);
-                report::info(lang, app, engine.description(app), &updates)
+                let mut out = report::info(lang, app, engine.description(app), &updates);
+                if let AppId::Catalog(id) = &app.id
+                    && let Some(a) = Upstream::load(&engine.dirs).0.get(id)
+                {
+                    let label = t(lang, Text::UpstreamVersion);
+                    out += &format!("\n{}\n", pair(lang, label, report::announced(lang, a)));
+                }
+                out
             })
         }
         "launch" => {
@@ -193,6 +219,47 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             };
             operate(&engine, &operation, flag("dry-run"), json)
         }
+        "catalog" => {
+            let terms: Vec<String> = args
+                .get_many::<String>("terms")
+                .map(|v| v.map(|t| t.to_lowercase()).collect())
+                .unwrap_or_default();
+            let mut entries: Vec<&Entry> = engine.catalog.entries().iter().collect();
+            entries.retain(|e| {
+                let words = engine.search_text(e);
+                terms.iter().all(|t| words.contains(t))
+            });
+            let apps = scan(true)?.inventory.applications;
+            let installed = report::installed_versions(&apps);
+            Ok(if json {
+                let ids: Vec<&&str> = installed.keys().collect();
+                report::json(serde_json::json!({ "catalog": entries, "installed": ids }))
+            } else {
+                report::catalog(&engine, &entries, &installed)
+            })
+        }
+        "upstream" => {
+            let entry = engine.entry(text("app"))?;
+            let answer = engine.upstream(&entry.id)?;
+            Ok(if json {
+                let source = entry.repository();
+                report::json(serde_json::json!({
+                    "id": entry.id, "version": answer.version, "source": source,
+                }))
+            } else {
+                let version = answer.version.as_deref().unwrap_or(t(lang, Text::Unknown));
+                let from = entry.repository().unwrap_or_default();
+                format!("{} ({from})\n", pair(lang, &entry.name, printable(version)))
+            })
+        }
+        "draft" => {
+            let apps = scan(true)?.inventory.applications;
+            let app = engine.find(&apps, text("app"))?;
+            if let AppId::Catalog(id) = &app.id {
+                return Err(pair(lang, t(lang, Text::AlreadyInCatalog), id));
+            }
+            Ok(catalog::draft(app).1)
+        }
         "log" => {
             let operations = Journal::load(&engine.dirs);
             Ok(if json {
@@ -222,6 +289,26 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         }
         other => Err(other.to_owned()),
     }
+}
+
+/// Works without the embedded catalog: from a source tree, the entry to check is
+/// already in it, mistakes included.
+fn check_entries(lang: Lang, args: &ArgMatches) -> Result<String> {
+    let paths: Vec<&PathBuf> = args.get_many("files").into_iter().flatten().collect();
+    let mut files = Vec::new();
+    for p in &paths {
+        let stem = p.file_stem().unwrap_or_default().to_string_lossy();
+        let body = fs::read_to_string(p);
+        let body = body.map_err(|e| pair(lang, &p.display().to_string(), e))?;
+        files.push((stem.into_owned(), body));
+    }
+    let files: Vec<(&str, &str)> = files.iter().map(|(a, b)| (&**a, &**b)).collect();
+    catalog::check(&files).map_err(|e| e.join("\n"))?;
+    let done = files.iter().map(|(stem, _)| {
+        let stem = printable(stem);
+        pair(lang, &stem, t(lang, Text::EntryValid)) + "\n"
+    });
+    Ok(done.collect())
 }
 
 fn operate(engine: &Engine, operation: &Operation, dry_run: bool, json: bool) -> Result<String> {

@@ -18,15 +18,17 @@ use tuiverse_core::{
     model::{AppId, Application, Interface},
     path_scan::{self, PathIssue, SearchDir},
     store::{
-        AnalysisCache, AppChoices, AurHelper, Colors, Config, Dirs, History, Journal, Launch,
-        Library, Performed, Snapshot, Updates,
+        AnalysisCache, Announced, AppChoices, AurHelper, Colors, Config, Dirs, History, Journal,
+        Launch, Library, Performed, Snapshot, Updates, Upstream,
     },
     text::printable,
 };
 
+use tuiverse_adapters::upstream::{self, UpstreamError};
+
 use crate::{
     doctor,
-    lang::{Lang, Text, pair, t},
+    lang::{Lang, Text, category, pair, t},
     launch::{self, Outcome, Request},
     report,
 };
@@ -148,6 +150,50 @@ impl Engine {
         Ok((updates, notices))
     }
 
+    /// Lowercase text to search in an entry, with its categories as displayed.
+    pub fn search_text(&self, e: &Entry) -> String {
+        let names = e.categories.iter().map(|c| category(self.lang, *c));
+        let names: Vec<String> = names.map(str::to_lowercase).collect();
+        format!("{} {}", e.search_text(), names.join(" "))
+    }
+
+    /// Entry of the catalog by identifier, name, command or installed application.
+    pub fn entry(&self, query: &str) -> Result<&Entry> {
+        let entries = self.catalog.entries().iter();
+        let named = || entries.clone().find(|e| e.name.eq_ignore_ascii_case(query));
+        let found = self.catalog.get(query).or_else(named);
+        let found = found.or_else(|| self.catalog.find_command(query));
+        found.ok_or_else(|| pair(self.lang, t(self.lang, Text::NotFound), query))
+    }
+
+    /// Asks the project itself, on the network, for its latest version.
+    pub fn upstream(&self, id: &str) -> Result<Announced> {
+        let l = self.lang;
+        let entry = self.entry(id)?;
+        let url = entry.repository();
+        let url = url.ok_or_else(|| pair(l, &entry.name, t(l, Text::NoRepository)))?;
+        let tags = upstream::tags(url).map_err(|e| match e {
+            UpstreamError::NoGit => t(l, Text::NoGit).to_owned(),
+            UpstreamError::TooSlow => pair(l, url, t(l, Text::TooSlow)),
+            UpstreamError::Failed(why) => pair(l, url, why),
+        })?;
+        let project = url.trim_end_matches('/').rsplit('/').next();
+        let mut names = vec![entry.id.as_str(), &entry.name];
+        names.extend(project.map(|p| p.trim_end_matches(".git")));
+        names.extend(entry.commands.iter().map(String::as_str));
+        let answer = Announced {
+            version: upstream::latest(&tags, &names),
+            checked_at: now(),
+        };
+        if may_write() {
+            let mut all = Upstream::load(&self.dirs);
+            all.0.insert(entry.id.clone(), answer.clone());
+            // Only a cache: the answer itself matters more.
+            let _ = all.save(&self.dirs);
+        }
+        Ok(answer)
+    }
+
     /// Prepares an operation. Nothing is changed.
     pub fn plan(&self, operation: &Operation) -> Result<Plan> {
         let managers = self.managers().first();
@@ -215,15 +261,26 @@ impl Engine {
             terms: vec![query.to_owned()],
             names: names.clone(),
         });
-        for n in &search.notices {
-            self.warn(&doctor::notice(l, n));
-        }
         let candidates = std::iter::once(query).chain(names.iter().map(String::as_str));
         // The answers follow the order in which pacman would choose.
         let found = candidates
             .flat_map(|n| search.found.iter().filter(move |f| f.name == n))
             .min_by_key(|f| f.repository == "aur");
-        let found = found.ok_or_else(|| pair(l, t(l, Text::PackageNotFound), query))?;
+        if let (None, [name, ..]) = (found, names.as_slice()) {
+            // Known to exist, but not in the repositories: the plan says what
+            // is missing, such as a tool for the AUR.
+            return Ok(Operation::Install {
+                repository: "aur".into(),
+                name: name.clone(),
+            });
+        }
+        // Why the search was incomplete only matters when it finds nothing.
+        let found = found.ok_or_else(|| {
+            let why = search.notices.iter().map(|n| doctor::notice(l, n));
+            let first = pair(l, t(l, Text::PackageNotFound), query);
+            let all: Vec<String> = std::iter::once(first).chain(why).collect();
+            all.join("\n")
+        })?;
         Ok(Operation::Install {
             repository: found.repository.clone(),
             name: found.name.clone(),
@@ -379,6 +436,11 @@ impl Engine {
         Ok(launch)
     }
 
+    /// Installs an application of the catalog from wherever it is offered.
+    pub fn plan_entry(&self, id: &str) -> Result<Plan> {
+        self.plan(&self.to_install(id)?)
+    }
+
     /// Text of the catalog in the user's language, or that of the package.
     pub fn description<'a>(&'a self, app: &'a Application) -> Option<&'a str> {
         let entry = match &app.id {
@@ -390,7 +452,7 @@ impl Engine {
             .or(app.description.as_deref())
     }
 
-    fn entry_description<'a>(&self, e: &'a Entry) -> &'a str {
+    pub fn entry_description<'a>(&self, e: &'a Entry) -> &'a str {
         match (self.lang, &e.description.fr) {
             (Lang::Fr, Some(fr)) => fr,
             _ => &e.description.en,
@@ -403,7 +465,7 @@ impl Engine {
     }
 }
 
-fn matching<'a>(apps: &'a [Application], query: &str) -> Vec<&'a Application> {
+pub fn matching<'a>(apps: &'a [Application], query: &str) -> Vec<&'a Application> {
     let tests: [&dyn Fn(&Application) -> bool; 3] = [
         &|a| a.id.to_string() == query,
         &|a| a.name.eq_ignore_ascii_case(query) || a.executables().any(|e| e.command == query),

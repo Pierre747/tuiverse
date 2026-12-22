@@ -1,0 +1,23 @@
+name: Suggest an application / Proposer une application
+description: For the catalog, if you do not want to write the entry yourself / Pour le catalogue, sans écrire l'entrée vous-même
+body:
+  - type: input
+    id: homepage
+    attributes:
+      label: Homepage / Site
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command typed to start it / Commande qui la lance
+    validations:
+      required: true
+  - type: input
+    id: package
+    attributes:
+      label: Package name (repositories or AUR) / Nom du paquet (dépôts ou AUR)
+  - type: textarea
+    id: why
+    attributes:
+      label: What it does, in your own words / Ce qu'elle fait, avec vos mots

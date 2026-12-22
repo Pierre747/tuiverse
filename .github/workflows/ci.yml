@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Packages get renamed or removed: check the whole catalog every week.
+    - cron: "23 4 * * 1"
 permissions:
   contents: read
 env:
@@ -16,6 +19,25 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Packages exist and ship the commands
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Only what changed, so that nobody has to repair an older entry.
+          if [ "$GITHUB_EVENT_NAME" != schedule ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=d -z "$BASE" HEAD -- 'crates/core/catalog/*.toml' >changed
+            [ -s changed ] || { echo "no entry changed"; exit 0; }
+            xargs -0 python3 tests/catalog.py <changed >claims.tsv
+          else
+            python3 tests/catalog.py >claims.tsv
+          fi
+          docker run --rm -v "$PWD/tests:/t:ro" -v "$PWD/claims.tsv:/claims.tsv:ro" archlinux bash /t/catalog.sh
   msrv:
     runs-on: ubuntu-latest
     steps:

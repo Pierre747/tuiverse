@@ -1,0 +1,74 @@
+# Ajouter une application au catalogue
+
+[English version](README.md)
+
+Un fichier par application. Il faut connaître l'application, pas Rust.
+
+## 1. Commencer l'entrée
+
+Si l'application est installée :
+
+```bash
+tuiverse draft <commande> > crates/core/catalog/<id>.toml
+```
+
+Sinon, ou sans TUIverse, copiez ceci :
+
+```toml
+id = "bottom"
+name = "bottom"
+interface = "tui"
+commands = ["btm"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/ClementTsang/bottom"
+
+[description]
+en = "Graphical process and system monitor"
+fr = "Moniteur graphique de processus et du système"
+
+[packages]
+pacman = ["bottom"]
+```
+
+## 2. La compléter
+
+| Champ | Contenu |
+|---|---|
+| `id` | Minuscules, chiffres et `-`. Identique au nom du fichier |
+| `name` | Tel que le projet l'écrit |
+| `interface` | `tui`, ou `hybrid` si c'est aussi souvent une commande ordinaire |
+| `commands` | Ce qu'on tape, pas le nom du paquet. Toutes, si les distributions diffèrent |
+| `categories` | Une ou plusieurs, la principale d'abord. Voir plus bas |
+| `tags` | Facultatif. D'autres mots pour la recherche, comme `["cpu", "processes"]` |
+| `language` | Facultatif. Langage de programmation principal |
+| `homepage` | En `https` |
+| `repository` | Facultatif. Adresse `https` du dépôt git, si `homepage` n'en est pas déjà un sur GitHub, GitLab ou Codeberg. Sert à demander la dernière version |
+| `description` | Une ligne en anglais (`en`), 120 octets au plus. `fr` est bienvenu, pas obligatoire |
+| `packages` | Noms exacts pour `pacman`, dépôts officiels ou AUR. À chercher sur [archlinux.org](https://archlinux.org/packages/) et [l'AUR](https://aur.archlinux.org/packages). Seul gestionnaire pour l'instant |
+
+Catégories : `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. Un petit outil qui n'entre nulle part ailleurs va dans `utilities`.
+
+Règles :
+
+- L'application occupe tout le terminal, comme `htop`. Une commande qui affiche seulement du texte n'a pas sa place ici.
+- Écrivez la description vous-même. Ne la copiez pas d'une autre liste : awesome-tuis, par exemple, n'a pas de licence.
+- Il n'y a pas de champ pour une commande d'installation, volontairement.
+
+## 3. La vérifier
+
+```bash
+tuiverse check-entry crates/core/catalog/<id>.toml
+```
+
+Sans TUIverse, `cargo test -p tuiverse-core` vérifie toutes les entrées, et `cargo run -- check-entry <fichier>` seulement la vôtre.
+
+## 4. Ouvrir une pull request
+
+La CI vérifie à nouveau l'entrée, puis que les paquets existent et fournissent la commande. Pour l'AUR, elle vérifie seulement que le paquet existe.
+
+Chaque semaine, la CI contrôle aussi tout le catalogue, car des paquets sont renommés ou retirés.
+
+## Licence
+
+Les données de ce répertoire sont versées au domaine public sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.fr). En proposant une entrée, vous l'acceptez.

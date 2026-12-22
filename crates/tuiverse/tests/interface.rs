@@ -463,7 +463,7 @@ fn searching_repositories_does_not_block() {
     s.program("alpha", "echo");
     let mut t = s.open();
     t.ready();
-    t.send("\t\t\t");
+    t.send("\t\t\t\t");
     t.see("Press / to search");
     t.send("/no-such-package-anywhere\r");
     t.see("No match.");

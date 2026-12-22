@@ -113,6 +113,28 @@ pub fn command(lang: Lang) -> Command {
                 .arg(flag("unneeded", Text::ArgUnneeded))
                 .args([dry_run(), plan_json()]),
         )
+        .subcommand(
+            sub("catalog", Text::CmdCatalog)
+                .arg(
+                    Arg::new("terms")
+                        .num_args(0..)
+                        .help_heading("Arguments")
+                        .help(h(Text::ArgWords)),
+                )
+                .arg(json()),
+        )
+        .subcommand(sub("upstream", Text::CmdUpstream).arg(app()).arg(json()))
+        .subcommand(sub("draft", Text::CmdDraft).arg(app()))
+        .subcommand(
+            sub("check-entry", Text::CmdCheckEntry).arg(
+                Arg::new("files")
+                    .required(true)
+                    .num_args(1..)
+                    .value_parser(value_parser!(std::path::PathBuf))
+                    .help_heading("Arguments")
+                    .help(h(Text::ArgFiles)),
+            ),
+        )
         .subcommand(sub("log", Text::CmdLog).arg(json()))
         .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
         .subcommand(
