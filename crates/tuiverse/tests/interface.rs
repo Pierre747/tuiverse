@@ -314,7 +314,7 @@ fn suspend_from_a_shell_and_resume() {
     let s = Sandbox::new();
     s.program(
         "app",
-        "echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
+        "echo $$ >$OUT.pid; echo RUNNING; read x; echo \"resumed=$x\" >$OUT; /usr/bin/sleep 1",
     );
     let mut t = s.start(&["/bin/bash", "--norc", "--noprofile", "-i"]);
     t.send(&format!("PS1='$ '; {BIN}\r"));
@@ -333,6 +333,14 @@ fn suspend_from_a_shell_and_resume() {
     t.send("\x1a");
     t.wait("second stop", || {
         t.text().matches("Stopped").count() == 2 && prompt(&t)
+    });
+    // The shell may be back before the kernel has stopped the application, which
+    // then still takes one key.
+    let pid = fs::read_to_string(s.path("out.pid")).unwrap();
+    let stat = format!("/proc/{}/stat", pid.trim());
+    t.wait("application stopped", || {
+        let stat = fs::read_to_string(&stat).unwrap();
+        stat.rsplit_once(") ").unwrap().1.starts_with('T')
     });
     t.send("fg\r");
     thread::sleep(Duration::from_millis(200));
