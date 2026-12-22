@@ -144,7 +144,7 @@ Lo que puedes hacer con la aplicación elegida siempre aparece en botones: abrir
 
 ## Comandos
 
-Cada comando funciona sin la interfaz, en un script o por costumbre. `tuiverse help <comando>` explica uno.
+Cada comando funciona sin la interfaz, en un script o por costumbre. `tuiverse <comando> --help` explica uno.
 
 | Comando | Función |
 |---|---|

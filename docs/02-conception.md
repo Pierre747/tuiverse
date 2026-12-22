@@ -323,7 +323,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **RPM non signé.** La commande `rpm` de Fedora 45 le refuse. `dnf install` l'accepte et signale l'absence de signature. Signer demande une clé qui appartient à la personne qui publie.
 - **Licences.** Un programme statique contient ses bibliothèques : `THIRD-PARTY.md`, produit à chaque construction, reprend leurs licences.
 - **ARM64.** Construit et testé sur une machine ARM de GitHub, dans des conteneurs Debian, Ubuntu, Fedora et AlmaLinux. Pas essayé sur Arch Linux ARM ni sur un Raspberry Pi.
-- **Rien n'est publié automatiquement.** Une étiquette `v1.0.0` prépare un brouillon ; quelqu'un le relit et le publie.
+- **Rien n'est publié automatiquement.** Quelqu'un crée la version sur GitHub, et le workflow y ajoute les fichiers. Une étiquette seule ne prépare qu'un brouillon.
 
 ## 21. Refonte de l'interface, après le premier essai réel
 

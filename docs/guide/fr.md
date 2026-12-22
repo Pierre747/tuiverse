@@ -144,7 +144,7 @@ Ce que vous pouvez faire de l'application choisie est toujours affiché sous for
 
 ## Commandes
 
-Chaque commande marche sans l'interface, dans un script ou par habitude. `tuiverse help <commande>` en explique une.
+Chaque commande marche sans l'interface, dans un script ou par habitude. `tuiverse <commande> --help` en explique une.
 
 | Commande | Rôle |
 |---|---|

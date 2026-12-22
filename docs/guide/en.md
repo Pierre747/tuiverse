@@ -144,7 +144,7 @@ What can be done with the selected application is always shown as buttons: open,
 
 ## Commands
 
-Every command works without the interface, for scripts or by habit. `tuiverse help <command>` explains one.
+Every command works without the interface, for scripts or by habit. `tuiverse <command> --help` explains one.
 
 | Command | Purpose |
 |---|---|

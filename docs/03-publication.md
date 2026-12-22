@@ -2,18 +2,18 @@
 
 La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décision.
 
-## Avant la première version
+## État
 
-1. **Essayer sur une vraie machine**, surtout avec Paru ou Yay, jamais testés pour de vrai. Un essai prudent : `tuiverse doctor`, `tuiverse updates`, puis `tuiverse install <paquet> --dry-run`.
-2. **Rendre le dépôt public** : Settings, General, Danger Zone, Change visibility. Tant qu'il est privé, personne d'autre ne peut télécharger les fichiers, et les paquets AUR ne se construisent pas. L'historique devient public lui aussi.
+- La 1.0.0 est publiée sur GitHub depuis le 22 décembre 2026. Le dépôt est public.
+- Paru et Yay n'ont pas encore été essayés sur une vraie machine. Un essai prudent : `tuiverse updates`, puis `tuiverse install aur/<paquet> --dry-run`.
 
 ## À chaque version
 
 1. Mettre le numéro dans `Cargo.toml` (trois endroits) et les deux `PKGBUILD`. Ajouter la version en tête de `CHANGELOG.md` : ce texte devient celui de la page publiée. Les README pointent toujours vers la dernière version, sans numéro.
 2. Attendre que CI et Release soient au vert sur `main`.
-3. Sur GitHub, [créer la version](https://github.com/Pierre747/tuiverse/releases/new) avec une étiquette neuve, comme `v1.0.0`, sur `main`, et la publier. Le workflow Release refait tous les essais, puis y ajoute les fichiers et le texte de `CHANGELOG.md`, en une vingtaine de minutes.
+3. Sur GitHub, [créer la version](https://github.com/Pierre747/tuiverse/releases/new) avec une étiquette neuve, comme `v1.0.1`, sur `main`, et la publier. Le workflow Release refait tous les essais, puis y ajoute les fichiers et le texte de `CHANGELOG.md`, en une vingtaine de minutes.
 
-   Ou en ligne de commande : `git tag v1.0.0 && git push origin v1.0.0`. Le workflow prépare alors un brouillon, à relire et à publier.
+   Ou en ligne de commande : `git tag v1.0.1 && git push origin v1.0.1`. Le workflow prépare alors un brouillon, à relire et à publier.
 
 ## crates.io
 
