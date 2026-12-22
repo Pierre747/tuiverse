@@ -51,6 +51,8 @@ t_python() {
   sed -i 's/, specifier = "==5.0"//' /home/user/.local/share/uv/tools/cowsay/uv-receipt.toml
   cycle uv cowsay cowsay 'uv tool upgrade -- cowsay$' 'uv tool uninstall -- cowsay$'
   install uv cowsay 'uv tool install -- cowsay$'
+  # npm has another program of this name.
+  run uv tool uninstall -q cowsay >/dev/null
 }
 t_npm() {
   run npm install -g --silent cowsay@1.4.0 >/dev/null
