@@ -601,7 +601,7 @@ fn with_targets<'a>(args: &[&'a str], targets: &'a [String]) -> Vec<&'a str> {
 /// The mark tells answers apart from anything else pacman prints.
 const PRINT: &str = "tuiverse|%n|%v|%r";
 
-fn parse_print(line: &str) -> Option<(String, String, String)> {
+pub(crate) fn parse_print(line: &str) -> Option<(String, String, String)> {
     let mut parts = line.strip_prefix("tuiverse|")?.split('|');
     let mut next = || parts.next().map(str::to_owned);
     Some((next()?, next()?, next()?))
@@ -652,7 +652,7 @@ fn name_and_version(line: &str) -> Option<(String, String)> {
 }
 
 /// `name 1-1 -> 2-1`, then `[ignored]` for packages of `IgnorePkg`.
-fn parse_upgrade(line: &str) -> Option<(String, Checked)> {
+pub(crate) fn parse_upgrade(line: &str) -> Option<(String, Checked)> {
     let mut words = line.split(' ');
     let (name, installed) = (words.next()?, words.next()?);
     let (arrow, available) = (words.next()?, words.next()?);
@@ -822,7 +822,7 @@ fn bare_name(dep: &str) -> &str {
 }
 
 #[derive(Debug, Default)]
-struct SyncList {
+pub(crate) struct SyncList {
     /// Package to repositories, with whether the installed version is that one.
     repos: HashMap<String, Vec<(String, bool)>>,
     missing: Vec<String>,
@@ -830,7 +830,7 @@ struct SyncList {
 
 impl SyncList {
     /// Lines look like `extra htop 3.4.1-1 [installed]` or `[installed: 3.4.0-1]`.
-    fn parse(stdout: &str, stderr: &str) -> Self {
+    pub(crate) fn parse(stdout: &str, stderr: &str) -> Self {
         let mut list = Self::default();
         for line in stdout.lines() {
             let mut words = line.splitn(4, ' ');

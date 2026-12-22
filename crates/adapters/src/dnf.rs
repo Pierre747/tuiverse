@@ -42,7 +42,7 @@ fn rows(text: &str) -> impl Iterator<Item = [&str; 4]> {
 }
 
 /// Names of `x is needed by (installed) name-version-release.arch`.
-fn parse_needed(text: &str) -> Vec<String> {
+pub(crate) fn parse_needed(text: &str) -> Vec<String> {
     let mut names: Vec<String> = text
         .lines()
         .filter_map(|l| l.split_once("(installed) "))

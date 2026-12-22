@@ -35,7 +35,7 @@ pub struct Apt {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Entry {
+pub(crate) struct Entry {
     name: String,
     architecture: String,
     version: String,
@@ -55,7 +55,7 @@ fn paragraphs(text: &str) -> impl Iterator<Item = HashMap<&str, &str>> {
 
 /// Installed packages, named as apt does: with an architecture only if it is
 /// not the one of the system.
-fn parse_status(text: &str) -> Vec<Entry> {
+pub(crate) fn parse_status(text: &str) -> Vec<Entry> {
     let mut all: Vec<Entry> = paragraphs(text)
         .filter_map(|p| {
             let status = p.get("Status").filter(|s| s.ends_with(" installed"))?;
@@ -98,7 +98,7 @@ fn relations(text: &str) -> Vec<String> {
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
-struct Policy {
+pub(crate) struct Policy {
     installed: Option<String>,
     candidate: Option<String>,
     /// Component of the repository that offers each version, such as `main`.
@@ -106,7 +106,7 @@ struct Policy {
 }
 
 /// Output of `apt-cache policy`.
-fn parse_policy(text: &str) -> BTreeMap<String, Policy> {
+pub(crate) fn parse_policy(text: &str) -> BTreeMap<String, Policy> {
     let mut all: BTreeMap<String, Policy> = BTreeMap::new();
     let (mut name, mut version) = (String::new(), String::new());
     let known = |v: &str| Some(v.trim().to_owned()).filter(|v| v != "(none)");
@@ -142,7 +142,7 @@ fn parse_policy(text: &str) -> BTreeMap<String, Policy> {
 }
 
 /// `Inst name [old] (new …)` and `Remv name [old]`.
-fn parse_simulation(text: &str) -> Vec<PackageChange> {
+pub(crate) fn parse_simulation(text: &str) -> Vec<PackageChange> {
     let changes = text.lines().filter_map(|l| {
         let (action, rest) = l.split_once(' ')?;
         let (name, rest) = rest.split_once(' ').unwrap_or((rest, ""));

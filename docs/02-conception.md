@@ -186,7 +186,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 | 5. Catalogue | Vue Catalogue, validation en CI, contributions, versions amont | Une contribution externe suit le guide sans aide |
 | 6. Confort | Thèmes, symboles, touches, profils, notes, collections, import et export | Fait, sauf le panneau intégré et les logos graphiques (§ 18) |
 | 7. Autres gestionnaires | Cargo, pipx, uv, npm, Go, APT, DNF, Flatpak, Homebrew | Fait : chaque adaptateur a ses fixtures et un test en conteneur (§ 19) |
-| 8. Publication | Fuzzing, performances, paquets AUR, deb, rpm, crates.io, ARM64 | Version 1.0 |
+| 8. Publication | Fuzzing, performances, paquets AUR, deb, rpm, crates.io, ARM64 | Prête (§ 20). Reste à [publier](03-publication.md) la version 1.0 |
 
 ## 10. Critères d'acceptation du MVP
 
@@ -313,3 +313,14 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Fixtures.** Elles reprennent la forme de réponses réelles, raccourcies.
 - **Noms du catalogue.** `tests/names.py` les propose et les revérifie. Un nom n'est retenu que si le paquet déclare le même projet et fournit la commande, avec deux exceptions : Homebrew ne publie pas ses commandes, et sous Ubuntu le même nom que sous Arch suffit si la commande y est. Les noms pour DNF et Flatpak restent à faire.
 - **Homonymes.** Un programme dont le catalogue ignore le paquet n'est plus écarté : sa commande donne un verdict *Probable*, jamais *Confirmé*.
+
+## 20. Écarts constatés en phase 8
+
+- **Fuzzing.** Trois cibles : programmes, fichiers, réponses des gestionnaires. La CI les lance une minute à chaque envoi, vingt chaque semaine. Une panique de la bibliothèque `goblin` y serait visible, alors que TUIverse la rattrape à l'usage.
+- **Performances.** Avec 5 000 programmes et 4 cœurs déjà occupés : première image en 29 à 60 ms, première analyse en 2,6 s, analyse avec cache en 0,25 s. Les objectifs étant tenus, rien n'a été optimisé.
+- **APT sans index.** Dans un conteneur Debian, `apt-cache policy` reconstruit son index à chaque appel et ajoute plus d'une seconde. Une installation ordinaire le conserve.
+- **Un seul programme statique** par architecture, commun au `.deb`, au `.rpm` et à l'archive. Le paquet AUR `tuiverse` compile les sources, `tuiverse-bin` reprend l'archive.
+- **RPM non signé.** La commande `rpm` de Fedora 45 le refuse. `dnf install` l'accepte et signale l'absence de signature. Signer demande une clé qui appartient à la personne qui publie.
+- **Licences.** Un programme statique contient ses bibliothèques : `THIRD-PARTY.md`, produit à chaque construction, reprend leurs licences.
+- **ARM64.** Construit et testé sur une machine ARM de GitHub, dans des conteneurs Debian, Ubuntu, Fedora et AlmaLinux. Pas essayé sur Arch Linux ARM ni sur un Raspberry Pi.
+- **Rien n'est publié automatiquement.** Une étiquette `v1.0.0` prépare un brouillon ; quelqu'un le relit et le publie.

@@ -22,7 +22,7 @@ pub struct Flatpak {
     pub roots: Vec<PathBuf>,
 }
 
-struct Row {
+pub(crate) struct Row {
     id: String,
     version: String,
     origin: String,
@@ -39,7 +39,7 @@ fn version(version: &str, commit: &str) -> String {
     }
 }
 
-fn parse_list(out: &str) -> Vec<Row> {
+pub(crate) fn parse_list(out: &str) -> Vec<Row> {
     let rows = out.lines().filter_map(|l| {
         let mut c = l.split('\t').map(str::trim);
         let mut next = || c.next().unwrap_or_default().to_owned();

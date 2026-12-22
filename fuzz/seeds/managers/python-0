@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: Harlequin_X
+Version: 2.18.0
+Summary: SQL IDE
+Project-URL: Homepage, https://harlequin.sh
+License-Expression: MIT
+Requires-Dist: textual[syntax]>=6; python_version > '3'
+Requires-Dist: click>=8
+
+Version: 9

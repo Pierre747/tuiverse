@@ -1,0 +1,2 @@
+[tool]
+requirements = [{ name = "harlequin-x", extras = ["s3"] }]

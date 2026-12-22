@@ -1,0 +1,7 @@
+version = 1
+[[applications]]
+id="btop"
+manager="pacman"
+package="btop"
+collections=["a"]
+note="x"

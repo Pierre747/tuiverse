@@ -21,7 +21,7 @@ pub struct Aur {
 
 /// One package as `-Si` describes it.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-struct Info {
+pub(crate) struct Info {
     name: String,
     version: String,
     description: String,
@@ -133,7 +133,7 @@ pub fn follows_a_repository(name: &str) -> bool {
         .any(|suffix| name.ends_with(suffix))
 }
 
-fn parse_info(out: &str) -> Vec<Info> {
+pub(crate) fn parse_info(out: &str) -> Vec<Info> {
     let mut all: Vec<Info> = Vec::new();
     for line in out.lines() {
         // Continued values are indented.

@@ -1,0 +1,26 @@
+# Maintainer: TUIverse contributors
+pkgname=tuiverse-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Find, launch and manage terminal applications (built by the project)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Pierre747/tuiverse'
+license=('(MIT OR Apache-2.0) AND CC0-1.0')
+provides=('tuiverse')
+conflicts=('tuiverse')
+options=('!strip')
+optdepends=('pacman-contrib: check for updates of the repositories'
+            'paru: packages of the AUR'
+            'yay: packages of the AUR'
+            'git: latest version published by a project')
+source_x86_64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-x86_64-linux.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-aarch64-linux.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  cd "tuiverse-$pkgver-$CARCH-linux"
+  install -Dm755 tuiverse -t "$pkgdir/usr/bin"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 LICENSE-MIT THIRD-PARTY.md -t "$pkgdir/usr/share/licenses/$pkgname"
+}

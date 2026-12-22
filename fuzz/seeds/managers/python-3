@@ -1,0 +1,2 @@
+[tool]
+requirements = [{{ name = "x"{r} }}]

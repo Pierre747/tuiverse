@@ -1,0 +1,80 @@
+# Builds the packages and tries them. For a tag, also drafts a release: nothing
+# is public until someone publishes the draft.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths: [packaging/**, .github/workflows/release.yml, Cargo.toml, "crates/*/Cargo.toml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: rustup toolchain install stable --profile minimal --target "${{ matrix.arch }}-unknown-linux-musl" && rustup default stable
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo test --locked
+      - run: cargo install --locked cargo-about@0.9.3 --features cli
+      - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+      - run: packaging/build.sh "${{ matrix.arch }}"
+      - name: Install, use, remove
+        run: |
+          for image in debian:stable-slim ubuntu:24.04 fedora:latest almalinux:9; do
+            echo "== $image"
+            docker run --rm --network none -v "$PWD:/w:ro" "$image" bash /w/packaging/test.sh /w/target/dist
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: target/dist
+          if-no-files-found: error
+  crates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo publish --locked --workspace --dry-run
+  aur:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: x86_64
+          path: dist
+      - name: Build both packages from this commit
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          git archive --prefix="tuiverse-$version/" -o "dist/tuiverse-$version.tar.gz" HEAD
+          docker run --rm -v "$PWD:/w:ro" archlinux bash /w/packaging/test-aur.sh "$version"
+  draft:
+    if: github.ref_type == 'tag'
+    needs: [build, crates, aur]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- * >SHA256SUMS && cat SHA256SUMS)
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = $2 == v; next} p' CHANGELOG.md >notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "TUIverse ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*

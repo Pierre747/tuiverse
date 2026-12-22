@@ -41,14 +41,14 @@ struct Install {
     no_default_features: bool,
 }
 
-struct Crate {
+pub(crate) struct Crate {
     name: String,
     version: String,
     source: String,
     install: Install,
 }
 
-fn parse(text: &str) -> Result<Vec<Crate>, String> {
+pub(crate) fn parse(text: &str) -> Result<Vec<Crate>, String> {
     let list: List = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let all = list.installs.into_iter().filter_map(|(key, install)| {
         let mut parts = key.splitn(3, ' ').map(str::to_owned);
@@ -63,7 +63,7 @@ fn parse(text: &str) -> Result<Vec<Crate>, String> {
 }
 
 /// `name = "1.2.3"    # description`
-fn parse_search(line: &str) -> Option<(&str, &str, &str)> {
+pub(crate) fn parse_search(line: &str) -> Option<(&str, &str, &str)> {
     let (name, rest) = line.split_once(" = \"")?;
     let (version, rest) = rest.split_once('"')?;
     let description = rest.trim_start().strip_prefix('#').unwrap_or_default();

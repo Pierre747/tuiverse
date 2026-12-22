@@ -78,7 +78,7 @@ pub fn read(dirs: &[PathBuf]) -> Vec<DesktopEntry> {
     out
 }
 
-fn parse(file: &Path, text: &str) -> Option<DesktopEntry> {
+pub fn parse(file: &Path, text: &str) -> Option<DesktopEntry> {
     let main: HashMap<&str, &str> = text
         .lines()
         .skip_while(|l| l.trim() != "[Desktop Entry]")

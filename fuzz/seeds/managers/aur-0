@@ -1,0 +1,15 @@
+Repository      : aur
+Name            : a-bin
+Version         : 2:1.0-1
+Description     : Tool: small
+URL             : https://x
+Depends On      : glibc
+                  Name : trap
+Votes           : 12
+Out Of Date     : No
+
+Repository      : aur
+Name            : b
+Version         : 3-1
+Votes           : 0
+Out Of Date     : Sun, 1 Jan 2025

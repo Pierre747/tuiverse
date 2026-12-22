@@ -6,7 +6,7 @@ Find and start the terminal applications installed on your machine, and see wher
 
 ![List of applications and details, in French](docs/interface.png)
 
-**Status: version 0.5, to be tried with care.** TUIverse detects, explains, launches, installs, updates and removes, with the [package managers](#package-managers) of Arch, Debian, Ubuntu and Fedora, and those of programming languages. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
+**Status: version 1.0, tested in containers but not yet on many real machines.** TUIverse detects, explains, launches, installs, updates and removes, with the [package managers](#package-managers) of Arch, Debian, Ubuntu and Fedora, and those of programming languages. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
 
 ## Interface
 
@@ -155,6 +155,18 @@ remove = "X"
 - Cargo keeps the features you chose, not other options such as `--git`.
 - Zypper, apk, XBPS, Portage, Nix and Snap are not handled. There, programs are found but without version or origin.
 - Detection is not exhaustive. Static analysis says that a program *can* take over the screen, which is also true of some command-line tools. The [study](docs/01-etude.md) gives figures.
+
+## Install
+
+Each [release](https://github.com/Pierre747/tuiverse/releases) has files for x86-64 and ARM64 (`aarch64`), with their checksums in `SHA256SUMS`.
+
+| System | Command, in the directory of the file |
+|---|---|
+| Debian, Ubuntu | `sudo apt install ./tuiverse_1.0.0-1_amd64.deb` |
+| Fedora, AlmaLinux | `sudo dnf install ./tuiverse-1.0.0-1.x86_64.rpm` |
+| Any Linux | Unpack `tuiverse-1.0.0-x86_64-linux.tar.gz` and put `tuiverse` in your `PATH` |
+
+The program is static: it needs no library. The packages are not signed, which `dnf` points out.
 
 ## Build
 

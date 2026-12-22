@@ -25,7 +25,7 @@ pub struct Go {
 const ENV: &[(&str, &str)] = &[("GOTOOLCHAIN", "local"), ("GOFLAGS", "")];
 
 #[derive(Debug, PartialEq, Eq)]
-struct Binary {
+pub(crate) struct Binary {
     file: PathBuf,
     /// What `go install` takes.
     package: String,
@@ -33,7 +33,7 @@ struct Binary {
     version: String,
 }
 
-fn parse(out: &str) -> Vec<Binary> {
+pub(crate) fn parse(out: &str) -> Vec<Binary> {
     let mut all: Vec<Binary> = Vec::new();
     for line in out.lines() {
         let Some(info) = line.strip_prefix('\t') else {

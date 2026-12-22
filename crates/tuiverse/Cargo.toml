@@ -4,7 +4,12 @@ description = "Find out which terminal applications are installed, and where the
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# The catalog is CC0.
+license = "(MIT OR Apache-2.0) AND CC0-1.0"
+repository.workspace = true
+keywords = ["tui", "terminal", "package-manager", "launcher"]
+categories = ["command-line-utilities"]
+readme = "../../README.md"
 
 [dependencies]
 clap.workspace = true
@@ -26,3 +31,33 @@ vt100.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.deb]
+maintainer = "TUIverse contributors"
+section = "utils"
+priority = "optional"
+# The program is static.
+depends = ""
+extended-description = """
+Finds and launches the terminal applications installed on this machine, tells
+which package manager they come from, and installs, updates and removes them
+through it."""
+assets = [
+    ["target/release/tuiverse", "usr/bin/", "755"],
+    ["../../README.md", "usr/share/doc/tuiverse/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/tuiverse/", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/tuiverse/", "644"],
+    ["../../target/THIRD-PARTY.md", "usr/share/doc/tuiverse/", "644"],
+]
+
+[package.metadata.generate-rpm]
+summary = "Find, launch and manage terminal applications"
+# The program is static.
+auto-req = "disabled"
+assets = [
+    { source = "target/release/tuiverse", dest = "/usr/bin/tuiverse", mode = "755" },
+    { source = "../../README.md", dest = "/usr/share/doc/tuiverse/README.md", mode = "644", doc = true },
+    { source = "../../LICENSE-APACHE", dest = "/usr/share/licenses/tuiverse/LICENSE-APACHE", mode = "644" },
+    { source = "../../LICENSE-MIT", dest = "/usr/share/licenses/tuiverse/LICENSE-MIT", mode = "644" },
+    { source = "../../target/THIRD-PARTY.md", dest = "/usr/share/licenses/tuiverse/THIRD-PARTY.md", mode = "644" },
+]

@@ -1,0 +1,3 @@
+error: Failed dependencies:
+	helper is needed by (installed) lazy-git-1.0-1.noarch
+	x >= 2 is needed by (installed) lazy-git-1.0-1.noarch

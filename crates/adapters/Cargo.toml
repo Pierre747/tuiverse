@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+keywords = ["tui", "terminal", "package-manager"]
+categories = ["command-line-utilities"]
+readme = "README.md"
 
 [dependencies]
 rustix.workspace = true

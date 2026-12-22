@@ -31,12 +31,12 @@ pub struct Python {
 
 /// What was asked for: from the index or not, and one version or not.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Asked {
+pub(crate) struct Asked {
     foreign: bool,
     pinned: bool,
 }
 
-fn asked_pipx(text: &str) -> Option<Asked> {
+pub(crate) fn asked_pipx(text: &str) -> Option<Asked> {
     let v: serde_json::Value = serde_json::from_str(text).ok()?;
     let main = v.get("main_package")?;
     let spec = main.get("package_or_url")?.as_str()?;
@@ -47,7 +47,7 @@ fn asked_pipx(text: &str) -> Option<Asked> {
     })
 }
 
-fn asked_uv(text: &str) -> Option<Asked> {
+pub(crate) fn asked_uv(text: &str) -> Option<Asked> {
     let v: toml::Table = text.parse().ok()?;
     let first = v.get("tool")?.get("requirements")?.get(0)?.as_table()?;
     // Everything else names another source: `git`, `path`, `url`, `editable`…
@@ -65,7 +65,7 @@ fn normal(name: &str) -> String {
 }
 
 /// Fills `p` from the headers of a `METADATA` file.
-fn read_metadata(text: &str, p: &mut Package) {
+pub(crate) fn read_metadata(text: &str, p: &mut Package) {
     for line in text.lines().take_while(|l| !l.is_empty()) {
         let Some((key, value)) = line.split_once(": ") else {
             continue;
@@ -143,7 +143,7 @@ impl Python {
 }
 
 /// pipx: `name: 1.0 -> 2.0`. uv: `name v1.0 [latest: 2.0]`.
-fn parse_outdated(line: &str) -> Option<(String, String)> {
+pub(crate) fn parse_outdated(line: &str) -> Option<(String, String)> {
     let parsed = if let Some((old, new)) = line.split_once(" -> ") {
         (old.split_once(": ")?.0, new)
     } else {

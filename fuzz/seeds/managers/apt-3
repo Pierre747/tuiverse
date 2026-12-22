@@ -1,0 +1,5 @@
+NOTE: This is only a simulation!
+Inst curl [8.5.0-2ubuntu10.6] (8.5.0-2ubuntu10.17 Ubuntu:24.04/noble-updates [amd64]) []
+Inst btop (1.3.0-1 Ubuntu:24.04/noble [amd64])
+Conf btop (1.3.0-1 Ubuntu:24.04/noble [amd64])
+Remv nano [7.2-2]

@@ -6,6 +6,14 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
 `tests/arch.sh`, `tests/updates.sh` and `tests/operations.sh` are the end-to-end tests. Their headers give the container commands.
 
+Three fuzz targets cover what TUIverse reads but did not write: `binary` (programs), `files` (desktop entries, catalog, selections), `managers` (answers of package managers). They need a nightly compiler and `cargo-fuzz`:
+
+```bash
+cargo +nightly fuzz run managers fuzz/corpus/managers fuzz/seeds/managers
+```
+
+A new parser goes in `crates/adapters/src/fuzzing.rs`.
+
 ## Add an application to the catalog
 
 See the [guide](crates/core/catalog/README.md). No Rust needed.

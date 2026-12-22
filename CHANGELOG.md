@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 (unreleased)
+
+- Packages for Debian, Ubuntu, Fedora and AlmaLinux, and archives that run on any Linux, for x86-64 and ARM64.
+- Recipes for the AUR, and crates ready for crates.io.
+- Everything TUIverse reads from programs, files and package managers is fuzzed.
+- Known vulnerabilities and licenses of dependencies are checked by the CI. Packages include the licenses of what they contain.
+
 ## 0.5.0 (unreleased)
 
 - Nine more package managers: APT, DNF 4 and 5, Flatpak, Homebrew, Cargo, pipx, uv, npm and Go. Their programs are read, searched where possible, installed, updated and removed.

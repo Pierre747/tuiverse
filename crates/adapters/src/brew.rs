@@ -53,7 +53,7 @@ fn short(name: &str) -> &str {
 }
 
 /// Names under a title such as `==> Would install 2 dependencies for x:`.
-fn parse_dry_run(out: &str) -> Vec<String> {
+pub(crate) fn parse_dry_run(out: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut listing = false;
     for line in out.lines() {
@@ -70,7 +70,7 @@ fn parse_dry_run(out: &str) -> Vec<String> {
     names
 }
 
-fn parse_info(v: &Value) -> Vec<(String, String, String, String)> {
+pub(crate) fn parse_info(v: &Value) -> Vec<(String, String, String, String)> {
     let all = v.get("formulae").and_then(Value::as_array);
     let all = all.into_iter().flatten().filter_map(|f| {
         let version = f.pointer("/versions/stable")?.as_str()?.to_owned();
@@ -84,7 +84,7 @@ fn parse_info(v: &Value) -> Vec<(String, String, String, String)> {
     all.collect()
 }
 
-fn parse_outdated(v: &Value) -> BTreeMap<String, String> {
+pub(crate) fn parse_outdated(v: &Value) -> BTreeMap<String, String> {
     let all = v.get("formulae").and_then(Value::as_array);
     let all = all.into_iter().flatten().filter_map(|f| {
         let name = string(f, "name")?;

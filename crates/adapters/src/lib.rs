@@ -8,6 +8,8 @@ mod cargo;
 mod command;
 mod dnf;
 mod flatpak;
+#[cfg(fuzzing)]
+pub mod fuzzing;
 mod go;
 mod npm;
 pub mod pacman;

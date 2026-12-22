@@ -1,0 +1,42 @@
+# Publier une version
+
+La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décision.
+
+## Avant la première version
+
+1. **Essayer sur une vraie machine**, surtout avec Paru ou Yay, jamais testés pour de vrai. Un essai prudent : `tuiverse doctor`, `tuiverse updates`, puis `tuiverse install <paquet> --dry-run`.
+2. **Rendre le dépôt public** : Settings, General, Danger Zone, Change visibility. Tant qu'il est privé, personne d'autre ne peut télécharger les fichiers, et les paquets AUR ne se construisent pas. L'historique devient public lui aussi.
+
+## À chaque version
+
+1. Mettre le numéro dans `Cargo.toml` (trois endroits), les deux `PKGBUILD` et les commandes des README. Dans `CHANGELOG.md`, retirer `(unreleased)`.
+2. Attendre que CI et Release soient au vert sur `main`.
+3. Poser l'étiquette :
+
+   ```bash
+   git tag v1.0.0 && git push origin v1.0.0
+   ```
+
+4. Relire le brouillon dans [Releases](https://github.com/Pierre747/tuiverse/releases), puis le publier.
+
+## crates.io
+
+**Définitif** : une version publiée ne peut plus être supprimée ni remplacée. Il faut un compte crates.io avec une adresse vérifiée, et `cargo login`.
+
+```bash
+cargo publish --workspace --locked
+```
+
+Trois noms sont pris, libres le 22 décembre 2026 : `tuiverse`, `tuiverse-core`, `tuiverse-adapters`.
+
+## AUR
+
+Après la publication, avec un compte AUR et sa clé SSH, sous Arch Linux :
+
+```bash
+packaging/aur.sh 1.0.0
+```
+
+Le script inscrit les sommes de contrôle et produit `.SRCINFO`. Relire, puis envoyer `PKGBUILD` et `.SRCINFO` de chaque répertoire dans `ssh://aur@aur.archlinux.org/tuiverse.git` et `ssh://aur@aur.archlinux.org/tuiverse-bin.git`. La première ligne doit porter le nom de la personne qui maintient le paquet.
+
+Une fois sur crates.io et l'AUR, ajouter ces deux moyens au tableau « Installation » des README.

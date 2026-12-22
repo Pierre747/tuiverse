@@ -1,0 +1,7 @@
+/home/a: b/go/bin/hey: go1.27.5-X:nodwarf5
+	path	github.com/rakyll/hey/cmd/hey
+	mod	github.com/rakyll/hey	v0.1.3	h1:Ox=
+	dep	golang.org/x/text	v0.3.0	h1:g=
+	build	GOOS=linux
+/go/bin/mine: go1.27.5
+	path	command-line-arguments

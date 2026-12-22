@@ -1,0 +1,6 @@
+==> Would install 1 formula:
+lazygit
+==> Would install 2 dependencies for lazygit:
+git pcre2
+==> Caveats
+nothing here

@@ -1,0 +1,36 @@
+[package]
+name = "tuiverse-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+tuiverse-adapters = { path = "../crates/adapters" }
+tuiverse-core = { path = "../crates/core" }
+toml = "0.9"
+
+# Not part of the workspace: needs a nightly compiler.
+[workspace]
+
+[[bin]]
+name = "binary"
+path = "fuzz_targets/binary.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "files"
+path = "fuzz_targets/files.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "managers"
+path = "fuzz_targets/managers.rs"
+test = false
+doc = false

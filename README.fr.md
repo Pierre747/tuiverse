@@ -6,7 +6,7 @@ Trouve et lance les applications terminal installées sur votre machine, et indi
 
 ![Liste des applications et fiche détaillée](docs/interface.png)
 
-**État : version 0.5, à essayer avec prudence.** TUIverse détecte, explique, lance, installe, met à jour et supprime, avec les [gestionnaires de paquets](#gestionnaires-de-paquets) d'Arch, Debian, Ubuntu et Fedora, et ceux des langages de programmation. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
+**État : version 1.0, testée en conteneur mais encore peu sur de vraies machines.** TUIverse détecte, explique, lance, installe, met à jour et supprime, avec les [gestionnaires de paquets](#gestionnaires-de-paquets) d'Arch, Debian, Ubuntu et Fedora, et ceux des langages de programmation. Voir la [feuille de route](docs/02-conception.md#9-feuille-de-route).
 
 ## Interface
 
@@ -147,6 +147,18 @@ remove = "X"
 - Cargo garde les fonctionnalités choisies (« features »), pas les autres options comme `--git`.
 - Zypper, apk, XBPS, Portage, Nix et Snap ne sont pas gérés. Les programmes y sont trouvés, mais sans version ni origine.
 - La détection n'est pas exhaustive. L'analyse statique dit qu'un programme *peut* occuper l'écran, ce qui est aussi vrai de certaines commandes. L'[étude](docs/01-etude.md) donne des chiffres.
+
+## Installation
+
+Chaque [version publiée](https://github.com/Pierre747/tuiverse/releases) propose des fichiers pour x86-64 et ARM64 (`aarch64`), avec leurs sommes de contrôle dans `SHA256SUMS`.
+
+| Système | Commande, dans le répertoire du fichier |
+|---|---|
+| Debian, Ubuntu | `sudo apt install ./tuiverse_1.0.0-1_amd64.deb` |
+| Fedora, AlmaLinux | `sudo dnf install ./tuiverse-1.0.0-1.x86_64.rpm` |
+| Tout Linux | Décompresser `tuiverse-1.0.0-x86_64-linux.tar.gz` et placer `tuiverse` dans le `PATH` |
+
+Le programme est statique : il n'a besoin d'aucune bibliothèque. Les paquets ne sont pas signés, ce que `dnf` signale.
 
 ## Compilation
 

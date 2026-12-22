@@ -4,7 +4,12 @@ description = "Local TUI discovery and classification engine for TUIverse"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# The catalog is CC0.
+license = "(MIT OR Apache-2.0) AND CC0-1.0"
+repository.workspace = true
+keywords = ["tui", "terminal", "catalog"]
+categories = ["command-line-utilities"]
+readme = "README.md"
 
 [dependencies]
 aho-corasick.workspace = true

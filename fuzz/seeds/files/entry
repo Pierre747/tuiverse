@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=x
+Exec=env A=1 "/usr/bin/btop" %U
+Terminal=true

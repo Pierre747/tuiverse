@@ -1,0 +1,5 @@
+class Lazygit < Formula
+  desc "Simple \\"terminal\\" UI"
+  homepage "https://x.org"
+  license "MIT"
+end
