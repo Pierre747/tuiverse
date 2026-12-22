@@ -1,5 +1,5 @@
-# Builds the packages and tries them. For a tag, also drafts a release: nothing
-# is public until someone publishes the draft.
+# Builds the packages and tries them. For a tag, also adds them to its release,
+# or drafts one: nothing is public until someone publishes it.
 name: Release
 on:
   push:
@@ -91,4 +91,11 @@ jobs:
           (cd dist && sha256sum -- * >SHA256SUMS && cat SHA256SUMS)
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = $2 == v; next} p' CHANGELOG.md >notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "TUIverse ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
+          title="TUIverse ${GITHUB_REF_NAME#v}"
+          # The tag may come from a release that someone published on the site.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber dist/*
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes-file notes.md dist/*
+          fi

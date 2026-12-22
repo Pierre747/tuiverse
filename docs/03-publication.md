@@ -11,13 +11,9 @@ La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décisi
 
 1. Mettre le numéro dans `Cargo.toml` (trois endroits) et les deux `PKGBUILD`. Ajouter la version en tête de `CHANGELOG.md` : ce texte devient celui de la page publiée. Les README pointent toujours vers la dernière version, sans numéro.
 2. Attendre que CI et Release soient au vert sur `main`.
-3. Poser l'étiquette :
+3. Sur GitHub, [créer la version](https://github.com/Pierre747/tuiverse/releases/new) avec une étiquette neuve, comme `v1.0.0`, sur `main`, et la publier. Le workflow Release refait tous les essais, puis y ajoute les fichiers et le texte de `CHANGELOG.md`, en une vingtaine de minutes.
 
-   ```bash
-   git tag v1.0.0 && git push origin v1.0.0
-   ```
-
-4. Relire le brouillon dans [Releases](https://github.com/Pierre747/tuiverse/releases), puis le publier.
+   Ou en ligne de commande : `git tag v1.0.0 && git push origin v1.0.0`. Le workflow prépare alors un brouillon, à relire et à publier.
 
 ## crates.io
 
