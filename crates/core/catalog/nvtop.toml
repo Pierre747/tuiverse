@@ -1,0 +1,14 @@
+id = "nvtop"
+name = "nvtop"
+interface = "tui"
+commands = ["nvtop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/Syllo/nvtop"
+
+[description]
+en = "Monitor for GPUs and accelerators"
+fr = "Moniteur de cartes graphiques et d'accélérateurs"
+
+[packages]
+pacman = ["nvtop"]

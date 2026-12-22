@@ -1,0 +1,14 @@
+id = "less"
+name = "less"
+interface = "hybrid"
+commands = ["less"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://www.greenwoodsoftware.com/less/"
+
+[description]
+en = "Text pager"
+fr = "Afficheur de texte page par page"
+
+[packages]
+pacman = ["less"]

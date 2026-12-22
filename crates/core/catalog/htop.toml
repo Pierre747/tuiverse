@@ -1,0 +1,14 @@
+id = "htop"
+name = "htop"
+interface = "tui"
+commands = ["htop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/htop-dev/htop"
+
+[description]
+en = "Interactive process viewer"
+fr = "Visualiseur de processus interactif"
+
+[packages]
+pacman = ["htop"]

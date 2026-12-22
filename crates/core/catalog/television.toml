@@ -1,0 +1,14 @@
+id = "television"
+name = "television"
+interface = "tui"
+commands = ["tv"]
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/alexpasmantier/television"
+
+[description]
+en = "Fuzzy finder with channels"
+fr = "Recherche floue organisée en canaux"
+
+[packages]
+pacman = ["television"]

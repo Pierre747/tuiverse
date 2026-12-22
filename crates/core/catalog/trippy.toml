@@ -1,0 +1,14 @@
+id = "trippy"
+name = "Trippy"
+interface = "hybrid"
+commands = ["trip"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/fujiapple852/trippy"
+
+[description]
+en = "Network diagnosis combining traceroute and ping"
+fr = "Diagnostic réseau associant traceroute et ping"
+
+[packages]
+pacman = ["trippy"]

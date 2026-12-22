@@ -1,0 +1,14 @@
+id = "newsboat"
+name = "Newsboat"
+interface = "tui"
+commands = ["newsboat", "podboat"]
+categories = ["internet"]
+language = "C++"
+homepage = "https://github.com/newsboat/newsboat"
+
+[description]
+en = "RSS and Atom feed reader"
+fr = "Lecteur de flux RSS et Atom"
+
+[packages]
+pacman = ["newsboat"]

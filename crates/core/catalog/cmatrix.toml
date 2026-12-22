@@ -1,0 +1,14 @@
+id = "cmatrix"
+name = "CMatrix"
+interface = "tui"
+commands = ["cmatrix"]
+categories = ["other"]
+language = "C"
+homepage = "https://github.com/abishekvashok/cmatrix"
+
+[description]
+en = "Scrolling lines like in \"The Matrix\""
+fr = "Défilement de lignes comme dans « Matrix »"
+
+[packages]
+pacman = ["cmatrix"]

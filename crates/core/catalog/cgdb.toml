@@ -1,0 +1,14 @@
+id = "cgdb"
+name = "CGDB"
+interface = "tui"
+commands = ["cgdb"]
+categories = ["development"]
+language = "C++"
+homepage = "https://github.com/cgdb/cgdb"
+
+[description]
+en = "Lightweight interface to the GNU debugger"
+fr = "Interface légère pour le débogueur GNU"
+
+[packages]
+pacman = ["cgdb"]

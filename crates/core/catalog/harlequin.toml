@@ -1,0 +1,14 @@
+id = "harlequin"
+name = "Harlequin"
+interface = "tui"
+commands = ["harlequin"]
+categories = ["databases"]
+language = "Python"
+homepage = "https://github.com/tconbeer/harlequin"
+
+[description]
+en = "SQL editor and client"
+fr = "Éditeur et client SQL"
+
+[packages]
+pacman = ["harlequin"]

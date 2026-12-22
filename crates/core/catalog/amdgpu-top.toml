@@ -1,0 +1,14 @@
+id = "amdgpu-top"
+name = "amdgpu_top"
+interface = "hybrid"
+commands = ["amdgpu_top"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/Umio-Yasuno/amdgpu_top"
+
+[description]
+en = "AMD GPU usage viewer"
+fr = "Suivi de l'utilisation des cartes graphiques AMD"
+
+[packages]
+pacman = ["amdgpu_top"]

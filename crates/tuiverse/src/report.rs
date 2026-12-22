@@ -1,0 +1,318 @@
+//! Text and JSON output. Everything read from the system goes through
+//! [`printable`] before it reaches the terminal.
+
+use std::{fmt::Write, time::SystemTime};
+
+use serde::Serialize;
+use tuiverse_core::{model::*, text::printable};
+use unicode_width::UnicodeWidthStr;
+
+use crate::lang::{Lang, Text, confidence, evidence, interface, pair, t};
+
+/// Raised when a field changes meaning or disappears, not when one is added.
+const JSON_SCHEMA: u32 = 1;
+
+#[derive(Serialize)]
+struct Envelope<T> {
+    schema: u32,
+    generated_at: u64,
+    #[serde(flatten)]
+    body: T,
+}
+
+pub fn json<T: Serialize>(body: T) -> String {
+    let generated_at = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let mut s = serde_json::to_string_pretty(&Envelope {
+        schema: JSON_SCHEMA,
+        generated_at,
+        body,
+    })
+    .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string());
+    s.push('\n');
+    s
+}
+
+#[derive(Serialize)]
+pub struct Applications<'a> {
+    pub applications: Vec<&'a Application>,
+}
+
+pub fn list(lang: Lang, apps: &[&Application]) -> String {
+    if apps.is_empty() {
+        return format!("{}\n", t(lang, Text::NoneFound));
+    }
+    let header = [
+        Text::ColName,
+        Text::ColType,
+        Text::ColConfidence,
+        Text::ColVersion,
+        Text::ColOrigin,
+    ]
+    .map(|k| t(lang, k).to_owned());
+    let rows: Vec<[String; 5]> = std::iter::once(header)
+        .chain(apps.iter().map(|a| {
+            let c = &a.classification;
+            let package = a.installations[0].package.as_ref();
+            let mut origin = package.map_or_else(
+                || {
+                    a.installations[0]
+                        .main_executable()
+                        .path
+                        .display()
+                        .to_string()
+                },
+                |p| short_origin(lang, p),
+            );
+            if a.installations.len() > 1 {
+                let _ = write!(origin, " (+{})", a.installations.len() - 1);
+            }
+            [
+                a.name.clone(),
+                interface(lang, c.interface).to_owned(),
+                confidence(lang, c.confidence).to_owned(),
+                package
+                    .and_then(|p| p.version.clone())
+                    .unwrap_or_else(|| t(lang, Text::Unknown).into()),
+                origin,
+            ]
+            .map(|s| printable(&s))
+        }))
+        .collect();
+    table(&rows)
+}
+
+fn table<const N: usize>(rows: &[[String; N]]) -> String {
+    let width = |i: usize| rows.iter().map(|r| r[i].width()).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..N).map(width).collect();
+    let mut out = String::new();
+    for row in rows {
+        let mut line = String::new();
+        for (cell, w) in row.iter().zip(&widths) {
+            line.push_str(cell);
+            line.push_str(&" ".repeat(w - cell.width() + 2));
+        }
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+fn short_origin(lang: Lang, p: &Package) -> String {
+    match &p.repository {
+        Repository::Known(r) => format!("{} {r}/{}", p.manager.0, p.name),
+        Repository::Foreign => {
+            format!(
+                "{} {} ({})",
+                p.manager.0,
+                p.name,
+                t(lang, Text::ForeignShort)
+            )
+        }
+        Repository::Unknown => format!("{} {}", p.manager.0, p.name),
+    }
+}
+
+pub fn summary(lang: Lang, apps: &[&Application], examined: usize) -> String {
+    let count = |c| {
+        apps.iter()
+            .filter(|a| a.classification.confidence == c)
+            .count()
+    };
+    let detail: Vec<String> = [
+        Confidence::Confirmed,
+        Confidence::Probable,
+        Confidence::Manual,
+    ]
+    .into_iter()
+    .map(|c| pair(lang, confidence(lang, c), count(c)))
+    .collect();
+    let mut f = Fields::new();
+    f.add(
+        t(lang, Text::Applications),
+        format!("{} ({})", apps.len(), detail.join(", ")),
+    );
+    f.add(t(lang, Text::Examined), examined.to_string());
+    f.render(0)
+}
+
+pub fn info(lang: Lang, a: &Application) -> String {
+    let l = |k| t(lang, k);
+    let c = &a.classification;
+    let mut out = format!("{}\n", printable(&a.name));
+    let mut f = Fields::new();
+    f.add(l(Text::Identifier), a.id.to_string());
+    f.add_opt(l(Text::Description), a.description.clone());
+    f.add(
+        l(Text::Type),
+        format!(
+            "{} ({})",
+            interface(lang, c.interface),
+            confidence(lang, c.confidence)
+        ),
+    );
+    if c.evidence.is_empty() {
+        f.add(l(Text::Why), l(Text::NoEvidence).into());
+    }
+    f.list(l(Text::Why), c.evidence.iter().map(|e| evidence(lang, e)));
+    f.list(l(Text::Categories), a.categories.iter().cloned());
+    f.add_opt(l(Text::Homepage), a.homepage.clone());
+    if a.hidden {
+        f.add(l(Text::Hidden), l(Text::Yes).into());
+    }
+    out.push_str(&f.render(2));
+
+    for (n, i) in a.installations.iter().enumerate() {
+        let _ = writeln!(out, "\n{} {}", l(Text::Installation), n + 1);
+        let mut f = Fields::new();
+        match &i.package {
+            Some(p) => package(lang, p, &mut f),
+            None => {
+                f.add(l(Text::Package), l(Text::Unmanaged).into());
+                f.add(l(Text::Version), l(Text::Unknown).into());
+            }
+        }
+        f.list(
+            l(Text::Commands),
+            i.executables.iter().map(|e| executable(lang, e)),
+        );
+        out.push_str(&f.render(2));
+    }
+    out
+}
+
+fn package(lang: Lang, p: &Package, f: &mut Fields) {
+    let l = |k| t(lang, k);
+    let known = |v: &Option<String>| v.clone().unwrap_or_else(|| l(Text::Unknown).into());
+    f.add(l(Text::Package), format!("{} ({})", p.name, p.manager.0));
+    f.add(l(Text::Version), known(&p.version));
+    f.add(
+        l(Text::Repository),
+        match &p.repository {
+            Repository::Known(r) => r.clone(),
+            Repository::Foreign => l(Text::Foreign).into(),
+            Repository::Unknown => l(Text::Unknown).into(),
+        },
+    );
+    f.add(l(Text::Architecture), known(&p.architecture));
+    f.add_opt(
+        l(Text::License),
+        (!p.licenses.is_empty()).then(|| p.licenses.join(", ")),
+    );
+    f.add_opt(l(Text::Size), p.installed_size.map(|s| size(lang, s)));
+    f.add_opt(l(Text::InstalledOn), p.installed_at.map(date));
+    f.add_opt(
+        l(Text::Dependencies),
+        (!p.dependencies.is_empty()).then(|| p.dependencies.join(", ")),
+    );
+}
+
+fn executable(lang: Lang, e: &Executable) -> String {
+    let mut s = e.path.display().to_string();
+    if e.canonical != e.path {
+        let _ = write!(s, ", {} {}", t(lang, Text::LinkTo), e.canonical.display());
+    }
+    if !e.in_path {
+        let _ = write!(s, ", {}", t(lang, Text::OutsidePath));
+    }
+    if let Some(by) = &e.shadowed_by {
+        let _ = write!(s, ", {} {}", t(lang, Text::Shadowed), by.display());
+    }
+    s
+}
+
+/// Aligned `label  value` lines; repeated labels are printed once.
+pub struct Fields(Vec<(String, String)>);
+
+impl Fields {
+    pub fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    pub fn add(&mut self, label: &str, value: String) {
+        self.0.push((label.into(), value));
+    }
+
+    fn add_opt(&mut self, label: &str, value: Option<String>) {
+        if let Some(v) = value {
+            self.add(label, v);
+        }
+    }
+
+    pub fn list(&mut self, label: &str, values: impl Iterator<Item = String>) {
+        for (i, v) in values.enumerate() {
+            self.add(if i == 0 { label } else { "" }, v);
+        }
+    }
+
+    pub fn render(&self, indent: usize) -> String {
+        let w = self.0.iter().map(|(l, _)| l.width()).max().unwrap_or(0);
+        self.0
+            .iter()
+            .fold(String::new(), |mut out, (label, value)| {
+                let pad = " ".repeat(w - label.width() + 2);
+                let _ = writeln!(
+                    out,
+                    "{}{label}{pad}{}",
+                    " ".repeat(indent),
+                    printable(value)
+                );
+                out
+            })
+    }
+}
+
+fn size(lang: Lang, bytes: u64) -> String {
+    let units = match lang {
+        Lang::En => ["B", "KiB", "MiB", "GiB"],
+        Lang::Fr => ["o", "Kio", "Mio", "Gio"],
+    };
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < units.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    let digits = usize::from(unit > 0);
+    let number = format!("{value:.digits$}");
+    match lang {
+        Lang::En => format!("{number} {}", units[unit]),
+        Lang::Fr => format!("{} {}", number.replace('.', ","), units[unit]),
+    }
+}
+
+/// UTC date, from the algorithm of Howard Hinnant (`civil_from_days`).
+fn date(epoch: i64) -> String {
+    let z = epoch.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_and_sizes() {
+        assert_eq!(date(0), "1970-01-01");
+        assert_eq!(date(951_782_400), "2000-02-29");
+        assert_eq!(date(1_798_761_599), "2026-12-31");
+        assert_eq!(size(Lang::En, 1023), "1023 B");
+        assert_eq!(size(Lang::Fr, 1_572_864), "1,5 Mio");
+    }
+
+    #[test]
+    fn output_never_carries_control_characters() {
+        let mut f = Fields::new();
+        f.add("x", "a\x1b[2Jb".into());
+        assert!(!f.render(0).contains('\x1b'));
+    }
+}

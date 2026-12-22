@@ -1,0 +1,14 @@
+id = "bmon"
+name = "bmon"
+interface = "hybrid"
+commands = ["bmon"]
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/tgraf/bmon"
+
+[description]
+en = "Bandwidth monitor"
+fr = "Moniteur de bande passante"
+
+[packages]
+pacman = ["bmon"]

@@ -1,0 +1,14 @@
+id = "kmon"
+name = "kmon"
+interface = "tui"
+commands = ["kmon"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/orhun/kmon"
+
+[description]
+en = "Linux kernel module manager and activity monitor"
+fr = "Gestion des modules du noyau Linux et suivi de son activité"
+
+[packages]
+pacman = ["kmon"]

@@ -1,0 +1,14 @@
+id = "termusic"
+name = "termusic"
+interface = "tui"
+commands = ["termusic"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/tramhao/termusic"
+
+[description]
+en = "Music and podcast player"
+fr = "Lecteur de musique et de podcasts"
+
+[packages]
+pacman = ["termusic"]

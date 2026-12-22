@@ -1,0 +1,14 @@
+id = "bastet"
+name = "Bastet"
+interface = "tui"
+commands = ["bastet"]
+categories = ["games"]
+language = "C++"
+homepage = "https://github.com/fph/bastet"
+
+[description]
+en = "Tetris clone that picks the worst piece"
+fr = "Clone de Tetris qui choisit la pire pièce"
+
+[packages]
+pacman = ["bastet"]

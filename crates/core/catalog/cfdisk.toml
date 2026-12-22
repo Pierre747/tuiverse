@@ -1,0 +1,14 @@
+id = "cfdisk"
+name = "cfdisk"
+interface = "tui"
+commands = ["cfdisk"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://github.com/util-linux/util-linux"
+
+[description]
+en = "Partition table editor"
+fr = "Éditeur de table de partitions"
+
+[packages]
+pacman = ["util-linux"]

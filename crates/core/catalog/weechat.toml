@@ -1,0 +1,14 @@
+id = "weechat"
+name = "WeeChat"
+interface = "tui"
+commands = ["weechat"]
+categories = ["communication"]
+language = "C"
+homepage = "https://github.com/weechat/weechat"
+
+[description]
+en = "Extensible chat client"
+fr = "Client de discussion extensible"
+
+[packages]
+pacman = ["weechat"]

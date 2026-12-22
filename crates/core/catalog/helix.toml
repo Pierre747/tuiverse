@@ -1,0 +1,14 @@
+id = "helix"
+name = "Helix"
+interface = "tui"
+commands = ["hx", "helix"]
+categories = ["text-editors"]
+language = "Rust"
+homepage = "https://github.com/helix-editor/helix"
+
+[description]
+en = "Modal editor with built-in language support"
+fr = "Éditeur modal avec prise en charge native des langages"
+
+[packages]
+pacman = ["helix"]

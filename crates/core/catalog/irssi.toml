@@ -1,0 +1,14 @@
+id = "irssi"
+name = "Irssi"
+interface = "tui"
+commands = ["irssi"]
+categories = ["communication"]
+language = "C"
+homepage = "https://github.com/irssi/irssi"
+
+[description]
+en = "IRC client"
+fr = "Client IRC"
+
+[packages]
+pacman = ["irssi"]

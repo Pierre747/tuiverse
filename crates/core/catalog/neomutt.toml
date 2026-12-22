@@ -1,0 +1,14 @@
+id = "neomutt"
+name = "NeoMutt"
+interface = "tui"
+commands = ["neomutt"]
+categories = ["communication"]
+language = "C"
+homepage = "https://github.com/neomutt/neomutt"
+
+[description]
+en = "Mail client derived from Mutt"
+fr = "Client de courriel dérivé de Mutt"
+
+[packages]
+pacman = ["neomutt"]

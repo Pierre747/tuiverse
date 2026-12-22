@@ -1,0 +1,14 @@
+id = "yazi"
+name = "Yazi"
+interface = "tui"
+commands = ["yazi"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/sxyazi/yazi"
+
+[description]
+en = "Fast asynchronous file manager"
+fr = "Gestionnaire de fichiers rapide et asynchrone"
+
+[packages]
+pacman = ["yazi"]

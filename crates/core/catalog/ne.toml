@@ -1,0 +1,14 @@
+id = "ne"
+name = "ne"
+interface = "tui"
+commands = ["ne"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://github.com/vigna/ne"
+
+[description]
+en = "Easy to use yet powerful editor"
+fr = "Éditeur simple mais puissant"
+
+[packages]
+pacman = ["ne"]

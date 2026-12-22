@@ -1,0 +1,14 @@
+id = "dive"
+name = "dive"
+interface = "hybrid"
+commands = ["dive"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/wagoodman/dive"
+
+[description]
+en = "Explore the layers of a container image"
+fr = "Exploration des couches d'une image de conteneur"
+
+[packages]
+pacman = ["dive"]

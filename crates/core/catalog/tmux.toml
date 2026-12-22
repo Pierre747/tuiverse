@@ -1,0 +1,14 @@
+id = "tmux"
+name = "tmux"
+interface = "hybrid"
+commands = ["tmux"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://github.com/tmux/tmux"
+
+[description]
+en = "Terminal multiplexer"
+fr = "Multiplexeur de terminaux"
+
+[packages]
+pacman = ["tmux"]

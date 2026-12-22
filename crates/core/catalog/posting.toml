@@ -1,0 +1,14 @@
+id = "posting"
+name = "Posting"
+interface = "tui"
+commands = ["posting"]
+categories = ["development", "network"]
+language = "Python"
+homepage = "https://github.com/darrenburns/posting"
+
+[description]
+en = "HTTP client"
+fr = "Client HTTP"
+
+[packages]
+pacman = ["posting"]

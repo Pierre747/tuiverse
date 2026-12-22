@@ -1,0 +1,14 @@
+id = "gomuks"
+name = "gomuks"
+interface = "tui"
+commands = ["gomuks"]
+categories = ["communication"]
+language = "Go"
+homepage = "https://github.com/gomuks/gomuks"
+
+[description]
+en = "Matrix chat client"
+fr = "Client de discussion Matrix"
+
+[packages]
+pacman = ["gomuks"]

@@ -1,0 +1,14 @@
+id = "joshuto"
+name = "Joshuto"
+interface = "tui"
+commands = ["joshuto"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/kamiyaa/joshuto"
+
+[description]
+en = "File manager inspired by ranger"
+fr = "Gestionnaire de fichiers inspiré de ranger"
+
+[packages]
+pacman = ["joshuto"]

@@ -1,0 +1,14 @@
+id = "ttyper"
+name = "ttyper"
+interface = "tui"
+commands = ["ttyper"]
+categories = ["games"]
+language = "Rust"
+homepage = "https://github.com/max-niederman/ttyper"
+
+[description]
+en = "Typing test"
+fr = "Test de dactylographie"
+
+[packages]
+pacman = ["ttyper"]

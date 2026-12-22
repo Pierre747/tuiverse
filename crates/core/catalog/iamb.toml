@@ -1,0 +1,14 @@
+id = "iamb"
+name = "iamb"
+interface = "tui"
+commands = ["iamb"]
+categories = ["communication"]
+language = "Rust"
+homepage = "https://github.com/ulyssa/iamb"
+
+[description]
+en = "Matrix client driven like Vim"
+fr = "Client Matrix piloté comme Vim"
+
+[packages]
+pacman = ["iamb"]

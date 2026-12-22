@@ -1,0 +1,14 @@
+id = "cmus"
+name = "cmus"
+interface = "tui"
+commands = ["cmus"]
+categories = ["audio"]
+language = "C"
+homepage = "https://github.com/cmus/cmus"
+
+[description]
+en = "Music player"
+fr = "Lecteur de musique"
+
+[packages]
+pacman = ["cmus"]

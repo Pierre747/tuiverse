@@ -1,0 +1,14 @@
+id = "glances"
+name = "Glances"
+interface = "tui"
+commands = ["glances"]
+categories = ["system-monitoring"]
+language = "Python"
+homepage = "https://github.com/nicolargo/glances"
+
+[description]
+en = "Cross-platform system monitor"
+fr = "Moniteur système multiplateforme"
+
+[packages]
+pacman = ["glances"]

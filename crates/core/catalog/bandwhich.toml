@@ -1,0 +1,14 @@
+id = "bandwhich"
+name = "bandwhich"
+interface = "tui"
+commands = ["bandwhich"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/imsnif/bandwhich"
+
+[description]
+en = "Bandwidth use by process and connection"
+fr = "Bande passante par processus et par connexion"
+
+[packages]
+pacman = ["bandwhich"]

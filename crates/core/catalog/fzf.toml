@@ -1,0 +1,14 @@
+id = "fzf"
+name = "fzf"
+interface = "hybrid"
+commands = ["fzf"]
+categories = ["utilities"]
+language = "Go"
+homepage = "https://github.com/junegunn/fzf"
+
+[description]
+en = "General-purpose fuzzy finder"
+fr = "Recherche floue polyvalente"
+
+[packages]
+pacman = ["fzf"]

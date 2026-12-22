@@ -1,0 +1,14 @@
+id = "dua-cli"
+name = "dua"
+interface = "hybrid"
+commands = ["dua"]
+categories = ["file-managers", "utilities"]
+language = "Rust"
+homepage = "https://github.com/Byron/dua-cli"
+
+[description]
+en = "Disk usage analyzer with interactive clean-up"
+fr = "Analyseur d'occupation du disque avec nettoyage interactif"
+
+[packages]
+pacman = ["dua-cli"]

@@ -1,0 +1,14 @@
+id = "gdu"
+name = "gdu"
+interface = "hybrid"
+commands = ["gdu"]
+categories = ["file-managers", "utilities"]
+language = "Go"
+homepage = "https://github.com/dundee/gdu"
+
+[description]
+en = "Fast disk usage analyzer"
+fr = "Analyseur rapide d'occupation du disque"
+
+[packages]
+pacman = ["gdu"]

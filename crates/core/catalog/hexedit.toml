@@ -1,0 +1,14 @@
+id = "hexedit"
+name = "hexedit"
+interface = "tui"
+commands = ["hexedit"]
+categories = ["text-editors", "utilities"]
+language = "C"
+homepage = "https://github.com/pixel/hexedit"
+
+[description]
+en = "View and edit files in hexadecimal"
+fr = "Consultation et modification de fichiers en hexadécimal"
+
+[packages]
+pacman = ["hexedit"]

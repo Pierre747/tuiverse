@@ -1,0 +1,14 @@
+id = "impala"
+name = "impala"
+interface = "tui"
+commands = ["impala"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/pythops/impala"
+
+[description]
+en = "Manage Wi-Fi connections"
+fr = "Gestion des connexions Wi-Fi"
+
+[packages]
+pacman = ["impala"]

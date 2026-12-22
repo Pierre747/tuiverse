@@ -1,0 +1,14 @@
+id = "profanity"
+name = "Profanity"
+interface = "tui"
+commands = ["profanity"]
+categories = ["communication"]
+language = "C"
+homepage = "https://github.com/profanity-im/profanity"
+
+[description]
+en = "XMPP chat client"
+fr = "Client de discussion XMPP"
+
+[packages]
+pacman = ["profanity"]

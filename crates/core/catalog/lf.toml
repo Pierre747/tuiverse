@@ -1,0 +1,14 @@
+id = "lf"
+name = "lf"
+interface = "tui"
+commands = ["lf"]
+categories = ["file-managers"]
+language = "Go"
+homepage = "https://github.com/gokcehan/lf"
+
+[description]
+en = "File manager inspired by ranger"
+fr = "Gestionnaire de fichiers inspiré de ranger"
+
+[packages]
+pacman = ["lf"]

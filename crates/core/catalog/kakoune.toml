@@ -1,0 +1,14 @@
+id = "kakoune"
+name = "Kakoune"
+interface = "tui"
+commands = ["kak"]
+categories = ["text-editors"]
+language = "C++"
+homepage = "https://github.com/mawww/kakoune"
+
+[description]
+en = "Modal editor built around selections"
+fr = "Éditeur modal centré sur les sélections"
+
+[packages]
+pacman = ["kakoune"]

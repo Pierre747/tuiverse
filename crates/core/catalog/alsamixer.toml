@@ -1,0 +1,14 @@
+id = "alsamixer"
+name = "alsamixer"
+interface = "tui"
+commands = ["alsamixer"]
+categories = ["audio"]
+language = "C"
+homepage = "https://github.com/alsa-project/alsa-utils"
+
+[description]
+en = "ALSA sound card mixer"
+fr = "Table de mixage des cartes son ALSA"
+
+[packages]
+pacman = ["alsa-utils"]

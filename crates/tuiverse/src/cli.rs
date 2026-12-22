@@ -1,0 +1,98 @@
+//! Command line definition.
+
+use clap::{Arg, ArgAction, Command, builder::PossibleValuesParser, value_parser};
+
+use crate::lang::{Lang, Text, t};
+
+pub const KINDS: [&str; 5] = ["tui", "hybrid", "cli", "gui", "auto"];
+
+pub fn command(lang: Lang) -> Command {
+    let h = |text| t(lang, text);
+    // Clap writes some texts itself, in English: all of them are replaced.
+    let localized = |c: Command| {
+        c.disable_help_flag(true)
+            .disable_version_flag(true)
+            .disable_help_subcommand(true)
+            .next_help_heading(h(Text::HeadOptions))
+            .subcommand_help_heading(h(Text::HeadCommands))
+            .help_template(format!(
+                "{{about-with-newline}}\n{}: {{usage}}\n\n{{all-args}}",
+                h(Text::Usage)
+            ))
+            .arg(
+                Arg::new("help")
+                    .short('h')
+                    .long("help")
+                    .action(ArgAction::Help)
+                    .help(h(Text::ArgHelp)),
+            )
+    };
+    let sub = |name: &'static str, text| localized(Command::new(name).about(h(text)));
+    let flag = |name: &'static str, text| {
+        Arg::new(name)
+            .long(name)
+            .action(ArgAction::SetTrue)
+            .help(h(text))
+    };
+    let json = || flag("json", Text::ArgJson);
+    let app = || {
+        Arg::new("app")
+            .required(true)
+            .help_heading("Arguments")
+            .help(h(Text::ArgApp))
+    };
+    localized(Command::new("tuiverse"))
+        .version(env!("CARGO_PKG_VERSION"))
+        .about(h(Text::About))
+        .arg(
+            Arg::new("version")
+                .short('V')
+                .long("version")
+                .action(ArgAction::Version)
+                .help(h(Text::ArgVersion)),
+        )
+        .subcommand_required(true)
+        .arg_required_else_help(true)
+        .subcommand(
+            sub("scan", Text::CmdScan)
+                .arg(flag("full", Text::ArgFull))
+                .arg(json()),
+        )
+        .subcommand(
+            sub("list", Text::CmdList)
+                .arg(flag("all", Text::ArgAll))
+                .arg(flag("hidden", Text::ArgHidden))
+                .arg(json()),
+        )
+        .subcommand(sub("info", Text::CmdInfo).arg(app()).arg(json()))
+        .subcommand(sub("doctor", Text::CmdDoctor).arg(json()))
+        .subcommand(
+            sub("classify", Text::CmdClassify).arg(app()).arg(
+                Arg::new("type")
+                    .required(true)
+                    .help_heading("Arguments")
+                    .value_parser(PossibleValuesParser::new(KINDS))
+                    .hide_possible_values(true)
+                    .help(h(Text::ArgKind)),
+            ),
+        )
+        .subcommand(sub("hide", Text::CmdHide).arg(app()))
+        .subcommand(sub("unhide", Text::CmdUnhide).arg(app()))
+        .subcommand(
+            sub("add", Text::CmdAdd).arg(
+                Arg::new("path")
+                    .required(true)
+                    .help_heading("Arguments")
+                    .value_parser(value_parser!(std::path::PathBuf))
+                    .help(h(Text::ArgPath)),
+            ),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn definition_is_consistent() {
+        super::command(crate::lang::Lang::Fr).debug_assert();
+    }
+}

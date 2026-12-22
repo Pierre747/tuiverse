@@ -1,0 +1,14 @@
+id = "ncmpcpp"
+name = "ncmpcpp"
+interface = "tui"
+commands = ["ncmpcpp"]
+categories = ["audio"]
+language = "C++"
+homepage = "https://github.com/ncmpcpp/ncmpcpp"
+
+[description]
+en = "Featureful MPD client"
+fr = "Client MPD complet"
+
+[packages]
+pacman = ["ncmpcpp"]

@@ -1,0 +1,14 @@
+id = "broot"
+name = "Broot"
+interface = "tui"
+commands = ["broot"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/Canop/broot"
+
+[description]
+en = "Navigate directory trees"
+fr = "Navigation dans les arborescences de répertoires"
+
+[packages]
+pacman = ["broot"]

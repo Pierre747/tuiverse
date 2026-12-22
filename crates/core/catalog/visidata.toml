@@ -1,0 +1,14 @@
+id = "visidata"
+name = "VisiData"
+interface = "tui"
+commands = ["vd", "visidata"]
+categories = ["productivity", "databases"]
+language = "Python"
+homepage = "https://github.com/saulpw/visidata"
+
+[description]
+en = "Explore and arrange tabular data"
+fr = "Exploration et mise en forme de données tabulaires"
+
+[packages]
+pacman = ["visidata"]

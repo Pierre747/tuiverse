@@ -1,0 +1,14 @@
+id = "taskwarrior-tui"
+name = "taskwarrior-tui"
+interface = "tui"
+commands = ["taskwarrior-tui"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/kdheepak/taskwarrior-tui"
+
+[description]
+en = "Interface for Taskwarrior"
+fr = "Interface pour Taskwarrior"
+
+[packages]
+pacman = ["taskwarrior-tui"]

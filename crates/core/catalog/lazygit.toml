@@ -1,0 +1,14 @@
+id = "lazygit"
+name = "lazygit"
+interface = "tui"
+commands = ["lazygit"]
+categories = ["git", "development"]
+language = "Go"
+homepage = "https://github.com/jesseduffield/lazygit"
+
+[description]
+en = "Simple interface for Git commands"
+fr = "Interface simple pour les commandes Git"
+
+[packages]
+pacman = ["lazygit"]

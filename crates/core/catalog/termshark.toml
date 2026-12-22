@@ -1,0 +1,14 @@
+id = "termshark"
+name = "Termshark"
+interface = "tui"
+commands = ["termshark"]
+categories = ["network", "security"]
+language = "Go"
+homepage = "https://github.com/gcla/termshark"
+
+[description]
+en = "Interface for TShark packet analysis"
+fr = "Interface d'analyse de paquets pour TShark"
+
+[packages]
+pacman = ["termshark"]

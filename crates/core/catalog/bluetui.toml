@@ -1,0 +1,14 @@
+id = "bluetui"
+name = "bluetui"
+interface = "tui"
+commands = ["bluetui"]
+categories = ["network", "utilities"]
+language = "Rust"
+homepage = "https://github.com/pythops/bluetui"
+
+[description]
+en = "Manage Bluetooth devices"
+fr = "Gestion des appareils Bluetooth"
+
+[packages]
+pacman = ["bluetui"]

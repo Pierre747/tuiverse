@@ -1,0 +1,14 @@
+id = "bottom"
+name = "bottom"
+interface = "tui"
+commands = ["btm"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/ClementTsang/bottom"
+
+[description]
+en = "Graphical process and system monitor"
+fr = "Moniteur graphique de processus et du système"
+
+[packages]
+pacman = ["bottom"]

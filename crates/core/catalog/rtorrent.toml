@@ -1,0 +1,14 @@
+id = "rtorrent"
+name = "rTorrent"
+interface = "tui"
+commands = ["rtorrent"]
+categories = ["internet"]
+language = "C++"
+homepage = "https://github.com/rakshasa/rtorrent"
+
+[description]
+en = "BitTorrent client"
+fr = "Client BitTorrent"
+
+[packages]
+pacman = ["rtorrent"]

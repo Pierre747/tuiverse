@@ -1,0 +1,14 @@
+id = "nnn"
+name = "nnn"
+interface = "tui"
+commands = ["nnn"]
+categories = ["file-managers"]
+language = "C"
+homepage = "https://github.com/jarun/nnn"
+
+[description]
+en = "Tiny and fast file manager"
+fr = "Gestionnaire de fichiers minuscule et rapide"
+
+[packages]
+pacman = ["nnn"]

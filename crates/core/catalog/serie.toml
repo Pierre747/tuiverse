@@ -1,0 +1,14 @@
+id = "serie"
+name = "Serie"
+interface = "tui"
+commands = ["serie"]
+categories = ["git", "development"]
+language = "Rust"
+homepage = "https://github.com/lusingander/serie"
+
+[description]
+en = "Rich Git commit graph"
+fr = "Graphe détaillé des commits Git"
+
+[packages]
+pacman = ["serie"]

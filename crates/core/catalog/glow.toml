@@ -1,0 +1,14 @@
+id = "glow"
+name = "Glow"
+interface = "hybrid"
+commands = ["glow"]
+categories = ["productivity", "utilities"]
+language = "Go"
+homepage = "https://github.com/charmbracelet/glow"
+
+[description]
+en = "Markdown reader"
+fr = "Lecteur de Markdown"
+
+[packages]
+pacman = ["glow"]

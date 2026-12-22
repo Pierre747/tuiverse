@@ -1,0 +1,14 @@
+id = "s-tui"
+name = "s-tui"
+interface = "tui"
+commands = ["s-tui"]
+categories = ["system-monitoring"]
+language = "Python"
+homepage = "https://github.com/amanusk/s-tui"
+
+[description]
+en = "CPU temperature, frequency and stress monitor"
+fr = "Suivi de la température et de la fréquence du processeur"
+
+[packages]
+pacman = ["s-tui"]

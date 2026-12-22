@@ -1,0 +1,14 @@
+id = "spotify-player"
+name = "spotify_player"
+interface = "hybrid"
+commands = ["spotify_player"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/aome510/spotify-player"
+
+[description]
+en = "Spotify player"
+fr = "Lecteur Spotify"
+
+[packages]
+pacman = ["spotify-player"]

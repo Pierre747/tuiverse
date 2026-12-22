@@ -1,0 +1,14 @@
+id = "iftop"
+name = "iftop"
+interface = "hybrid"
+commands = ["iftop"]
+categories = ["network"]
+language = "C"
+homepage = "https://pdw.ex-parrot.com/iftop/"
+
+[description]
+en = "Bandwidth use by connection"
+fr = "Bande passante par connexion"
+
+[packages]
+pacman = ["iftop"]

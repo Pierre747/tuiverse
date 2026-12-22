@@ -1,0 +1,14 @@
+id = "wiremix"
+name = "wiremix"
+interface = "tui"
+commands = ["wiremix"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/tsowell/wiremix"
+
+[description]
+en = "PipeWire mixer"
+fr = "Table de mixage PipeWire"
+
+[packages]
+pacman = ["wiremix"]

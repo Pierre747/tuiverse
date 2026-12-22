@@ -1,0 +1,14 @@
+id = "aerc"
+name = "aerc"
+interface = "tui"
+commands = ["aerc"]
+categories = ["communication"]
+language = "Go"
+homepage = "https://aerc-mail.org"
+
+[description]
+en = "Mail client for power users"
+fr = "Client de courriel pour utilisateurs avancés"
+
+[packages]
+pacman = ["aerc"]

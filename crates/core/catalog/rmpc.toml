@@ -1,0 +1,14 @@
+id = "rmpc"
+name = "rmpc"
+interface = "hybrid"
+commands = ["rmpc"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/mierak/rmpc"
+
+[description]
+en = "MPD client with album art"
+fr = "Client MPD avec pochettes d'album"
+
+[packages]
+pacman = ["rmpc"]

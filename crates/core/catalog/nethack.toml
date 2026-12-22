@@ -1,0 +1,14 @@
+id = "nethack"
+name = "NetHack"
+interface = "tui"
+commands = ["nethack"]
+categories = ["games"]
+language = "C"
+homepage = "https://www.nethack.org"
+
+[description]
+en = "Dungeon exploration game"
+fr = "Jeu d'exploration de donjons"
+
+[packages]
+pacman = ["nethack"]

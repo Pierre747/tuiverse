@@ -1,0 +1,14 @@
+id = "elinks"
+name = "ELinks"
+interface = "tui"
+commands = ["elinks"]
+categories = ["web-browsing"]
+language = "C"
+homepage = "https://github.com/rkd77/elinks"
+
+[description]
+en = "Feature-rich text web browser"
+fr = "Navigateur web en mode texte, riche en fonctions"
+
+[packages]
+pacman = ["elinks"]

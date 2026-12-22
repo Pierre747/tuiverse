@@ -1,0 +1,14 @@
+id = "mutt"
+name = "Mutt"
+interface = "tui"
+commands = ["mutt"]
+categories = ["communication"]
+language = "C"
+homepage = "https://www.mutt.org"
+
+[description]
+en = "Mail client"
+fr = "Client de courriel"
+
+[packages]
+pacman = ["mutt"]

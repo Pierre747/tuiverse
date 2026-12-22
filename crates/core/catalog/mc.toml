@@ -1,0 +1,14 @@
+id = "mc"
+name = "Midnight Commander"
+interface = "tui"
+commands = ["mc", "mcedit", "mcview", "mcdiff"]
+categories = ["file-managers"]
+language = "C"
+homepage = "https://github.com/MidnightCommander/mc"
+
+[description]
+en = "Two-pane file manager"
+fr = "Gestionnaire de fichiers à deux panneaux"
+
+[packages]
+pacman = ["mc"]

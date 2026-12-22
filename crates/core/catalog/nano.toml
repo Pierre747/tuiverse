@@ -1,0 +1,14 @@
+id = "nano"
+name = "GNU nano"
+interface = "tui"
+commands = ["nano", "rnano"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://nano-editor.org"
+
+[description]
+en = "Small and friendly text editor"
+fr = "Petit éditeur de texte facile d'accès"
+
+[packages]
+pacman = ["nano"]

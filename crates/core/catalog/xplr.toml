@@ -1,0 +1,14 @@
+id = "xplr"
+name = "xplr"
+interface = "tui"
+commands = ["xplr"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/sayanarijit/xplr"
+
+[description]
+en = "Hackable file explorer"
+fr = "Explorateur de fichiers extensible"
+
+[packages]
+pacman = ["xplr"]

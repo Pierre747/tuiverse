@@ -1,0 +1,14 @@
+id = "oxker"
+name = "oxker"
+interface = "tui"
+commands = ["oxker"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/mrjackwills/oxker"
+
+[description]
+en = "View and control Docker containers"
+fr = "Suivi et contrôle des conteneurs Docker"
+
+[packages]
+pacman = ["oxker"]

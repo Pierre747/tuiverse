@@ -1,0 +1,14 @@
+id = "khal"
+name = "khal"
+interface = "tui"
+commands = ["ikhal"]
+categories = ["productivity"]
+language = "Python"
+homepage = "https://github.com/pimutils/khal"
+
+[description]
+en = "Interactive calendar with CalDAV synchronisation"
+fr = "Calendrier interactif synchronisable par CalDAV"
+
+[packages]
+pacman = ["khal"]

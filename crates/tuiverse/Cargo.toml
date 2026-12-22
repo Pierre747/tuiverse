@@ -1,0 +1,22 @@
+[package]
+name = "tuiverse"
+description = "Find out which terminal applications are installed, and where they come from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+rustix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tuiverse-adapters.workspace = true
+tuiverse-core.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

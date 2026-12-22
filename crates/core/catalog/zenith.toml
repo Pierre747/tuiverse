@@ -1,0 +1,14 @@
+id = "zenith"
+name = "zenith"
+interface = "tui"
+commands = ["zenith"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/bvaisvil/zenith"
+
+[description]
+en = "System monitor with zoomable charts"
+fr = "Moniteur système avec graphiques zoomables"
+
+[packages]
+pacman = ["zenith"]

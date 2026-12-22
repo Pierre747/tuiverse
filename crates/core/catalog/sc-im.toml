@@ -1,0 +1,14 @@
+id = "sc-im"
+name = "sc-im"
+interface = "tui"
+commands = ["sc-im"]
+categories = ["productivity"]
+language = "C"
+homepage = "https://github.com/andmarti1424/sc-im"
+
+[description]
+en = "Spreadsheet driven like Vim"
+fr = "Tableur piloté comme Vim"
+
+[packages]
+pacman = ["sc-im"]

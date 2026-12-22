@@ -1,0 +1,14 @@
+id = "superfile"
+name = "superfile"
+interface = "tui"
+commands = ["spf"]
+categories = ["file-managers"]
+language = "Go"
+homepage = "https://github.com/yorukot/superfile"
+
+[description]
+en = "Modern multi-panel file manager"
+fr = "Gestionnaire de fichiers moderne à plusieurs panneaux"
+
+[packages]
+pacman = ["superfile"]

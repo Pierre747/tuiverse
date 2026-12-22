@@ -1,0 +1,14 @@
+id = "atuin"
+name = "Atuin"
+interface = "hybrid"
+commands = ["atuin"]
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/atuinsh/atuin"
+
+[description]
+en = "Searchable shell history"
+fr = "Historique de shell consultable"
+
+[packages]
+pacman = ["atuin"]

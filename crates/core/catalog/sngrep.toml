@@ -1,0 +1,14 @@
+id = "sngrep"
+name = "sngrep"
+interface = "hybrid"
+commands = ["sngrep"]
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/irontec/sngrep"
+
+[description]
+en = "Display SIP call flows"
+fr = "Affichage des échanges d'appels SIP"
+
+[packages]
+pacman = ["sngrep"]

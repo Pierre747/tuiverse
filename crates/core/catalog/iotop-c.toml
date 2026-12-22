@@ -1,0 +1,14 @@
+id = "iotop-c"
+name = "iotop"
+interface = "tui"
+commands = ["iotop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/Tomas-M/iotop"
+
+[description]
+en = "Disk activity by process"
+fr = "Activité des disques par processus"
+
+[packages]
+pacman = ["iotop-c"]

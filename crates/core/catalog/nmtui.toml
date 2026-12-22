@@ -1,0 +1,14 @@
+id = "nmtui"
+name = "nmtui"
+interface = "tui"
+commands = ["nmtui", "nmtui-connect", "nmtui-edit", "nmtui-hostname"]
+categories = ["network"]
+language = "C"
+homepage = "https://networkmanager.dev"
+
+[description]
+en = "Configure NetworkManager"
+fr = "Configuration de NetworkManager"
+
+[packages]
+pacman = ["networkmanager"]

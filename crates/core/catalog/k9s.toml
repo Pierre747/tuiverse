@@ -1,0 +1,14 @@
+id = "k9s"
+name = "K9s"
+interface = "tui"
+commands = ["k9s"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/derailed/k9s"
+
+[description]
+en = "Manage Kubernetes clusters"
+fr = "Gestion des grappes Kubernetes"
+
+[packages]
+pacman = ["k9s"]

@@ -1,0 +1,14 @@
+id = "csvlens"
+name = "csvlens"
+interface = "tui"
+commands = ["csvlens"]
+categories = ["productivity", "utilities"]
+language = "Rust"
+homepage = "https://github.com/YS-L/csvlens"
+
+[description]
+en = "CSV file viewer"
+fr = "Visualiseur de fichiers CSV"
+
+[packages]
+pacman = ["csvlens"]

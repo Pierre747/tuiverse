@@ -1,0 +1,14 @@
+id = "zellij"
+name = "Zellij"
+interface = "hybrid"
+commands = ["zellij"]
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/zellij-org/zellij"
+
+[description]
+en = "Terminal workspace with panes and tabs"
+fr = "Espace de travail en terminal avec panneaux et onglets"
+
+[packages]
+pacman = ["zellij"]

@@ -1,0 +1,14 @@
+id = "ctop"
+name = "ctop"
+interface = "tui"
+commands = ["ctop"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/bcicen/ctop"
+
+[description]
+en = "Metrics for running containers"
+fr = "Mesures des conteneurs en cours d'exécution"
+
+[packages]
+pacman = ["ctop"]

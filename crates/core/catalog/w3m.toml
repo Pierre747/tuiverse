@@ -1,0 +1,14 @@
+id = "w3m"
+name = "w3m"
+interface = "tui"
+commands = ["w3m"]
+categories = ["web-browsing"]
+language = "C"
+homepage = "https://github.com/tats/w3m"
+
+[description]
+en = "Text web browser and pager"
+fr = "Navigateur web et afficheur en mode texte"
+
+[packages]
+pacman = ["w3m"]

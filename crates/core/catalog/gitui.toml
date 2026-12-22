@@ -1,0 +1,14 @@
+id = "gitui"
+name = "GitUI"
+interface = "tui"
+commands = ["gitui"]
+categories = ["git", "development"]
+language = "Rust"
+homepage = "https://github.com/gitui-org/gitui"
+
+[description]
+en = "Fast Git interface"
+fr = "Interface Git rapide"
+
+[packages]
+pacman = ["gitui"]

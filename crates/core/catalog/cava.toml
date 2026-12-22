@@ -1,0 +1,14 @@
+id = "cava"
+name = "cava"
+interface = "tui"
+commands = ["cava"]
+categories = ["audio"]
+language = "C"
+homepage = "https://github.com/karlstav/cava"
+
+[description]
+en = "Audio spectrum visualizer"
+fr = "Visualiseur de spectre audio"
+
+[packages]
+pacman = ["cava"]

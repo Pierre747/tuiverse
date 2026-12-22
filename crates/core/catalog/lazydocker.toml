@@ -1,0 +1,14 @@
+id = "lazydocker"
+name = "lazydocker"
+interface = "tui"
+commands = ["lazydocker"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/jesseduffield/lazydocker"
+
+[description]
+en = "Manage Docker containers and images"
+fr = "Gestion des conteneurs et images Docker"
+
+[packages]
+pacman = ["lazydocker"]

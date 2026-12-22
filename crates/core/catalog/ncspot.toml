@@ -1,0 +1,14 @@
+id = "ncspot"
+name = "ncspot"
+interface = "tui"
+commands = ["ncspot"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/hrkfdn/ncspot"
+
+[description]
+en = "Spotify client"
+fr = "Client Spotify"
+
+[packages]
+pacman = ["ncspot"]

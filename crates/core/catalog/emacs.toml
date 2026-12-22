@@ -1,0 +1,14 @@
+id = "emacs"
+name = "GNU Emacs"
+interface = "hybrid"
+commands = ["emacs"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://www.gnu.org/software/emacs/"
+
+[description]
+en = "Extensible editor, terminal build"
+fr = "Éditeur extensible, version terminal"
+
+[packages]
+pacman = ["emacs-nox"]

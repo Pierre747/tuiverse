@@ -1,0 +1,14 @@
+id = "screen"
+name = "GNU Screen"
+interface = "hybrid"
+commands = ["screen"]
+categories = ["utilities"]
+language = "C"
+homepage = "https://www.gnu.org/software/screen/"
+
+[description]
+en = "Terminal multiplexer"
+fr = "Multiplexeur de terminaux"
+
+[packages]
+pacman = ["screen"]

@@ -1,0 +1,14 @@
+id = "systemctl-tui"
+name = "systemctl-tui"
+interface = "tui"
+commands = ["systemctl-tui"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/rgwood/systemctl-tui"
+
+[description]
+en = "Browse systemd services and their logs"
+fr = "Consultation des services systemd et de leurs journaux"
+
+[packages]
+pacman = ["systemctl-tui"]

@@ -1,0 +1,14 @@
+id = "ncpamixer"
+name = "ncpamixer"
+interface = "tui"
+commands = ["ncpamixer"]
+categories = ["audio"]
+language = "C++"
+homepage = "https://github.com/fulhax/ncpamixer"
+
+[description]
+en = "PulseAudio mixer inspired by pavucontrol"
+fr = "Table de mixage PulseAudio inspirée de pavucontrol"
+
+[packages]
+pacman = ["ncpamixer"]

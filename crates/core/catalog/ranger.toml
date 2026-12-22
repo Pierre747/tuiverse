@@ -1,0 +1,14 @@
+id = "ranger"
+name = "ranger"
+interface = "tui"
+commands = ["ranger"]
+categories = ["file-managers"]
+language = "Python"
+homepage = "https://github.com/ranger/ranger"
+
+[description]
+en = "File manager with Vi key bindings"
+fr = "Gestionnaire de fichiers aux raccourcis de Vi"
+
+[packages]
+pacman = ["ranger"]

@@ -1,0 +1,13 @@
+id = "ncdu"
+name = "ncdu"
+interface = "tui"
+commands = ["ncdu"]
+categories = ["file-managers", "utilities"]
+homepage = "https://dev.yorhel.nl/ncdu"
+
+[description]
+en = "Disk usage analyzer"
+fr = "Analyseur d'occupation du disque"
+
+[packages]
+pacman = ["ncdu"]

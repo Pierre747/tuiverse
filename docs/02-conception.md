@@ -1,0 +1,231 @@
+# TUIverse : conception
+
+Conception validée le 22 décembre 2026, décisions D1 à D5 comprises. Elle s'appuie sur les mesures de [01-etude.md](01-etude.md). Les écarts constatés pendant la phase 1 sont au §12.
+
+## 1. Décisions
+
+| # | Sujet | Proposition | Raison |
+|---|---|---|---|
+| D1 | Licence | `MIT OR Apache-2.0` pour le code, CC0 pour les données du catalogue | Usage courant en Rust, contributions simples. En contrepartie, rien ne peut être repris de tuistore ou Plaza (GPL). GPL-3.0 est l'alternative si vous voulez empêcher les dérivés fermés |
+| D2 | Mise à jour d'un seul paquet sous Arch | Refusée pour les dépôts pacman : `u` propose la mise à jour complète. Autorisée pour l'AUR | Le §7 du cahier des charges demande à la fois la mise à jour individuelle et l'absence de mise à jour partielle. Sous Arch, les deux sont incompatibles |
+| D3 | Ordre des phases | Avancer en phase 1 la *lecture* de pacman et un petit catalogue embarqué (environ 100 entrées) | Sans eux, ni provenance ni statut « Confirmée » |
+| D4 | Tokio | Pas au départ : threads et canaux | Le MVP lance des processus et lit des fichiers, sans réseau propre. Des adaptateurs synchrones sont plus simples à écrire et à tester. À réexaminer en phase 5 |
+| D5 | Stockage | Fichiers TOML, JSON et JSONL, pas SQLite | Quelques milliers d'entrées tiennent en mémoire, les choix de l'utilisateur restent lisibles et versionnables. À réexaminer si l'historique demande des requêtes |
+
+Les autres choix ci-dessous sont réversibles à faible coût.
+
+## 2. Contraintes techniques
+
+- **Aucune détection ne sera exhaustive.** L'analyse statique plafonne à *Probable*. Seuls le catalogue et l'utilisateur donnent une certitude.
+- **Vérifier les mises à jour d'Arch sans root** demande `checkupdates` (paquet `pacman-contrib`). À défaut, TUIverse lit la base existante et affiche sa date.
+- **Le terminal est une ressource exclusive.** Pendant qu'une application tourne, TUIverse ne doit lire aucune touche.
+- **Le `PATH` peut contenir des doublons**, des liens et des commandes masquées. Un même chemin est réduit à sa forme canonique avant comparaison.
+- **Toutes les données ne sont pas disponibles partout.** Un champ absent s'affiche « inconnu ». Il n'est jamais deviné.
+
+## 3. Architecture
+
+Un espace de travail Cargo de trois crates. Les dépendances vont toujours vers `core`.
+
+```text
+tuiverse (binaire)          TUI Ratatui · CLI clap · lanceur · exécution des plans
+   │            │
+   │            └──► tuiverse-adapters     pacman · paru · yay · (puis apt, cargo…)
+   │                        │
+   └────────────────────────┴──► tuiverse-core
+                                  modèle · découverte · classification · catalogue
+                                  rapprochement · recherche · stockage · configuration
+```
+
+`core` ne connaît ni Ratatui ni aucun gestionnaire concret. Ajouter un gestionnaire revient à écrire un module dans `adapters` et à l'inscrire dans la liste des adaptateurs.
+
+### Flux d'inventaire
+
+```text
+cache ──► affichage immédiat
+PATH, .desktop, bases des paquets ──► rapprochement ──► classification ──► affichage mis à jour ──► cache
+```
+
+1. L'interface s'ouvre sur le dernier inventaire en cache.
+2. Un thread relit les répertoires du `PATH` (pas le reste du disque) et les bases des gestionnaires.
+3. Chaque exécutable est rattaché à son paquet par la **liste de fichiers du paquet**, jamais par ressemblance de nom.
+4. L'analyse d'un binaire est mise en cache selon chemin, inode, taille et date de modification. Seuls les binaires nouveaux ou modifiés sont relus.
+
+### Règles de classification
+
+La première règle applicable l'emporte. Toutes les preuves restent affichées.
+
+| Ordre | Preuve | Interface | Confiance |
+|---|---|---|---|
+| 1 | Choix de l'utilisateur | celle choisie | Manuelle |
+| 2 | Paquet *et* commande correspondant au catalogue | celle du catalogue | Confirmée |
+| 3 | `.desktop` avec `Terminal=true` | TUI | Probable |
+| 4 | `.desktop` avec `Terminal=false` | Graphique | Probable |
+| 5 | Fonction curses, framework TUI ou écran alternatif | TUI ou hybride | Probable |
+| 6 | Terminfo seul, script, aucun signal | Inconnue | Inconnue |
+
+Les *Probables* apparaissent dans l'inventaire avec leur indice. Les *Inconnues* restent derrière un filtre, sinon des centaines de commandes système noieraient la liste.
+
+## 4. Modèle de données
+
+Le modèle est dans [`model.rs`](../crates/core/src/model.rs). Quatre partis pris :
+
+- une **application** regroupe plusieurs **installations** ;
+- un paquet fournit plusieurs exécutables ;
+- la nature de l'interface et la confiance sont deux axes séparés ;
+- « inconnu » est une valeur explicite.
+
+Deux installations ne sont réunies que si le catalogue relie leurs paquets à la même application. Un nom identique ne suffit pas.
+
+### Contrat d'un adaptateur
+
+Le contrat est dans [`adapter.rs`](../crates/core/src/adapter.rs). En phase 1, il se limite à la lecture : le moteur donne une liste de fichiers, l'adaptateur dit quel paquet possède chacun d'eux. La recherche, les mises à jour et la planification s'y ajouteront en phases 3 et 4.
+
+Une opération se fait en trois temps : `plan` (lecture seule), confirmation, exécution du plan affiché. `--dry-run` s'arrête après le premier.
+
+### Entrée de catalogue
+
+Un fichier par application, pour des pull requests sans conflit. Une entrée contient des noms de paquets, **jamais de commande d'installation** : c'est l'adaptateur qui construit la commande.
+
+```toml
+id = "bottom"
+name = "bottom"
+interface = "tui"                 # tui | hybrid
+commands = ["btm"]
+categories = ["system-monitoring"]
+tags = ["cpu", "processes"]
+language = "Rust"
+homepage = "https://github.com/ClementTsang/bottom"
+
+[description]
+en = "Graphical process and system monitor"
+fr = "Moniteur graphique de processus et du système"
+
+[packages]
+pacman = ["bottom"]
+```
+
+## 5. Comportement sous Arch
+
+| Action | Commande | Règle |
+|---|---|---|
+| Installer (dépôts) | `sudo /usr/bin/pacman -S -- <paquet>` | Si des mises à jour sont en attente dans la base système, proposer `-Syu -- <paquet>`. **Jamais `-Sy` seul** |
+| Installer (AUR) | `paru -S -- <paquet>` ou `yay -S -- <paquet>` | Sans root. La relecture du PKGBUILD reste celle de l'outil |
+| Tout mettre à jour | `sudo /usr/bin/pacman -Syu`, `paru` ou `yay -Syu` | L'utilisateur voit les changements annoncés |
+| Mettre à jour un paquet AUR | `paru -S -- <paquet>` | Avertir si les dépôts ont des mises à jour en attente |
+| Supprimer | `-R`, ou `-Rs` avec dépendances inutiles | Aperçu obtenu par `--print` |
+
+- `--noconfirm` n'est jamais ajouté. pacman recalcule la transaction et pose sa propre question, ce qui couvre un changement survenu depuis l'aperçu.
+- **Exclure une application** masque sa notification dans TUIverse, sans modifier `pacman.conf`. L'interface précise qu'une mise à jour complète la concernera quand même.
+- **AUR ou dépôt** : un paquet n'est dit « étranger » que si les bases de dépôts sont présentes. Il n'est dit « AUR » qu'après confirmation par paru ou yay.
+- **Fichiers de configuration** : la suppression ne touche pas au répertoire personnel. Un nettoyage serait une étape séparée, chemin par chemin, après le MVP.
+
+## 6. Lancement et terminal
+
+1. Arrêter le thread de lecture du clavier et attendre sa fin.
+2. Quitter l'écran alternatif et le mode raw, puis rétablir l'état du terminal enregistré au démarrage.
+3. Lancer le programme directement (chemin absolu, arguments séparés, dossier et variables du profil), sans shell.
+4. Ignorer Ctrl-C dans TUIverse pendant l'exécution. Ctrl-Z suspend les deux, `fg` les reprend.
+5. Au retour, désactiver souris et collage encadré laissés actifs, vider l'entrée, reprendre l'écran et afficher un code de sortie non nul.
+
+Un gestionnaire de panique et la gestion de SIGTERM assurent la même restauration. Les opérations de paquets passent par ce mécanisme au MVP : pacman et sudo ont le vrai terminal, donc TUIverse ne voit jamais le mot de passe et la progression est native. En contrepartie, l'interface est masquée pendant l'opération. Un panneau intégré (pseudo-terminal) est prévu en phase 6 pour lever cette limite.
+
+## 7. Choix technologiques
+
+| Besoin | Choix | Alternative écartée |
+|---|---|---|
+| Interface | `ratatui` 0.30, `crossterm` 0.29 | aucune, imposé |
+| Recherche floue | `nucleo-matcher` | `fuzzy-matcher` |
+| Lecture des binaires | `goblin` | appeler `readelf`, absent de certaines machines |
+| Base pacman installée | lire `/var/lib/pacman/local` | crate `alpm` : lie libalpm, donc plus de binaire statique, et ajoute une contrainte GPL |
+| Comparaison de versions | `vercmp` | comparaison sémantique, fausse avec les epochs |
+| CLI, configuration | `clap`, `serde`, `toml` | aucune |
+| Signaux, terminal | `rustix` | `nix` |
+| Traductions | clés français et anglais vérifiées à la compilation | à préciser en phase 2 |
+
+Version minimale de Rust : 1.88, imposée par Ratatui 0.30. Le binaire statique `musl` a été vérifié (5,9 Mo).
+
+### Fichiers
+
+| Emplacement | Contenu | Perte |
+|---|---|---|
+| `~/.config/tuiverse/config.toml` | thème, touches, chemins supplémentaires | réglages |
+| `~/.local/share/tuiverse/library.toml` | favoris, notes, classements manuels, profils, masquées | **données de l'utilisateur** |
+| `~/.local/state/tuiverse/*.jsonl` | historique de lancement, journal des opérations | historique |
+| `~/.cache/tuiverse/` | inventaire, analyses de binaires | aucune, recalculé |
+
+Écriture par fichier temporaire puis renommage, avec un verrou contre deux instances simultanées.
+
+## 8. Risques de sécurité
+
+| Risque | Parade |
+|---|---|
+| Injection de commande | Aucun shell. Programme et arguments séparés |
+| Nom de paquet pris pour une option | Validation selon les règles du gestionnaire, **et** séparateur `--` |
+| Faux `pacman` ou `sudo` plus tôt dans le `PATH` | Chemins absolus pris dans des répertoires appartenant à root, pour toute commande privilégiée |
+| Séquences d'échappement dans une description de paquet ou un nom de fichier | Caractères de contrôle retirés avant affichage, dans la TUI et la CLI |
+| Binaire piégé lors de l'analyse | Lecture seule, taille plafonnée, analyse sans panique, tests par fuzzing |
+| Catalogue compromis | Il ne contient aucune commande. Noms validés, relecture des pull requests, version embarquée dans le binaire |
+| Homonyme malveillant sur l'AUR | Dépôts officiels d'abord, source toujours affichée, jamais de substitution automatique |
+| Exécution de TUIverse en root | Opérations refusées, avec explication |
+| Mot de passe sudo | Jamais demandé ni lu par TUIverse |
+| Secrets dans un profil de lancement | Fichier en mode 0600. Valeurs exclues du journal et des exports |
+| Fuite de l'inventaire | Aucune télémétrie. Aucun accès réseau propre avant la phase 5, puis sur action explicite |
+
+Une limite demeure : installer un paquet AUR revient à exécuter du code tiers. TUIverse le signale mais ne peut pas le rendre sûr.
+
+## 9. Feuille de route
+
+Chaque phase se termine par une version utilisable. Pas de dates : seulement un ordre et une condition de sortie.
+
+| Phase | Contenu | Terminée quand |
+|---|---|---|
+| 1. Découverte | `core`, lecture de pacman, catalogue de 100 entrées environ ; commandes `scan`, `list`, `info`, `doctor`, sortie JSON ; CI | `tuiverse list` donne un inventaire juste et expliqué sur Arch |
+| 2. Interface | Liste, recherche, filtres, fiche, lancement, favoris, français et anglais | On peut remplacer son lanceur. **Version 0.1** |
+| 3. Pacman, Paru, Yay | Recherche dans les dépôts et l'AUR, statuts de mise à jour | Les statuts concordent avec `checkupdates` et l'outil AUR |
+| 4. Opérations | Installer, mettre à jour, supprimer ; aperçu, journal, `--dry-run` | Critères du §10 remplis. **MVP, version 0.2** |
+| 5. Catalogue | Vue Catalogue, validation en CI, contributions, versions amont | Une contribution externe suit le guide sans aide |
+| 6. Confort | Thèmes, logos, panneau intégré, profils, collections, import et export | |
+| 7. Autres gestionnaires | Cargo, pipx, uv, npm, Go, puis APT, DNF, Flatpak, Homebrew… | Chaque adaptateur a ses fixtures et un test en conteneur |
+| 8. Publication | Fuzzing, performances, paquets AUR, deb, rpm, crates.io, ARM64 | Version 1.0 |
+
+## 10. Critères d'acceptation du MVP
+
+**Découverte**
+- [ ] Sur un jeu étiqueté d'Arch, au moins 95 % des applications du catalogue installées sont trouvées, et au moins 80 % des TUI hors catalogue sont *Probables*. Le taux de faux positifs est publié.
+- [ ] Aucun binaire analysé n'est exécuté, vérifié par `strace` en CI.
+- [ ] Chaque classement affiche ses preuves et peut être corrigé. La correction survit à une nouvelle analyse.
+- [ ] Deux copies d'un même programme sont visibles, avec celle que le `PATH` choisit.
+
+**Lancement**
+- [ ] Après une sortie normale, une erreur, un `kill -9` ou un Ctrl-C de l'application lancée, le terminal est intact. Testé dans un pseudo-terminal.
+- [ ] Aucune touche n'est interceptée pendant l'exécution.
+
+**Opérations**
+- [ ] Chaque opération montre commande, provenance, version et changements avant confirmation.
+- [ ] Aucun chemin du code ne produit `-Sy` sans `-u`, ni `--noconfirm`. Vérifié par un test.
+- [ ] Installation, mise à jour et suppression réussissent dans un conteneur Arch avec dépôt local.
+- [ ] Un refus, une base verrouillée ou une coupure réseau donnent un message clair et laissent l'inventaire exact.
+- [ ] Sans mise à jour vérifiée, l'interface affiche « inconnu », jamais « à jour ».
+
+**Général** (cibles à mesurer, pas encore des résultats)
+- [ ] Première image en moins de 100 ms avec cache. Première analyse en moins de 3 s pour 5 000 exécutables.
+- [ ] Interface utilisable en 80×24, en monochrome et sans Nerd Fonts.
+- [ ] `fmt`, `clippy -D warnings` et tests passent en CI.
+
+## 11. Stratégie de test
+
+- **Fixtures** : bases pacman, sorties de commandes et binaires minimaux compilés pour les tests.
+- **Conteneur Arch hors ligne** : dépôt `file://` avec paquets fabriqués en versions 1 et 2. La méthode a déjà servi pour l'étude et ne dépend d'aucun miroir.
+- **Pseudo-terminal** : restauration de l'état après chaque type de sortie.
+- **Interface** : instantanés du tampon Ratatui à plusieurs tailles.
+- **Entrées hostiles** : noms comme `--config=x`, `a;b`, `../x`, séquences d'échappement, binaires tronqués.
+
+## 12. Écarts constatés en phase 1
+
+- **Unité d'inventaire.** Hors catalogue, une ligne correspond à un *programme*, pas à un paquet. `util-linux` fournit plus de cent commandes, dont `cfdisk` est l'une des rares TUI : classer le paquet entier n'aurait aucun sens.
+- **Homonymes sans paquet.** Un `~/.local/bin/nvim` sans propriétaire est *Probable*, grâce à son nom, mais reste une ligne distincte. Rien ne prouve que c'est le même programme.
+- **Variantes AUR.** `lazygit-git` est reconnu par le champ `provides` de son paquet.
+- **Dépôt d'origine.** Le pacman de CachyOS l'enregistre à l'installation (`INSTALLED_DB`). Celui d'Arch 7.1.0 ne le fait pas : TUIverse le déduit de `pacman -Sl` et répond « inconnu » si plusieurs dépôts conviennent.
+- **Licence d'un logiciel.** Elle est lue dans le paquet installé et ne figure pas dans le catalogue, où elle finirait par devenir fausse.
+- **Scripts.** Un script est *Probable* si son paquet dépend d'une bibliothèque TUI connue, comme `python-urwid`.
+- **Inventaire en cache.** Seules les analyses de binaires sont conservées. Le cache d'inventaire viendra avec l'interface, qui en a besoin pour s'afficher aussitôt.

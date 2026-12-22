@@ -1,0 +1,14 @@
+id = "vim"
+name = "Vim"
+interface = "tui"
+commands = ["vim", "vimdiff"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://github.com/vim/vim"
+
+[description]
+en = "Highly configurable text editor"
+fr = "Éditeur de texte très configurable"
+
+[packages]
+pacman = ["vim"]

@@ -1,0 +1,14 @@
+id = "pulsemixer"
+name = "pulsemixer"
+interface = "hybrid"
+commands = ["pulsemixer"]
+categories = ["audio"]
+language = "Python"
+homepage = "https://github.com/GeorgeFilipkin/pulsemixer"
+
+[description]
+en = "PulseAudio mixer"
+fr = "Table de mixage PulseAudio"
+
+[packages]
+pacman = ["pulsemixer"]

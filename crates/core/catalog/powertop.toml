@@ -1,0 +1,14 @@
+id = "powertop"
+name = "PowerTOP"
+interface = "hybrid"
+commands = ["powertop"]
+categories = ["system-monitoring"]
+language = "C++"
+homepage = "https://github.com/fenrus75/powertop"
+
+[description]
+en = "Power consumption diagnosis"
+fr = "Diagnostic de la consommation électrique"
+
+[packages]
+pacman = ["powertop"]

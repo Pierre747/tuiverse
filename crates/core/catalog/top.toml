@@ -1,0 +1,14 @@
+id = "top"
+name = "top"
+interface = "tui"
+commands = ["top"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://gitlab.com/procps-ng/procps"
+
+[description]
+en = "Classic process viewer"
+fr = "Visualiseur de processus classique"
+
+[packages]
+pacman = ["procps-ng"]

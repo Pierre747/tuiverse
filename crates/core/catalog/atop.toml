@@ -1,0 +1,14 @@
+id = "atop"
+name = "atop"
+interface = "tui"
+commands = ["atop"]
+categories = ["system-monitoring"]
+language = "C"
+homepage = "https://github.com/Atoptool/atop"
+
+[description]
+en = "System and process monitor that keeps a history"
+fr = "Moniteur du système et des processus avec historique"
+
+[packages]
+pacman = ["atop"]

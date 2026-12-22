@@ -1,0 +1,14 @@
+id = "amfora"
+name = "Amfora"
+interface = "tui"
+commands = ["amfora"]
+categories = ["web-browsing"]
+language = "Go"
+homepage = "https://github.com/makeworld-the-better-one/amfora"
+
+[description]
+en = "Gemini protocol browser"
+fr = "Navigateur pour le protocole Gemini"
+
+[packages]
+pacman = ["amfora"]

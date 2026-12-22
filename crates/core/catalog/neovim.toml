@@ -1,0 +1,14 @@
+id = "neovim"
+name = "Neovim"
+interface = "tui"
+commands = ["nvim"]
+categories = ["text-editors"]
+language = "C"
+homepage = "https://github.com/neovim/neovim"
+
+[description]
+en = "Extensible editor based on Vim"
+fr = "Éditeur extensible issu de Vim"
+
+[packages]
+pacman = ["neovim"]

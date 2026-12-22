@@ -1,0 +1,14 @@
+id = "lnav"
+name = "lnav"
+interface = "hybrid"
+commands = ["lnav"]
+categories = ["system-monitoring", "utilities"]
+language = "C++"
+homepage = "https://github.com/tstack/lnav"
+
+[description]
+en = "Log file navigator"
+fr = "Navigateur de fichiers journaux"
+
+[packages]
+pacman = ["lnav"]

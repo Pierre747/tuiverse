@@ -1,0 +1,14 @@
+id = "mtr"
+name = "mtr"
+interface = "hybrid"
+commands = ["mtr"]
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/traviscross/mtr"
+
+[description]
+en = "Network diagnosis combining traceroute and ping"
+fr = "Diagnostic réseau associant traceroute et ping"
+
+[packages]
+pacman = ["mtr"]

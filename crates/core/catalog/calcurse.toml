@@ -1,0 +1,14 @@
+id = "calcurse"
+name = "calcurse"
+interface = "hybrid"
+commands = ["calcurse"]
+categories = ["productivity"]
+language = "C"
+homepage = "https://github.com/lfos/calcurse"
+
+[description]
+en = "Calendar and to-do list"
+fr = "Calendrier et liste de tâches"
+
+[packages]
+pacman = ["calcurse"]

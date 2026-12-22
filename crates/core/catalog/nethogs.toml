@@ -1,0 +1,14 @@
+id = "nethogs"
+name = "NetHogs"
+interface = "hybrid"
+commands = ["nethogs"]
+categories = ["network"]
+language = "C++"
+homepage = "https://github.com/raboof/nethogs"
+
+[description]
+en = "Bandwidth use by process"
+fr = "Bande passante par processus"
+
+[packages]
+pacman = ["nethogs"]
