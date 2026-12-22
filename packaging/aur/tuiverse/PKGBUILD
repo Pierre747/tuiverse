@@ -6,14 +6,15 @@ pkgdesc='Find, launch and manage terminal applications'
 arch=('x86_64' 'aarch64')
 url='https://github.com/Pierre747/tuiverse'
 license=('(MIT OR Apache-2.0) AND CC0-1.0')
-depends=('gcc-libs' 'glibc')
+depends=('gcc-libs' 'glibc' 'hicolor-icon-theme')
 makedepends=('cargo')
+options=('!debug')
 optdepends=('pacman-contrib: check for updates of the repositories'
             'paru: packages of the AUR'
             'yay: packages of the AUR'
             'git: latest version published by a project')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('abfbef99f0a6167a88c11dc6f8c21b397c69af4c902da0956a8e0f2f3000782d')
 
 prepare() {
   cd "$pkgname-$pkgver"

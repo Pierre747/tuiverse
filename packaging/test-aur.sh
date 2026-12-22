@@ -14,7 +14,7 @@ for package in tuiverse tuiverse-bin; do
   # makepkg downloads nothing that is already here.
   cp /w/dist/*.tar.gz "$dir/"
   chown -R builder: "$dir"
-  (cd "$dir" && runuser -u builder -- makepkg --noconfirm --skipchecksums)
+  (cd "$dir" && runuser -u builder -- makepkg --syncdeps --noconfirm --skipchecksums)
   pacman -U --noconfirm --ask 4 "$dir/$package-$1-1-$(uname -m).pkg.tar.zst"
   if [ "$package" = tuiverse-bin ]; then
     cp "$dir/$package-$1-1-$(uname -m).pkg.tar.zst" "/out/tuiverse-$(uname -m).pkg.tar.zst"

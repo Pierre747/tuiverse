@@ -43,7 +43,11 @@ chmod +x tuiverse-x86_64.AppImage
 mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
 ```
 
-It uses FUSE, present on most systems. Without it, the AppImage says so, unpacks itself for the time of the run, and works anyway, a little slower to start.
+It uses FUSE, present on most systems. If it says that it cannot mount itself, this option unpacks it for the time of the run instead:
+
+```bash
+./tuiverse-x86_64.AppImage --appimage-extract-and-run
+```
 
 ### Archive
 

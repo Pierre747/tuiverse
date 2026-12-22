@@ -43,7 +43,11 @@ chmod +x tuiverse-x86_64.AppImage
 mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
 ```
 
-Usa FUSE, presente en la mayoría de los sistemas. Sin él, la AppImage lo avisa, se descomprime mientras dura la ejecución y funciona igualmente, aunque tarda un poco más en arrancar.
+Usa FUSE, presente en la mayoría de los sistemas. Si indica que no puede montarse, esta opción la descomprime mientras dura la ejecución:
+
+```bash
+./tuiverse-x86_64.AppImage --appimage-extract-and-run
+```
 
 ### Archivo comprimido
 

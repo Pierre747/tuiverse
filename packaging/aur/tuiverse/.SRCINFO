@@ -1,0 +1,21 @@
+pkgbase = tuiverse
+	pkgdesc = Find, launch and manage terminal applications
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/Pierre747/tuiverse
+	arch = x86_64
+	arch = aarch64
+	license = (MIT OR Apache-2.0) AND CC0-1.0
+	makedepends = cargo
+	depends = gcc-libs
+	depends = glibc
+	depends = hicolor-icon-theme
+	optdepends = pacman-contrib: check for updates of the repositories
+	optdepends = paru: packages of the AUR
+	optdepends = yay: packages of the AUR
+	optdepends = git: latest version published by a project
+	options = !debug
+	source = tuiverse-1.0.0.tar.gz::https://github.com/Pierre747/tuiverse/archive/refs/tags/v1.0.0.tar.gz
+	sha256sums = abfbef99f0a6167a88c11dc6f8c21b397c69af4c902da0956a8e0f2f3000782d
+
+pkgname = tuiverse

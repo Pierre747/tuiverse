@@ -8,15 +8,16 @@ url='https://github.com/Pierre747/tuiverse'
 license=('(MIT OR Apache-2.0) AND CC0-1.0')
 provides=('tuiverse')
 conflicts=('tuiverse')
-options=('!strip')
+depends=('hicolor-icon-theme')
+options=('!strip' '!debug')
 optdepends=('pacman-contrib: check for updates of the repositories'
             'paru: packages of the AUR'
             'yay: packages of the AUR'
             'git: latest version published by a project')
 source_x86_64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-x86_64-linux.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-aarch64-linux.tar.gz")
-sha256sums_x86_64=('SKIP')
-sha256sums_aarch64=('SKIP')
+sha256sums_x86_64=('fc873ad0197e25dcd138fd59bbc913ac7e8838e4aa8374782eb4f2c6cb1cb597')
+sha256sums_aarch64=('d12aa46288ab29475be2e5e60ac2bb2bd81e263f0d7db325259308537254ee20')
 
 package() {
   cd "tuiverse-$pkgver-$CARCH-linux"

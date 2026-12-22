@@ -6,7 +6,7 @@ dir=$(mktemp -d)
 app=$dir/tuiverse
 cp "$1/tuiverse-$(uname -m).AppImage" "$app"
 printf '#!/bin/sh\necho "image=${APPIMAGE-none} dir=${APPDIR-none} args=$*"\n' >"$dir/shows-env"
-chmod 755 "$dir/shows-env"
+chmod 755 "$app" "$dir/shows-env"
 export HOME="$dir" PATH="$dir:$PATH"
 tuiverse --version
 tuiverse doctor

@@ -27,13 +27,23 @@ Trois noms sont pris, libres le 22 décembre 2026 : `tuiverse`, `tuiverse-core`,
 
 ## AUR
 
-Après la publication, avec un compte AUR et sa clé SSH, sous Arch Linux :
+Le 22 décembre 2026, les inscriptions à l'AUR étaient fermées temporairement. La réouverture sera annoncée dans les [actualités d'Arch](https://archlinux.org/news/). Les noms `tuiverse` et `tuiverse-bin` étaient libres.
+
+Les deux recettes de la 1.0.0 sont prêtes dans `packaging/aur/`, sommes de contrôle et `.SRCINFO` compris. Elles ont été construites et installées sous Arch depuis les fichiers publiés.
+
+Pour une version suivante, une fois ses fichiers en ligne, sous Arch Linux avec `pacman-contrib` :
 
 ```bash
-packaging/aur.sh 1.0.0
+packaging/aur.sh 1.0.1
 ```
 
-Le script inscrit les sommes de contrôle et produit `.SRCINFO`. Relire, puis envoyer `PKGBUILD` et `.SRCINFO` de chaque répertoire dans `ssh://aur@aur.archlinux.org/tuiverse.git` et `ssh://aur@aur.archlinux.org/tuiverse-bin.git`. La première ligne doit porter le nom de la personne qui maintient le paquet.
+Pour envoyer, avec un compte AUR et sa clé SSH, depuis la racine du dépôt :
+
+```bash
+packaging/aur-push.sh "Version 1.0.0"
+```
+
+Le script montre ce qui change dans chaque paquet et demande avant d'envoyer. Il signe avec l'adresse anonyme de GitHub, car l'historique de l'AUR est public et définitif.
 
 Une fois sur crates.io et l'AUR, ajouter ces deux moyens aux README et aux guides.
 

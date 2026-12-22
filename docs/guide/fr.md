@@ -43,7 +43,11 @@ chmod +x tuiverse-x86_64.AppImage
 mkdir -p ~/.local/bin && mv tuiverse-x86_64.AppImage ~/.local/bin/tuiverse
 ```
 
-Elle utilise FUSE, présent sur la plupart des systèmes. Sans lui, l'AppImage le signale, se décompresse le temps de l'exécution et marche quand même, avec un démarrage un peu plus lent.
+Elle utilise FUSE, présent sur la plupart des systèmes. Si elle indique qu'elle ne peut pas se monter, cette option la décompresse le temps de l'exécution :
+
+```bash
+./tuiverse-x86_64.AppImage --appimage-extract-and-run
+```
 
 ### Archive
 
