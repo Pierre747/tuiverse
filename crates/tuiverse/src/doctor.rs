@@ -12,8 +12,8 @@ use tuiverse_core::{
 
 use crate::{
     engine::Engine,
-    lang::{Lang, Text, pair, t},
     report::{self, Fields},
+    words::{Text, pair, t},
 };
 
 #[derive(Serialize)]
@@ -37,8 +37,7 @@ struct Manager {
 }
 
 pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
-    let lang = app.lang;
-    let l = |k| t(lang, k);
+    let l = t;
     let os = os_release();
     let directories: Vec<PathBuf> = app.search.iter().map(|d| d.path.clone()).collect();
     let path_issues = app.issues.iter().map(|i| match i {
@@ -61,7 +60,7 @@ pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
         inventory
             .warnings
             .iter()
-            .map(|(m, w)| format!("{}: {}", m.0, describe(lang, w))),
+            .map(|(m, w)| format!("{}: {}", m.0, describe(w))),
     );
     let r = Report {
         system: os.get("PRETTY_NAME").cloned(),
@@ -122,25 +121,23 @@ pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
     f.render(0)
 }
 
-pub fn describe(lang: Lang, w: &AdapterWarning) -> String {
+pub fn describe(w: &AdapterWarning) -> String {
     match w {
         AdapterWarning::MissingRepositoryDatabases(names) => {
-            format!("{} ({})", t(lang, Text::MissingDatabases), names.join(", "))
+            format!("{} ({})", t(Text::MissingDatabases), names.join(", "))
         }
-        AdapterWarning::RepositoriesUnavailable(e) => {
-            pair(lang, t(lang, Text::RepositoriesUnavailable), e)
-        }
-        AdapterWarning::UnreadableEntry(e) => pair(lang, t(lang, Text::UnreadableEntry), e),
+        AdapterWarning::RepositoriesUnavailable(e) => pair(t(Text::RepositoriesUnavailable), e),
+        AdapterWarning::UnreadableEntry(e) => pair(t(Text::UnreadableEntry), e),
     }
 }
 
-pub fn notice(lang: Lang, n: &Notice) -> String {
+pub fn notice(n: &Notice) -> String {
     match n {
         Notice::Failed { source, reason } => format!("{source}: {reason}"),
         Notice::NotRefreshed { missing_tool } => {
-            format!("{} {missing_tool}", t(lang, Text::NotRefreshed))
+            format!("{} {missing_tool}", t(Text::NotRefreshed))
         }
-        Notice::NoHelper { packages } => format!("{packages} {}", t(lang, Text::NoHelper)),
+        Notice::NoHelper { packages } => format!("{packages} {}", t(Text::NoHelper)),
     }
 }
 

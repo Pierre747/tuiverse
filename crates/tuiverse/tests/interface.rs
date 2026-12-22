@@ -25,7 +25,7 @@ impl Sandbox {
         fs::create_dir_all(s.path("config/tuiverse")).unwrap();
         fs::write(
             s.path("config/tuiverse/config.toml"),
-            "standard_paths = false\nlanguage = \"en\"\n",
+            "standard_paths = false\n",
         )
         .unwrap();
         s
@@ -138,13 +138,23 @@ impl Session {
     fn ready(&self) {
         self.wait("interface", || {
             let text = self.text();
-            text.contains("Enter launch") && !text.contains("scanning")
+            text.contains("Enter Open") && !text.contains("Looking for apps")
         });
     }
 
     fn send(&mut self, keys: &str) {
         self.writer.write_all(keys.as_bytes()).unwrap();
         self.writer.flush().unwrap();
+    }
+
+    /// Presses the left button on the first place with this text.
+    fn click(&mut self, text: &str) {
+        let screen = self.text();
+        let mut lines = screen.lines().enumerate();
+        let found = lines.find_map(|(y, l)| Some((l[..l.find(text)?].chars().count(), y)));
+        let (x, y) = found.unwrap_or_else(|| panic!("no {text}\n{screen}"));
+        let (x, y) = (x + 1, y + 1);
+        self.send(&format!("\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m"));
     }
 
     fn end(&mut self) {
@@ -232,7 +242,7 @@ fn search_launch_and_come_back() {
 impl Session {
     fn ready_again(&self) {
         self.wait("interface back", || self.alternate());
-        self.see("Enter launch");
+        self.see("Enter Open");
     }
 }
 
@@ -374,7 +384,7 @@ fn favorites_are_shared_with_the_command_line() {
     let mut t = s.open();
     t.ready();
     t.send("jf");
-    t.see("Favorites 1");
+    t.see("★");
     t.send("q");
     t.end();
     let list = s.cli(&["list", "--json"]);
@@ -405,7 +415,7 @@ fn resizing_redraws() {
     s.program("alpha", "echo");
     let t = s.open();
     t.ready();
-    assert!(!t.text().contains("Installation"));
+    assert!(!t.text().contains("Files"));
     let size = PtySize {
         rows: 30,
         cols: 120,
@@ -414,7 +424,7 @@ fn resizing_redraws() {
     };
     t.screen.lock().unwrap().screen_mut().set_size(30, 120);
     t.master.resize(size).unwrap();
-    t.see("Installation");
+    t.see("Files");
 }
 
 /// No controlling terminal here, so no signal either: the worst case.
@@ -452,7 +462,7 @@ fn closing_the_window_ends_it() {
     drop(command);
     let mut master = fs::File::from(master);
     let mut seen = Vec::new();
-    while !String::from_utf8_lossy(&seen).contains("launch") {
+    while !String::from_utf8_lossy(&seen).contains("Installed") {
         let mut buffer = [0; 4096];
         let n = master.read(&mut buffer).unwrap();
         seen.extend_from_slice(&buffer[..n]);
@@ -475,12 +485,15 @@ fn searching_repositories_does_not_block() {
     s.program("alpha", "echo");
     let mut t = s.open();
     t.ready();
-    t.send("\t\t\t\t");
-    t.see("Press / to search");
-    t.send("/no-such-package-anywhere\r");
-    t.see("No match.");
+    t.send("/no-such-package-anywhere");
+    t.see("Not here?");
+    t.send("\r");
+    t.wait("the answer", || !t.text().contains("Searching online"));
     t.send("\t");
-    t.see("Nothing launched yet.");
+    t.see("Terminal apps you can install");
+    // The search is over, and the list of the first tab is back.
+    t.send("1ojj\r");
+    t.see("Nothing opened yet.");
     t.send("q");
     t.end();
 }
@@ -607,4 +620,63 @@ fn settings_of_the_interface() {
         let out = s.cli(&["doctor"]).stdout;
         assert!(String::from_utf8(out).unwrap().contains(message), "{bad}");
     }
+}
+
+/// The mouse as a terminal reports it, on what is really on the screen.
+#[test]
+fn everything_can_be_clicked() {
+    let s = Sandbox::new();
+    s.program("alpha", "echo ALPHA");
+    s.program("beta", "echo BETA; read x");
+    let mut t = s.open();
+    t.ready();
+    assert_eq!(
+        t.screen.lock().unwrap().screen().mouse_protocol_mode(),
+        vt100::MouseProtocolMode::PressRelease
+    );
+    t.click("beta");
+    t.see("▌  beta");
+    t.click("Enter Open");
+    t.wait("beta runs", || !t.alternate() && t.text().contains("BETA"));
+    // The application starts with a terminal that reports nothing.
+    t.assert_clean();
+    t.send("\r");
+    thread::sleep(Duration::from_millis(100));
+    t.send("\r");
+    t.ready_again();
+    t.click("Catalog");
+    t.see("○ Available");
+    t.click("Installed ");
+    t.see("▌  alpha");
+    t.click("? help");
+    t.see("open the app");
+    t.click("Esc Close");
+    t.wait("closed", || !t.text().contains("open the app"));
+    t.send("q");
+    t.end();
+}
+
+/// Without animations, nothing is written while nothing happens.
+#[test]
+fn still_when_asked() {
+    let s = Sandbox::new();
+    s.program("alpha", ":");
+    let config = s.path("config/tuiverse/config.toml");
+    let base = fs::read_to_string(&config).unwrap();
+    // `language` used to exist: older files still work.
+    let more = "animations = false\nmouse = false\nlanguage = \"fr\"\n";
+    fs::write(&config, format!("{base}{more}")).unwrap();
+    let mut t = s.open();
+    t.ready();
+    let image = || t.screen.lock().unwrap().screen().contents_formatted();
+    thread::sleep(Duration::from_millis(300));
+    let before = image();
+    thread::sleep(Duration::from_millis(500));
+    assert!(before == image(), "something moved");
+    assert_eq!(
+        t.screen.lock().unwrap().screen().mouse_protocol_mode(),
+        vt100::MouseProtocolMode::None
+    );
+    t.send("q");
+    t.end();
 }

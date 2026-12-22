@@ -2,6 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
+- New interface: a large title over northern lights, three tabs (Installed, Catalog, Updates), and one search for everything.
+- What can be done is shown as buttons, for the keyboard and the mouse. Installed applications are marked in green.
+- Animations, which stop when nobody is there: `animations`, `mouse`.
+- The program is in American English only. `language` in `config.toml` no longer means anything.
+- Changed keys: `u` updates the selected application, `U` everything, `p` asks a project for its version, `o` chooses what is shown, ← → change tab.
+
 - Packages for Debian, Ubuntu, Fedora and AlmaLinux, and archives that run on any Linux, for x86-64 and ARM64.
 - Recipes for the AUR, and crates ready for crates.io.
 - Everything TUIverse reads from programs, files and package managers is fuzzed.

@@ -68,12 +68,16 @@ pub struct Config {
     pub extra_paths: Vec<PathBuf>,
     /// Also look in usual directories that are missing from the `PATH`.
     pub standard_paths: bool,
-    /// `en` or `fr`; the locale decides when absent.
+    /// No longer means anything: accepted so that older files still load.
     pub language: Option<String>,
     pub colors: Colors,
     /// Role to color, over those of `colors`: `accent = "#ff79c6"`.
     pub theme: BTreeMap<String, String>,
     pub icons: Icons,
+    /// Moving colors and lists. By default, yes, except through SSH.
+    pub animations: Option<bool>,
+    /// Clicks and wheel. Selecting text then needs Shift in most terminals.
+    pub mouse: bool,
     /// Command to key: `remove = "D"`.
     pub keys: BTreeMap<String, char>,
     pub aur_helper: AurHelper,
@@ -109,12 +113,12 @@ pub enum AurHelper {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Colors {
-    /// Purple on a dark background, whatever the terminal uses.
+    /// Northern lights on a dark background, whatever the terminal uses.
     #[default]
     Dark,
     /// Same accents on the background of the terminal.
     Terminal,
-    /// Purple on a light background.
+    /// The same on a light background.
     Light,
     /// Bright on black, for low vision or a bad screen.
     Contrast,
@@ -131,6 +135,8 @@ impl Default for Config {
             colors: Colors::default(),
             theme: BTreeMap::new(),
             icons: Icons::default(),
+            animations: None,
+            mouse: true,
             keys: BTreeMap::new(),
             aur_helper: AurHelper::default(),
             disabled_managers: Vec::new(),

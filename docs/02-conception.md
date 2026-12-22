@@ -140,7 +140,7 @@ Un gestionnaire de panique et la gestion de SIGTERM assurent la même restaurati
 | Comparaison de versions | `vercmp` | comparaison sémantique, fausse avec les epochs |
 | CLI, configuration | `clap`, `serde`, `toml` | aucune |
 | Signaux, terminal | `rustix`, `signal-hook` | `nix` |
-| Traductions | clés français et anglais vérifiées à la compilation | fichiers Fluent : utiles seulement avec beaucoup de langues |
+| Langue | anglais américain seul, textes réunis dans `words.rs` (§ 21) | fichiers Fluent : utiles seulement avec beaucoup de langues |
 
 Version minimale de Rust : 1.88, imposée par Ratatui 0.30. Le binaire statique `musl` a été vérifié (5,9 Mo).
 
@@ -296,7 +296,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Profils.** Les variables sont lues comme `NOM=valeur`, sans shell ni substitution. Elles sont stockées en clair, dans un fichier lisible par vous seul. `info` et `export` n'en montrent au plus que le nom du profil.
 - **Import.** Le fichier nomme des paquets, jamais des commandes. Chaque nom est validé, puis cherché par le gestionnaire local. Dépôts et AUR donnent deux opérations, chacune avec son plan. Un refus arrête tout, favoris et notes compris. Sinon, ils s'ajoutent à ce qui existe, sans rien remplacer.
 - **Import entre gestionnaires.** Un paquet venu d'un autre gestionnaire est signalé, pas traduit : fait en phase 7 (§ 19).
-- **Restent à faire.** Alias, sélection multiple, souris, lancement dans un nouveau terminal, notifications.
+- **Restent à faire.** Alias, sélection multiple, souris (faite, § 21), lancement dans un nouveau terminal, notifications.
 - **Non vérifié.** Les icônes Nerd Fonts n'ont pas été vues dans un terminal équipé de cette police. L'import depuis l'AUR est testé avec un remplaçant de Paru.
 
 ## 19. Écarts constatés en phase 7
@@ -324,3 +324,15 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **Licences.** Un programme statique contient ses bibliothèques : `THIRD-PARTY.md`, produit à chaque construction, reprend leurs licences.
 - **ARM64.** Construit et testé sur une machine ARM de GitHub, dans des conteneurs Debian, Ubuntu, Fedora et AlmaLinux. Pas essayé sur Arch Linux ARM ni sur un Raspberry Pi.
 - **Rien n'est publié automatiquement.** Une étiquette `v1.0.0` prépare un brouillon ; quelqu'un le relit et le publie.
+
+## 21. Refonte de l'interface, après le premier essai réel
+
+- **Ce que l'essai a montré.** Neuf vues dont les noms ne disaient rien, des applications installées introuvables, une suppression cachée derrière une touche. Le dessin « Aurora » a été choisi parmi trois maquettes.
+- **Trois onglets.** Installées, catalogue, mises à jour. Les autres vues sont dans un menu (`o`). La recherche ignore les onglets : installées, catalogue, puis réseau sur demande.
+- **Des boutons plutôt que des touches à retenir.** Un bouton équivaut à sa touche habituelle, même si l'utilisateur a changé les siennes. Toute opération garde sa fenêtre de confirmation, où Entrée ne confirme pas.
+- **Rien n'est deviné.** Tant que rien n'a été vérifié, l'onglet des mises à jour affiche un tiret, pas zéro.
+- **Souris.** Seuls les clics et la molette sont demandés au terminal, pas les déplacements. Un clic hors d'une fenêtre l'abandonne, sauf si l'on y tape du texte.
+- **Animations.** `motion.rs` ne contient que des positions et une horloge : sans lui, tout est à sa place finale. Onze images par seconde au repos, trente pendant un mouvement, aucune après une minute sans touche ou sans le focus. Désactivées par SSH, où elles coûteraient du réseau.
+- **Coût mesuré.** 1 % d'un cœur et 160 Kio/s en 90×24, 3 % et 510 Kio/s en 220×60, rien sans animations. Première image en moins de 20 ms.
+- **Couleurs.** 24 bits si le terminal l'annonce, sinon la plus proche parmi 256. Le contraste est vérifié aussi sur la ligne choisie et pour chaque catégorie.
+- **Anglais seul.** Le réglage `language` est accepté et ignoré. Les descriptions françaises du catalogue restent dans les données, et la recherche les trouve encore. Celles des paquets viennent du gestionnaire, dans la langue qu'il choisit.

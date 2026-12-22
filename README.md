@@ -4,32 +4,42 @@ Find and start the terminal applications installed on your machine, and see wher
 
 [Version française](README.fr.md)
 
-![List of applications and details, in French](docs/interface.png)
+![Installed applications and details of the selected one](docs/interface.png)
 
 **Status: version 1.0, tested in containers but not yet on many real machines.** TUIverse detects, explains, launches, installs, updates and removes, with the [package managers](#package-managers) of Arch, Debian, Ubuntu and Fedora, and those of programming languages. See the [roadmap](docs/02-conception.md#9-feuille-de-route) (in French).
 
 ## Interface
 
-`tuiverse` opens the interface. Type `/`, a few letters, then Enter to start an application. Leaving it brings you back to the list.
+`tuiverse` opens the interface. Three tabs:
+
+- **Installed**: your terminal applications, marked `● Installed` in green.
+- **Catalog**: applications you can install.
+- **Updates**: those with something newer.
+
+Type `/`, a few letters, then Enter to open an application. The search covers what is installed, then the catalog, and offers to ask your package managers online. Leaving an application brings you back to the list.
+
+What can be done with the selected application is always shown as buttons: open, update, uninstall, install. They work with the keyboard and the mouse. In most terminals, hold Shift to select text.
 
 | Key | Action |
 |---|---|
-| Enter | Launch |
-| `a` | Launch with arguments, in another directory, or another copy |
-| `/` | Search names, commands, packages, descriptions, categories |
-| `j` `k`, arrows, `g` `G` | Move |
-| `l` `h` | Details, list |
-| Tab | Next view: favorites, updates, catalog, repositories, recent, not in catalog, hidden, all programs |
-| `s` | Change sort order |
+| Enter | Open, or install what is not here yet |
+| `/` | Search |
+| `d`, Del | Uninstall |
+| `i` | Install |
+| `u` | Update this application. If it comes from the repositories of Arch: the whole system, as Arch requires |
+| `U` | Update everything |
+| `v` | Check for updates |
+| arrows, `j` `k`, `g` `G` | Move |
+| ← →, Tab, `1` `2` `3` | Change tab |
+| `l` `h` | Read the details, back to the list |
+| `o` | Choose what the first tab shows: favorites, recently opened, not in the catalog, hidden, every program |
+| `s` | Change the order |
+| `a` | Open with arguments, in another directory, or another copy |
 | `f` `x` `c` | Favorite, hide, correct the type |
 | `n` `t` | Write a note, choose collections. `/#name` finds a collection |
+| `p` | Ask the project itself for its latest version |
 | `D` | Dashboard |
-| `r` | Scan again |
-| `v` | Check for updates |
-| `i` | Install, from the Catalog and Repositories views. On an installed application: update it alone, except from the repositories of Arch |
-| `u` | Update the whole system |
-| `d` | Remove |
-| `U` | Ask the project itself for its latest version |
+| `r` | Look for installed applications again |
 | `?` `q` | Help, quit |
 
 ## Commands
@@ -47,7 +57,7 @@ nvim      TUI   probable    unknown   /home/me/.local/bin/nvim
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `U` asks the git repository of the chosen project. Nothing else leaves your machine.
+- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `p` asks the git repository of the chosen project. Nothing else leaves your machine.
 - **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. The package manager then asks its own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
 - **Never a partial update on Arch.** If updates are waiting, installing a package updates the whole system, and says so.
 
@@ -126,6 +136,8 @@ In `~/.config/tuiverse/config.toml`:
 ```toml
 colors = "light"      # dark, light, contrast, terminal, none
 icons = "unicode"     # none, unicode, nerd (needs a Nerd Fonts font)
+animations = false    # default: on, except through SSH
+mouse = false         # default: on
 
 [theme]               # optional: name, number from 0 to 255, or #rrggbb
 accent = "#ff79c6"
@@ -134,8 +146,10 @@ accent = "#ff79c6"
 remove = "X"
 ```
 
-- Colors: `text`, `background`, `accent`, `dim`, `good`, `warn`, `selected-text`, `selected-background`.
-- Commands: `quit`, `help`, `search`, `down`, `up`, `first`, `last`, `details`, `list`, `sort`, `scan`, `check`, `install`, `upgrade`, `upstream`, `remove`, `favorite`, `hide`, `classify`, `launch-with`, `note`, `collections`, `dashboard`.
+- Colors: `text`, `background`, `accent`, `dim`, `good`, `warn`, `danger`, `selected-text`, `selected-background`.
+- Animations stop after a minute without a key, and when the window loses the focus.
+- The exact colors need a terminal that announces them (`COLORTERM=truecolor`). Others get the nearest of 256, without the lights behind the title.
+- Commands: `quit`, `help`, `search`, `down`, `up`, `first`, `last`, `details`, `list`, `view`, `sort`, `scan`, `check`, `install`, `upgrade`, `upgrade-all`, `upstream`, `remove`, `favorite`, `hide`, `classify`, `launch-with`, `note`, `collections`, `dashboard`.
 
 ## Limits
 

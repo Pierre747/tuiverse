@@ -6,11 +6,14 @@
 mod dashboard;
 mod input;
 mod keys;
+mod motion;
+mod sky;
 mod state;
 mod theme;
 mod view;
 
 use std::{
+    env,
     io::{self, BufRead, Write},
     sync::{
         Arc,
@@ -18,15 +21,19 @@ use std::{
         mpsc::{self, Receiver, TryRecvError},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use ratatui::{
     DefaultTerminal,
     crossterm::{
         cursor::Show,
-        event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind},
+        event::{
+            self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste,
+            EnableFocusChange, Event, KeyEventKind,
+        },
         execute,
+        style::Print,
         terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
     },
     layout::Position,
@@ -49,35 +56,38 @@ use tuiverse_core::{
 
 use crate::{
     engine::{Engine, Hit, Result, Scan},
-    lang::{Text, pair, t},
     launch::{self, Outcome},
+    words::{Text, pair, t},
 };
 use keys::Keymap;
+use motion::Motion;
 use state::{Action, Change, State};
 use theme::Theme;
 
 /// Shorter than this, output was probably meant to be read.
 const BRIEF: Duration = Duration::from_secs(1);
 
+/// Clicks and the wheel. Crossterm would also ask for every movement.
+const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
+const MOUSE_OFF: &str = "\x1b[?1006l\x1b[?1000l";
+
 /// Mistakes in the settings only the interface uses.
 pub fn check_config(engine: &Engine) -> Result<()> {
-    Theme::new(engine.lang, &engine.config)?;
-    Keymap::new(engine.lang, &engine.config.keys).map(|_| ())
+    Theme::new(&engine.config)?;
+    Keymap::new(&engine.config.keys).map(|_| ())
 }
 
 pub fn run(engine: Engine) -> Result<()> {
     let library = Library::load(&engine.dirs).map_err(|e| e.to_string())?;
     let engine = Arc::new(engine);
-    let mut state = State::new(
-        engine.lang,
-        History::load(&engine.dirs),
-        Updates::load(&engine.dirs),
-    );
+    let mut state = State::new(History::load(&engine.dirs), Updates::load(&engine.dirs));
     if let Some(m) = engine.system() {
         state.system = m.id();
     }
-    state.keys = Keymap::new(engine.lang, &engine.config.keys)?;
-    let theme = Theme::new(engine.lang, &engine.config)?;
+    let far = env::var_os("SSH_CONNECTION").is_some() || env::var_os("SSH_TTY").is_some();
+    state.motion = Motion::new(engine.config.animations.unwrap_or(!far));
+    state.keys = Keymap::new(&engine.config.keys)?;
+    let theme = Theme::new(&engine.config)?;
     state.choices.clone_from(&library.apps);
     state.set_catalog(&engine);
     if let Some(snapshot) = Snapshot::load(&engine.dirs) {
@@ -92,7 +102,7 @@ pub fn run(engine: Engine) -> Result<()> {
     let error = |e: io::Error| e.to_string();
     let signals = Signals::register().map_err(error)?;
     watch_window(signals.stop.clone());
-    let mut screen = Screen::enter().map_err(error)?;
+    let mut screen = Screen::enter(engine.config.mouse).map_err(error)?;
     event_loop(&engine, &mut state, &theme, &signals, &mut screen).map_err(error)
 }
 
@@ -110,6 +120,7 @@ fn event_loop(
     let mut upstream: Option<Receiver<(String, Result<Announced>)>> = None;
     state.scanning = true;
     let mut dirty = true;
+    let mut drawn = Instant::now();
     loop {
         if let Some(result) = scan.as_ref().and_then(finished) {
             scan = None;
@@ -163,7 +174,7 @@ fn event_loop(
         }
         if dirty {
             screen.terminal.draw(|f| view::draw(f, state, theme))?;
-            dirty = false;
+            drawn = Instant::now();
         }
         // Also how often a finished scan and signals are noticed.
         let busy = scan.is_some()
@@ -171,14 +182,26 @@ fn event_loop(
             || check.is_some()
             || plan.is_some()
             || upstream.is_some();
-        let wait = if busy { 50 } else { 250 };
-        if !event::poll(Duration::from_millis(wait))? {
+        let wait = Duration::from_millis(if busy { 50 } else { 250 });
+        let next = state.motion.next();
+        if !event::poll(next.map_or(wait, |n| n.min(wait)))? {
+            dirty = next.is_some_and(|n| drawn.elapsed() >= n);
             continue;
         }
         dirty = true;
+        state.motion.touch();
         let action = match event::read()? {
             Event::Key(key) if key.kind != KeyEventKind::Release => state.key(key),
+            Event::Mouse(event) => state.mouse(event),
             Event::Paste(text) => state.paste(&text),
+            Event::FocusLost => {
+                state.motion.focused = false;
+                Action::None
+            }
+            Event::FocusGained => {
+                state.motion.focused = true;
+                Action::None
+            }
             _ => Action::None,
         };
         match action {
@@ -196,9 +219,6 @@ fn event_loop(
                 }
             }
             Action::Search(text) => {
-                state.online.asked = Some(text.clone());
-                state.online.hits.clear();
-                state.online.running = true;
                 // An earlier search still running is simply forgotten.
                 search = Some(start(engine, move |e| e.search(&text)));
             }
@@ -231,16 +251,20 @@ fn event_loop(
             Action::Perform(plan) => {
                 screen.leave()?;
                 let result = engine.perform(&plan);
-                if result.as_ref().is_ok_and(|o| o.status.success()) {
+                let done = result.as_ref().is_ok_and(|o| o.status.success());
+                if done {
                     state.performed(&plan);
                 }
                 screen.recover(result.as_ref().is_ok_and(|o| o.status.signal().is_some()))?;
                 signals.interrupt.store(false, Ordering::Relaxed);
                 if !signals.stop.load(Ordering::Relaxed) {
                     // There is always something to read here.
-                    report_end(engine, &plan.command[0], result, true)?;
+                    report_end(&plan.command[0], result, true)?;
                 }
                 screen.resume()?;
+                if done {
+                    state.succeeded(&plan);
+                }
                 // What was installed may have changed, even after a failure.
                 scan = Some(start(engine, scan_all));
                 state.scanning = true;
@@ -269,7 +293,7 @@ fn event_loop(
                 signals.interrupt.store(false, Ordering::Relaxed);
                 if !signals.stop.load(Ordering::Relaxed) {
                     let program = request.program.display().to_string();
-                    report_end(engine, &program, result, false)?;
+                    report_end(&program, result, false)?;
                 }
                 screen.resume()?;
             }
@@ -298,29 +322,23 @@ fn watch_window(stop: Arc<AtomicBool>) {
 }
 
 /// Leaves output on the screen when there is probably something to read.
-fn report_end(
-    engine: &Engine,
-    program: &str,
-    result: io::Result<Outcome>,
-    always: bool,
-) -> io::Result<()> {
-    let l = engine.lang;
+fn report_end(program: &str, result: io::Result<Outcome>, always: bool) -> io::Result<()> {
     let text = match result {
         Ok(o) if !always && o.status.success() && o.duration >= BRIEF => return Ok(()),
         Ok(o) => match (o.status.code(), o.status.signal()) {
             (Some(0), _) => None,
-            (Some(code), _) => Some(pair(l, t(l, Text::Exited), code)),
-            (_, Some(signal)) => Some(format!("{} {signal}", t(l, Text::Killed))),
+            (Some(code), _) => Some(pair(t(Text::Exited), code)),
+            (_, Some(signal)) => Some(format!("{} {signal}", t(Text::Killed))),
             _ => None,
         },
-        Err(e) => Some(pair(l, t(l, Text::LaunchFailed), e)),
+        Err(e) => Some(pair(t(Text::LaunchFailed), e)),
     };
     let mut out = io::stdout().lock();
     writeln!(out)?;
     if let Some(text) = text {
         writeln!(out, "{} – {text}", printable(program))?;
     }
-    write!(out, "{}", t(l, Text::PressEnter))?;
+    write!(out, "{}", t(Text::PressEnter))?;
     out.flush()?;
     io::stdin().lock().read_line(&mut String::new())?;
     Ok(())
@@ -382,21 +400,38 @@ struct Screen {
     terminal: DefaultTerminal,
     /// State found at startup, in which applications are started too.
     original: Termios,
+    mouse: bool,
 }
 
 impl Screen {
-    fn enter() -> io::Result<Self> {
+    fn enter(mouse: bool) -> io::Result<Self> {
         let original = tcgetattr(io::stdin())?;
         // Also installs a panic hook that restores the terminal.
         let terminal = ratatui::try_init()?;
-        execute!(io::stdout(), EnableBracketedPaste)?;
-        Ok(Self { terminal, original })
+        let screen = Self {
+            terminal,
+            original,
+            mouse,
+        };
+        screen.listen()?;
+        Ok(screen)
+    }
+
+    /// Asks the terminal to tell more than keys.
+    fn listen(&self) -> io::Result<()> {
+        execute!(io::stdout(), EnableBracketedPaste, EnableFocusChange)?;
+        if self.mouse {
+            execute!(io::stdout(), Print(MOUSE_ON))?;
+        }
+        Ok(())
     }
 
     fn leave(&mut self) -> io::Result<()> {
         disable_raw_mode()?;
         execute!(
             io::stdout(),
+            Print(MOUSE_OFF),
+            DisableFocusChange,
             DisableBracketedPaste,
             LeaveAlternateScreen,
             Show
@@ -424,7 +459,8 @@ impl Screen {
 
     fn resume(&mut self) -> io::Result<()> {
         enable_raw_mode()?;
-        execute!(io::stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+        execute!(io::stdout(), EnterAlternateScreen)?;
+        self.listen()?;
         // `clear` asks the terminal for the cursor position, and fails when the
         // answer is late. This clears as well, without a question.
         let size = self.terminal.size()?;

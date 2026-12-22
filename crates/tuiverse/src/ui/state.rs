@@ -10,20 +10,23 @@ use nucleo_matcher::{
     Config, Matcher, Utf32Str,
     pattern::{CaseMatching, Normalization, Pattern},
 };
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
+    layout::{Position, Rect},
+};
 use tuiverse_core::{
     adapter::{Checked, Operation, Plan},
     catalog::{Category, Entry},
-    model::{AppId, Application, Confidence, Interface, ManagerId, Repository},
+    model::{AppId, Application, Confidence, Interface, ManagerId, Package, Repository},
     store::{Announced, AppChoices, Launch, Profile, Updates, Upstream, collection_names},
 };
 
-use super::{input::Input, keys::Keymap};
+use super::{input::Input, keys::Keymap, motion::Motion};
 use crate::{
     engine::{Engine, Hit},
-    lang::{Lang, Text, category, pair, t},
     launch::Request,
     report,
+    words::{Text, category, pair, t},
 };
 
 pub struct Item {
@@ -39,14 +42,29 @@ pub struct Item {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Installed,
+    Catalog,
+    Updates,
+}
+
+impl Tab {
+    pub const LIST: [Self; 3] = [Self::Installed, Self::Catalog, Self::Updates];
+
+    pub fn label(self) -> Text {
+        match self {
+            Self::Installed => Text::TabInstalled,
+            Self::Catalog => Text::TabCatalog,
+            Self::Updates => Text::TabUpdates,
+        }
+    }
+}
+
+/// Which installed programs the first tab shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     Apps,
     Favorites,
-    Updates,
-    /// Not a filter on the inventory: applications of the catalog.
-    Catalog,
-    /// Not a filter on the inventory: packages found in the repositories.
-    Online,
     Recent,
     Outside,
     Hidden,
@@ -54,12 +72,9 @@ pub enum Filter {
 }
 
 impl Filter {
-    pub const LIST: [Self; 9] = [
+    pub const LIST: [Self; 6] = [
         Self::Apps,
         Self::Favorites,
-        Self::Updates,
-        Self::Catalog,
-        Self::Online,
         Self::Recent,
         Self::Outside,
         Self::Hidden,
@@ -70,9 +85,6 @@ impl Filter {
         match self {
             Self::Apps => Text::FilterApps,
             Self::Favorites => Text::FilterFavorites,
-            Self::Updates => Text::FilterUpdates,
-            Self::Catalog => Text::FilterCatalog,
-            Self::Online => Text::FilterOnline,
             Self::Recent => Text::FilterRecent,
             Self::Outside => Text::FilterOutside,
             Self::Hidden => Text::FilterHidden,
@@ -85,15 +97,44 @@ impl Filter {
         match self {
             Self::Hidden => i.app.hidden,
             Self::All => true,
-            Self::Catalog | Self::Online => false,
             _ if i.app.hidden => false,
             Self::Apps => terminal,
             Self::Favorites => i.app.favorite,
-            Self::Updates => i.update.as_ref().is_some_and(|c| c.available.is_some()),
             Self::Recent => i.last_launch.is_some(),
             Self::Outside => terminal && !matches!(i.app.id, AppId::Catalog(_)),
         }
     }
+}
+
+/// A line of the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Row {
+    /// Index in `items`.
+    App(usize),
+    /// Index in `catalog`.
+    Listed(usize),
+    /// Offers to search what the package managers have, on the network.
+    Ask,
+    /// Index in `online.hits`.
+    Hit(usize),
+}
+
+/// What a click means, by place on the screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Click {
+    Tab(Tab),
+    /// Index in `rows`.
+    Row(usize),
+    Search,
+    /// A button: same as this key, whatever the user's own keys are.
+    Key(KeyEvent),
+    /// Line of a menu.
+    Pick(usize),
+    /// Outside of an open window.
+    Outside,
+    /// Scrolls the details instead of the list.
+    Details,
+    Nothing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,6 +191,8 @@ pub enum Popup {
     /// First line shown.
     Help(u16),
     Classify(AppId, usize),
+    /// Choice of a [`Filter`].
+    Show(usize),
     Launch(Form),
     /// Text of a note, or names of collections.
     Edit(AppId, Edited, Input),
@@ -227,8 +270,11 @@ pub struct Listed {
     pub category: &'static str,
     pub symbol: Category,
     pub description: String,
-    /// Shown when it is not installed.
-    pub fields: Vec<(String, String)>,
+    pub homepage: String,
+    pub commands: String,
+    /// Names, with who offers them.
+    pub packages: Vec<String>,
+    pub language: String,
     names: Vec<String>,
     details: String,
 }
@@ -236,7 +282,6 @@ pub struct Listed {
 /// Search in the repositories.
 #[derive(Default)]
 pub struct Online {
-    pub query: Input,
     /// Query that `hits` answers.
     pub asked: Option<String>,
     pub hits: Vec<Hit>,
@@ -244,15 +289,16 @@ pub struct Online {
 }
 
 pub struct State {
-    pub lang: Lang,
     /// Manager that updates the whole system. Empty: there is none.
     pub system: ManagerId,
     pub items: Vec<Item>,
     history: HashMap<String, u64>,
-    /// Indexes in `items`, in display order.
-    pub visible: Vec<usize>,
-    /// Index in `visible`.
+    /// Where each catalog application is in `items`.
+    known: HashMap<String, usize>,
+    pub rows: Vec<Row>,
+    /// Index in `rows`.
     pub cursor: usize,
+    pub tab: Tab,
     pub filter: Filter,
     pub sort: Sort,
     pub query: Input,
@@ -263,6 +309,8 @@ pub struct State {
     pub detail_scroll: u16,
     pub popup: Option<Popup>,
     pub message: Option<String>,
+    /// What just succeeded.
+    pub success: Option<String>,
     pub scanning: bool,
     pub checking: bool,
     /// A project was asked for its version.
@@ -273,22 +321,25 @@ pub struct State {
     pub keys: Keymap,
     pub online: Online,
     pub catalog: Vec<Listed>,
-    /// Indexes in `catalog`, in display order.
-    pub listed: Vec<usize>,
     pub upstream: Upstream,
-    /// Height of the list, set by the view.
+    /// Height of the list and first line shown, set by the view.
     pub page: usize,
+    pub top: usize,
+    /// Places that can be clicked, set by the view. The last ones are on top.
+    pub places: Vec<(Rect, Click)>,
+    pub motion: Motion,
 }
 
 impl State {
-    pub fn new(lang: Lang, history: Vec<Launch>, updates: Updates) -> Self {
+    pub fn new(history: Vec<Launch>, updates: Updates) -> Self {
         Self {
-            lang,
             system: ManagerId(String::new()),
             items: Vec::new(),
             history: history.into_iter().map(|l| (l.id, l.at)).collect(),
-            visible: Vec::new(),
+            known: HashMap::new(),
+            rows: Vec::new(),
             cursor: 0,
+            tab: Tab::Installed,
             filter: Filter::Apps,
             sort: Sort::Name,
             query: Input::default(),
@@ -297,6 +348,7 @@ impl State {
             detail_scroll: 0,
             popup: None,
             message: None,
+            success: None,
             scanning: false,
             checking: false,
             asking: false,
@@ -305,9 +357,11 @@ impl State {
             keys: Keymap::default(),
             online: Online::default(),
             catalog: Vec::new(),
-            listed: Vec::new(),
             upstream: Upstream::default(),
             page: 10,
+            top: 0,
+            places: Vec::new(),
+            motion: Motion::new(false),
         }
     }
 
@@ -315,10 +369,17 @@ impl State {
         let listed = |e: &Entry| Listed {
             id: e.id.clone(),
             name: e.name.clone(),
-            category: category(engine.lang, e.categories[0]),
+            category: category(e.categories[0]),
             symbol: e.categories[0],
-            description: engine.entry_description(e).to_owned(),
-            fields: report::entry(engine, e, None).0,
+            description: e.description.en.clone(),
+            homepage: e.homepage.clone(),
+            commands: e.commands.join(", "),
+            packages: e
+                .packages
+                .iter()
+                .map(|(manager, names)| format!("{} ({manager})", names.join(", ")))
+                .collect(),
+            language: e.language.clone().unwrap_or_default(),
             names: e.commands.clone(),
             details: engine.search_text(e),
         };
@@ -330,11 +391,7 @@ impl State {
     pub fn answered(&mut self, id: String, answer: Result<Announced, String>) {
         match answer {
             Ok(a) => {
-                self.message = Some(pair(
-                    self.lang,
-                    t(self.lang, Text::UpstreamVersion),
-                    report::announced(self.lang, &a),
-                ));
+                self.message = Some(pair(t(Text::UpstreamVersion), report::announced(&a)));
                 self.upstream.0.insert(id, a);
             }
             Err(e) => self.message = Some(e.replace('\n', " ")),
@@ -357,7 +414,18 @@ impl State {
                 Item::new(app, description, extra, &self.history, &self.updates)
             })
             .collect();
+        self.index();
         self.refresh(selected);
+    }
+
+    fn index(&mut self) {
+        let all = self.items.iter().enumerate();
+        self.known = all
+            .filter_map(|(n, i)| match &i.app.id {
+                AppId::Catalog(id) => Some((id.clone(), n)),
+                _ => None,
+            })
+            .collect();
     }
 
     pub fn set_updates(&mut self, updates: Updates) {
@@ -369,54 +437,74 @@ impl State {
     }
 
     pub fn set_hits(&mut self, hits: Vec<Hit>) {
+        let asking = self.row() == Some(Row::Ask);
         self.online.hits = hits;
         self.online.running = false;
-        if self.filter == Filter::Online {
-            self.go(0);
+        self.refresh_same();
+        // The answer, instead of the question.
+        let first = self.rows.iter().position(|r| matches!(r, Row::Hit(_)));
+        if let (true, Some(n)) = (asking, first) {
+            self.go(n);
         }
+    }
+
+    pub fn row(&self) -> Option<Row> {
+        self.rows.get(self.cursor).copied()
     }
 
     pub fn selected_hit(&self) -> Option<&Hit> {
-        self.online
-            .hits
-            .get(self.cursor)
-            .filter(|_| self.filter == Filter::Online)
+        match self.row()? {
+            Row::Hit(n) => self.online.hits.get(n),
+            _ => None,
+        }
     }
 
-    /// Lines in the current view.
+    /// Lines in the current list.
     pub fn count(&self) -> usize {
-        match self.filter {
-            Filter::Online => self.online.hits.len(),
-            Filter::Catalog => self.listed.len(),
-            _ => self.visible.len(),
-        }
+        self.rows.len()
     }
 
-    pub fn query(&self) -> &Input {
-        match self.filter {
-            Filter::Online => &self.online.query,
-            _ => &self.query,
-        }
+    /// A search shows everything, whatever the tab.
+    pub fn finding(&self) -> bool {
+        !self.query.0.trim().is_empty()
     }
 
     /// Installed application under the cursor.
     pub fn selected(&self) -> Option<&Item> {
-        match self.filter {
-            Filter::Online => None,
-            Filter::Catalog => self.installed(self.selected_entry()?),
-            _ => self.visible.get(self.cursor).map(|&i| &self.items[i]),
+        match self.row()? {
+            Row::App(n) => self.items.get(n),
+            Row::Listed(n) => self.installed(&self.catalog[n]),
+            Row::Ask => None,
+            Row::Hit(n) => self.installed_hit(&self.online.hits[n]),
         }
     }
 
     pub fn selected_entry(&self) -> Option<&Listed> {
-        let i = self.listed.get(self.cursor);
-        i.filter(|_| self.filter == Filter::Catalog)
-            .map(|&i| &self.catalog[i])
+        match self.row()? {
+            Row::Listed(n) => self.catalog.get(n),
+            _ => None,
+        }
     }
 
     pub fn installed(&self, l: &Listed) -> Option<&Item> {
-        let same = |i: &&Item| matches!(&i.app.id, AppId::Catalog(id) if *id == l.id);
-        self.items.iter().find(same)
+        self.known.get(&l.id).map(|&n| &self.items[n])
+    }
+
+    /// The application a package found online already gave.
+    fn installed_hit(&self, h: &Hit) -> Option<&Item> {
+        h.found.installed.as_ref()?;
+        let same = |p: &Package| p.manager == h.found.manager && p.name == h.found.name;
+        let mut all = self.items.iter();
+        all.find(|i| i.app.package().is_some_and(same))
+    }
+
+    /// Terminal applications with an update that can be installed.
+    pub fn updatable(&self) -> impl Iterator<Item = &Item> {
+        self.items.iter().filter(|i| Self::has_update(i))
+    }
+
+    fn has_update(i: &Item) -> bool {
+        Filter::Apps.accepts(i) && i.newer().is_some()
     }
 
     /// Of the line under the cursor, installed or not.
@@ -465,9 +553,6 @@ impl State {
                 }
             }
             Some(Popup::Edit(_, _, input)) => input.paste(text),
-            None if self.searching && self.filter == Filter::Online => {
-                self.online.query.paste(text);
-            }
             None if self.searching => {
                 self.query.paste(text);
                 self.refresh(None);
@@ -480,6 +565,7 @@ impl State {
 
     pub fn key(&mut self, key: KeyEvent) -> Action {
         self.message = None;
+        self.success = None;
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
                 KeyCode::Char('c') => return Action::Quit,
@@ -498,6 +584,7 @@ impl State {
         if let KeyCode::Char(c) = key.code {
             match self.keys.command(c) {
                 Some(usual) => key.code = KeyCode::Char(usual),
+                None if matches!(c, '1'..='3') => {}
                 None => return Action::None,
             }
         }
@@ -507,6 +594,11 @@ impl State {
         {
             return Action::None;
         }
+        self.command(key)
+    }
+
+    /// `key` is the usual one, not that of the user.
+    fn command(&mut self, key: KeyEvent) -> Action {
         match key.code {
             KeyCode::Char('q') => return Action::Quit,
             KeyCode::Char('?') => self.popup = Some(Popup::Help(0)),
@@ -520,8 +612,14 @@ impl State {
             }
             KeyCode::Char('g') => self.go(0),
             KeyCode::Char('G') => self.go(usize::MAX),
-            KeyCode::Char('l') | KeyCode::Right => self.reading = self.count() > 0,
-            KeyCode::Char('h') | KeyCode::Left => self.reading = false,
+            KeyCode::Char('l') => self.reading = self.count() > 0,
+            KeyCode::Char('h') => self.reading = false,
+            KeyCode::Left if self.reading => self.reading = false,
+            KeyCode::Right => self.turn(1),
+            KeyCode::Left => self.turn(Tab::LIST.len() - 1),
+            KeyCode::Char('1') => self.open(Tab::Installed),
+            KeyCode::Char('2') => self.open(Tab::Catalog),
+            KeyCode::Char('3') => self.open(Tab::Updates),
             KeyCode::Esc => {
                 if self.reading {
                     self.reading = false;
@@ -532,8 +630,8 @@ impl State {
             }
             KeyCode::Char('s') => {
                 // Two of them make sense for what may not be installed.
-                let list = match self.filter {
-                    Filter::Catalog => &[Sort::Name, Sort::Category][..],
+                let list = match self.tab {
+                    Tab::Catalog => &[Sort::Name, Sort::Category][..],
                     _ => &Sort::LIST[..],
                 };
                 let i = list.iter().position(|s| *s == self.sort);
@@ -543,13 +641,18 @@ impl State {
             KeyCode::Char('r') => return Action::Rescan,
             KeyCode::Char('v') => return Action::CheckUpdates,
             KeyCode::Char('i') => return self.install(),
-            KeyCode::Char('u') => return self.prepare(self.upgrade(true)),
-            KeyCode::Char('d') => return self.remove(),
-            KeyCode::Char('U') => {
+            KeyCode::Char('u') => return self.update(),
+            KeyCode::Char('U') => return self.prepare(self.upgrade(true)),
+            KeyCode::Char('d') | KeyCode::Delete => return self.remove(),
+            KeyCode::Char('o') => {
+                let now = Filter::LIST.iter().position(|f| *f == self.filter);
+                self.popup = Some(Popup::Show(now.unwrap_or(0)));
+            }
+            KeyCode::Char('p') => {
                 if let Some(AppId::Catalog(id)) = self.selected_id() {
                     return Action::Upstream(id);
                 }
-                self.message = Some(t(self.lang, Text::NoRepository).into());
+                self.message = Some(t(Text::NoRepository).into());
             }
             KeyCode::Char('f') => {
                 return self.change(|a| Change::Favorite(!a.favorite));
@@ -568,9 +671,6 @@ impl State {
             KeyCode::Char('n') => self.edit(Edited::Note),
             KeyCode::Char('t') => self.edit(Edited::Collections),
             KeyCode::Char('D') => return Action::Dashboard,
-            KeyCode::Enter if self.filter == Filter::Online => {
-                self.reading = self.count() > 0;
-            }
             KeyCode::Enter => return self.launch(),
             _ => self.move_key(key),
         }
@@ -578,21 +678,6 @@ impl State {
     }
 
     fn search_key(&mut self, key: KeyEvent) -> Action {
-        if self.filter == Filter::Online {
-            match key.code {
-                KeyCode::Esc => self.searching = false,
-                KeyCode::Enter => {
-                    let text = self.online.query.0.trim().to_owned();
-                    if !text.is_empty() {
-                        self.searching = false;
-                        return Action::Search(text);
-                    }
-                }
-                _ if self.online.query.key(key) => {}
-                _ => self.move_key(key),
-            }
-            return Action::None;
-        }
         match key.code {
             // First keep the results, then forget them.
             KeyCode::Esc => self.searching = false,
@@ -600,6 +685,7 @@ impl State {
                 self.searching = false;
                 return self.launch();
             }
+            KeyCode::Delete => return self.remove(),
             _ if self.query.key(key) => self.refresh(None),
             _ => self.move_key(key),
         }
@@ -615,7 +701,7 @@ impl State {
             KeyCode::Home => self.go(0),
             KeyCode::End => self.go(usize::MAX),
             KeyCode::Tab => self.turn(1),
-            KeyCode::BackTab => self.turn(Filter::LIST.len() - 1),
+            KeyCode::BackTab => self.turn(Tab::LIST.len() - 1),
             _ => {}
         }
     }
@@ -659,7 +745,7 @@ impl State {
             }
             Popup::Confirm(plan, scroll) => {
                 let scroll = match key.code {
-                    KeyCode::Char('y' | 'o') => return Action::Perform(plan),
+                    KeyCode::Char('y') => return Action::Perform(plan),
                     KeyCode::Esc | KeyCode::Char('n' | 'q') => return Action::None,
                     KeyCode::Tab => match &plan.alternative {
                         Some(other) => return self.prepare(other.clone()),
@@ -672,6 +758,22 @@ impl State {
                     _ => scroll,
                 };
                 self.popup = Some(Popup::Confirm(plan, scroll));
+                Action::None
+            }
+            Popup::Show(i) => {
+                let n = Filter::LIST.len();
+                let i = match key.code {
+                    KeyCode::Char('j') | KeyCode::Down | KeyCode::Tab => (i + 1) % n,
+                    KeyCode::Char('k') | KeyCode::Up | KeyCode::BackTab => (i + n - 1) % n,
+                    KeyCode::Enter => {
+                        self.filter = Filter::LIST[i];
+                        self.open(Tab::Installed);
+                        return Action::None;
+                    }
+                    KeyCode::Esc | KeyCode::Char('q' | 'o') => return Action::None,
+                    _ => i,
+                };
+                self.popup = Some(Popup::Show(i));
                 Action::None
             }
             Popup::Classify(id, i) => {
@@ -815,27 +917,79 @@ impl State {
         }
     }
 
+    /// Good news to show, once back from the package manager.
+    pub fn succeeded(&mut self, plan: &Plan) {
+        self.success = Some(match &plan.operation {
+            Operation::Install { packages, .. } => {
+                let names: Vec<&str> = packages.iter().map(|p| p.name.as_str()).collect();
+                format!("{} {}", t(Text::DoneInstall), names.join(", "))
+            }
+            Operation::Upgrade { name, .. } => match name {
+                Some(name) => format!("{} {name}", t(Text::DoneUpdate)),
+                None => t(Text::DoneUpdate).to_owned(),
+            },
+            Operation::Remove { name, .. } => format!("{} {name}", t(Text::DoneRemove)),
+        });
+        self.motion.touch();
+        self.motion.cheered = Some(self.motion.time);
+    }
+
     fn install(&mut self) -> Action {
+        if self.row() == Some(Row::Ask) {
+            return self.ask();
+        }
+        let there = self
+            .selected_hit()
+            .is_some_and(|h| h.found.installed.is_some());
+        if there || self.selected().is_some() {
+            self.message = Some(t(Text::AlreadyThere).into());
+            return Action::None;
+        }
         if let Some(h) = self.selected_hit() {
             let f = &h.found;
             return self.prepare(Operation::install(&f.manager, &f.repository, &f.name));
         }
-        if let (None, Some(l)) = (self.selected(), self.selected_entry()) {
+        if let Some(l) = self.selected_entry() {
             let id = l.id.clone();
             self.popup = Some(Popup::Preparing(None));
             return Action::PlanEntry(id);
         }
-        let Some(p) = self.selected().and_then(|i| i.app.package()) else {
+        Action::None
+    }
+
+    /// Asks the package managers, on the network.
+    fn ask(&mut self) -> Action {
+        let (text, _) = split_collections(&self.query.0);
+        if text.is_empty() || self.online.running {
+            return Action::None;
+        }
+        self.online.asked = Some(text.clone());
+        self.online.hits.clear();
+        self.online.running = true;
+        self.refresh_same();
+        Action::Search(text)
+    }
+
+    /// The selected application alone where that is possible, else the system.
+    fn update(&mut self) -> Action {
+        let Some(item) = self.selected() else {
+            if self.count() == 0 {
+                return self.prepare(self.upgrade(true));
+            }
+            self.message = Some(t(Text::NotInstalledYet).into());
+            return Action::None;
+        };
+        let Some(p) = item.app.package() else {
+            self.message = Some(t(Text::NotFromPackage).into());
             return Action::None;
         };
         let arch = p.manager.0 == "pacman";
         if arch && p.repository != Repository::Foreign {
-            self.message = Some(t(self.lang, Text::UpgradeInstead).into());
-            return Action::None;
+            return self.prepare(self.upgrade(true));
         }
         // The AUR would build the same version again.
         if arch && !self.updates.has_update(p) {
-            self.message = Some(t(self.lang, Text::NoUpdateKnown).into());
+            self.message = Some(t(Text::NoUpdateForThis).into());
             return Action::None;
         }
         self.prepare(Operation::Upgrade {
@@ -858,11 +1012,12 @@ impl State {
             (Some(h), _) if h.found.installed.is_some() => {
                 Some((h.found.manager.clone(), h.found.name.clone()))
             }
-            (None, Some(i)) if self.filter != Filter::Online => {
-                i.app.package().map(|p| (p.manager.clone(), p.name.clone()))
+            (_, Some(i)) => i.app.package().map(|p| (p.manager.clone(), p.name.clone())),
+            _ if self.count() == 0 => return Action::None,
+            _ => {
+                self.message = Some(t(Text::NotInstalledYet).into());
+                return Action::None;
             }
-            _ if self.count() == 0 || self.selected_entry().is_some() => return Action::None,
-            _ => None,
         };
         match package {
             Some((manager, name)) => self.prepare(Operation::Remove {
@@ -871,7 +1026,7 @@ impl State {
                 unneeded: false,
             }),
             None => {
-                self.message = Some(t(self.lang, Text::NotFromPackage).into());
+                self.message = Some(t(Text::NotFromPackage).into());
                 Action::None
             }
         }
@@ -879,9 +1034,8 @@ impl State {
 
     fn launch(&mut self) -> Action {
         let Some(item) = self.selected() else {
-            // Not installed: there is only something to read.
-            self.reading = self.selected_entry().is_some();
-            return Action::None;
+            // Not here yet: Enter offers to install it.
+            return self.install();
         };
         if !item.app.classification.interface.is_terminal_ui() {
             // The list of all programs also holds `reboot`: never on a single key.
@@ -899,19 +1053,81 @@ impl State {
     }
 
     fn turn(&mut self, by: usize) {
-        let list = Filter::LIST;
-        let i = list.iter().position(|f| *f == self.filter).unwrap_or(0);
-        let old = self.filter;
-        // Kept where both views have it.
-        let id = self.selected_id();
-        self.filter = list[(i + by) % list.len()];
+        let list = Tab::LIST;
+        let i = list.iter().position(|t| *t == self.tab).unwrap_or(0);
+        self.open(list[(i + by) % list.len()]);
+    }
+
+    /// Shows a tab, without the search.
+    fn open(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.query.0.clear();
+        self.searching = false;
         self.reading = false;
-        if [old, self.filter].contains(&Filter::Online) {
-            // Its query is another one, and means network access.
-            self.searching = false;
-            self.go(0);
+        self.motion.entered = self.motion.time;
+        self.refresh(None);
+    }
+
+    pub fn mouse(&mut self, event: MouseEvent) -> Action {
+        let at = Position::new(event.column, event.row);
+        let mut places = self.places.iter().rev();
+        let place = places.find(|(r, _)| r.contains(at));
+        let click = place.map_or(Click::Nothing, |(_, c)| c.clone());
+        let wheel = match event.kind {
+            MouseEventKind::ScrollDown => KeyCode::Down,
+            MouseEventKind::ScrollUp => KeyCode::Up,
+            MouseEventKind::Down(MouseButton::Left) => return self.click(click),
+            _ => return Action::None,
+        };
+        if self.popup.is_some() {
+            // Fields and menus: a wheel there is most likely an accident.
+            if matches!(self.popup, Some(Popup::Help(_) | Popup::Confirm(..))) {
+                return self.key(KeyEvent::from(wheel));
+            }
+            return Action::None;
         }
-        self.refresh(id);
+        match (click, wheel) {
+            (Click::Details, KeyCode::Down) => self.detail_scroll += 1,
+            (Click::Details, _) => self.detail_scroll = self.detail_scroll.saturating_sub(1),
+            (_, key) => self.move_key(KeyEvent::from(key)),
+        }
+        Action::None
+    }
+
+    fn click(&mut self, click: Click) -> Action {
+        self.message = None;
+        self.success = None;
+        match click {
+            Click::Tab(tab) => self.open(tab),
+            Click::Row(n) => self.go(n),
+            Click::Search => {
+                self.searching = true;
+                self.reading = false;
+            }
+            Click::Key(key) => {
+                return match self.popup.take() {
+                    Some(popup) => self.popup_key(popup, key),
+                    None => self.command(key),
+                };
+            }
+            Click::Pick(n) => {
+                let popup = match self.popup.take() {
+                    Some(Popup::Show(_)) => Popup::Show(n),
+                    Some(Popup::Classify(id, _)) => Popup::Classify(id, n),
+                    other => {
+                        self.popup = other;
+                        return Action::None;
+                    }
+                };
+                return self.popup_key(popup, KeyEvent::from(KeyCode::Enter));
+            }
+            // What was typed is not thrown away by a click.
+            Click::Outside if !matches!(self.popup, Some(Popup::Launch(_) | Popup::Edit(..))) => {
+                self.popup = None;
+            }
+            Click::Outside | Click::Details | Click::Nothing => {}
+        }
+        Action::None
     }
 
     fn go(&mut self, to: usize) {
@@ -923,91 +1139,113 @@ impl State {
         self.refresh(self.selected_id());
     }
 
-    /// Computes the visible list, then selects `id` if it is there. Without
-    /// `id`, the best result is selected. An entry that has just left the list
-    /// hands the cursor to its neighbour.
+    /// Computes the list, then selects `id` if it is there. Without `id`, the
+    /// best result is selected. An entry that has just left the list hands the
+    /// cursor to its neighbor.
     fn refresh(&mut self, id: Option<AppId>) {
-        if self.filter == Filter::Online {
-            return;
-        }
-        if self.filter == Filter::Catalog {
-            return self.refresh_catalog(id);
-        }
-        let kept = self.items.iter().enumerate();
+        let before = self.row();
         let (query, wanted) = split_collections(&self.query.0);
-        let query = query.as_str();
-        let kept = kept.filter(|(_, i)| self.filter.accepts(i));
-        let kept = kept.filter(|(_, i)| self.is_in(&i.app.id.to_string(), &wanted));
-        self.visible = if query.is_empty() {
-            let mut v: Vec<usize> = kept.map(|(n, _)| n).collect();
-            let sort = match self.filter {
-                Filter::Recent => Sort::Recent,
-                _ => self.sort,
-            };
-            // `items` is sorted by name and these sorts keep that order for ties.
-            let items = &self.items;
-            match sort {
-                Sort::Name => {}
-                Sort::Recent => v.sort_by_key(|&n| Reverse(items[n].last_launch)),
-                Sort::Category => v.sort_by_key(|&n| {
-                    let c = items[n].app.categories.first();
-                    (c.is_none(), c)
-                }),
-                Sort::Installed => {
-                    v.sort_by_key(|&n| {
-                        Reverse(items[n].app.package().and_then(|p| p.installed_at))
-                    });
-                }
-                Sort::Size => v.sort_by_key(|&n| {
-                    Reverse(items[n].app.package().and_then(|p| p.installed_size))
-                }),
+        self.rows = if self.finding() {
+            self.found(&query, &wanted)
+        } else if self.tab == Tab::Catalog {
+            let mut all: Vec<usize> = (0..self.catalog.len()).collect();
+            if self.sort == Sort::Category {
+                all.sort_by_key(|&n| self.catalog[n].category);
             }
-            v
+            all.into_iter().map(Row::Listed).collect()
         } else {
-            let mut search = Search::new(query);
-            let mut scored: Vec<(u32, usize)> = kept
-                .filter_map(|(n, i)| {
-                    let note = self.chosen(&i.app.id).map(|c| c.note.to_lowercase());
-                    let details = format!("{} {}", i.details, note.unwrap_or_default());
-                    Some((search.score(&i.app.name, &i.names, &details)?, n))
-                })
-                .collect();
-            scored.sort_by_key(|&(score, n)| (Reverse(score), n));
-            scored.into_iter().map(|(_, n)| n).collect()
+            self.sorted().into_iter().map(Row::App).collect()
         };
-        let place = |id| {
-            let mut all = self.visible.iter();
-            all.position(|&n| self.items[n].app.id == id)
+        let selection = match (before, id) {
+            // They have no identifier.
+            (Some(row @ (Row::Ask | Row::Hit(_))), None) if self.finding() && !self.searching => {
+                Some(self.rows.iter().position(|r| *r == row))
+            }
+            (_, None) => None,
+            (_, Some(id)) => {
+                let same = |r: &Row| match (*r, &id) {
+                    (Row::App(n), _) => self.items[n].app.id == id,
+                    (Row::Listed(n), AppId::Catalog(id)) => self.catalog[n].id == *id,
+                    _ => false,
+                };
+                Some(self.rows.iter().position(same))
+            }
         };
-        let found = id.map(place);
-        self.settle(found);
+        self.settle(selection);
     }
 
-    fn refresh_catalog(&mut self, id: Option<AppId>) {
-        let (query, wanted) = split_collections(&self.query.0);
-        let query = query.as_str();
-        let all = self.catalog.iter().enumerate();
-        let all = all.filter(|(_, l)| self.is_in(&l.id, &wanted));
-        self.listed = if query.is_empty() {
-            let mut v: Vec<usize> = all.map(|(n, _)| n).collect();
-            if self.sort == Sort::Category {
-                v.sort_by_key(|&n| self.catalog[n].category);
+    /// Installed applications of the current tab.
+    fn sorted(&self) -> Vec<usize> {
+        let updates = self.tab == Tab::Updates;
+        let kept = self.items.iter().enumerate();
+        let kept = kept.filter(|(_, i)| match updates {
+            true => Self::has_update(i),
+            false => self.filter.accepts(i),
+        });
+        let mut v: Vec<usize> = kept.map(|(n, _)| n).collect();
+        let sort = match self.filter {
+            Filter::Recent if !updates => Sort::Recent,
+            _ => self.sort,
+        };
+        // `items` is sorted by name and these sorts keep that order for ties.
+        let items = &self.items;
+        let package = |n: usize| items[n].app.package();
+        match sort {
+            Sort::Name => {}
+            Sort::Recent => v.sort_by_key(|&n| Reverse(items[n].last_launch)),
+            Sort::Category => v.sort_by_key(|&n| {
+                let c = items[n].app.categories.first();
+                (c.is_none(), c)
+            }),
+            Sort::Installed => {
+                v.sort_by_key(|&n| Reverse(package(n).and_then(|p| p.installed_at)));
             }
-            v
-        } else {
-            let mut search = Search::new(query);
-            let mut scored: Vec<(u32, usize)> = all
-                .filter_map(|(n, l)| Some((search.score(&l.name, &l.names, &l.details)?, n)))
-                .collect();
-            scored.sort_by_key(|&(score, n)| (Reverse(score), n));
-            scored.into_iter().map(|(_, n)| n).collect()
+            Sort::Size => {
+                v.sort_by_key(|&n| Reverse(package(n).and_then(|p| p.installed_size)));
+            }
+        }
+        v
+    }
+
+    /// Everything that matches: what is installed, what the catalog offers, then
+    /// what the package managers answered.
+    fn found(&self, query: &str, wanted: &[String]) -> Vec<Row> {
+        // A narrower list than usual is searched alone.
+        let filter = match self.tab {
+            Tab::Installed => self.filter,
+            _ => Filter::Apps,
         };
-        let place = |id| {
-            let mut all = self.listed.iter();
-            all.position(|&n| matches!(&id, AppId::Catalog(id) if self.catalog[n].id == *id))
-        };
-        let found = id.map(place);
-        self.settle(found);
+        let mut search = Search::new(query);
+        let mut scored = Vec::new();
+        for (n, i) in self.items.iter().enumerate() {
+            let id = i.app.id.to_string();
+            if !filter.accepts(i) || !self.is_in(&id, wanted) {
+                continue;
+            }
+            let note = self.choices.get(&id).map(|c| c.note.to_lowercase());
+            let details = format!("{} {}", i.details, note.unwrap_or_default());
+            if let Some((rank, score)) = search.score(&i.app.name, &i.names, &details) {
+                scored.push(((rank, false, Reverse(score)), Row::App(n)));
+            }
+        }
+        let everything = matches!(filter, Filter::Apps | Filter::All);
+        for (n, l) in self.catalog.iter().enumerate() {
+            if !everything || self.known.contains_key(&l.id) || !self.is_in(&l.id, wanted) {
+                continue;
+            }
+            if let Some((rank, score)) = search.score(&l.name, &l.names, &l.details) {
+                scored.push(((rank, true, Reverse(score)), Row::Listed(n)));
+            }
+        }
+        scored.sort_by_key(|(key, _)| *key);
+        let mut rows: Vec<Row> = scored.into_iter().map(|(_, row)| row).collect();
+        if !query.is_empty() && everything {
+            rows.push(Row::Ask);
+            if self.online.asked.as_deref() == Some(query) {
+                rows.extend((0..self.online.hits.len()).map(Row::Hit));
+            }
+        }
+        rows
     }
 
     /// Whether an application is in a collection starting like each of `wanted`.
@@ -1040,24 +1278,26 @@ impl State {
     }
 
     pub fn empty_text(&self) -> &'static str {
-        let text = match self.filter {
-            Filter::Online if self.online.running => Text::SearchingOnline,
-            Filter::Online if self.online.asked.is_none() => Text::EmptyOnline,
-            Filter::Online => Text::EmptySearch,
-            _ if !self.query.0.trim().is_empty() => Text::EmptySearch,
+        t(match (self.tab, self.filter) {
+            _ if self.finding() => Text::EmptySearch,
             _ if self.scanning && self.items.is_empty() => Text::Scanning,
-            Filter::Favorites => Text::EmptyFavorites,
-            Filter::Recent => Text::EmptyRecent,
-            Filter::Updates if self.checking => Text::Checking,
-            Filter::Updates if self.updates.checked_at.is_empty() => Text::NeverChecked,
-            Filter::Updates => Text::NoUpdateKnown,
+            (Tab::Updates, _) if self.checking => Text::Checking,
+            (Tab::Updates, _) if self.updates.checked_at.is_empty() => Text::NeverChecked,
+            (Tab::Updates, _) => Text::NoUpdateKnown,
+            (Tab::Installed, Filter::Favorites) => Text::EmptyFavorites,
+            (Tab::Installed, Filter::Recent) => Text::EmptyRecent,
             _ => Text::NoneFound,
-        };
-        t(self.lang, text)
+        })
     }
 }
 
 impl Item {
+    /// The version an update would bring.
+    pub fn newer(&self) -> Option<&str> {
+        let c = self.update.as_ref().filter(|c| !c.ignored)?;
+        c.available.as_deref()
+    }
+
     fn new(
         app: Application,
         description: String,
@@ -1116,8 +1356,10 @@ impl Search {
         }
     }
 
+    /// Where it matches, best first, and how well.
+    ///
     /// Names first. Fuzzy search in a sentence would match nearly anything.
-    fn score(&mut self, name: &str, names: &[String], details: &str) -> Option<u32> {
+    fn score(&mut self, name: &str, names: &[String], details: &str) -> Option<(u8, u32)> {
         let mut fuzzy = |text: &str| {
             let text = Utf32Str::new(text, &mut self.buffer);
             self.pattern.score(text, &mut self.matcher)
@@ -1125,15 +1367,15 @@ impl Search {
         // Among equals, the shortest name is the closest one.
         let short = 100u32.saturating_sub(name.len() as u32);
         if let Some(s) = fuzzy(name) {
-            return Some(1_000_000 + s * 100 + short);
+            return Some((0, s * 100 + short));
         }
         if let Some(s) = names.iter().filter_map(|n| fuzzy(n)).max() {
-            return Some(100_000 + s * 10 + short);
+            return Some((1, s * 10 + short));
         }
         self.words
             .iter()
             .all(|w| details.contains(w))
-            .then_some(short)
+            .then_some((2, short))
     }
 }
 
@@ -1228,7 +1470,6 @@ pub mod tests {
 
     pub fn state() -> State {
         let mut s = State::new(
-            Lang::Fr,
             vec![Launch {
                 at: 1_700_000_000,
                 id: "lazygit".into(),
@@ -1239,31 +1480,21 @@ pub mod tests {
         let catalog = |n: &str| AppId::Catalog(n.into());
         let path = |n: &str| AppId::Path(format!("/usr/bin/{n}").into());
         for (id, name, interface, description) in [
-            (
-                catalog("btop"),
-                "btop",
-                Interface::Tui,
-                "Moniteur de ressources",
-            ),
+            (catalog("btop"), "btop", Interface::Tui, "Resource monitor"),
             (
                 catalog("gitui"),
                 "gitui",
                 Interface::Tui,
-                "Interface Git rapide",
+                "Fast Git interface",
             ),
             (
                 catalog("lazygit"),
                 "lazygit",
                 Interface::Tui,
-                "Interface simple pour Git",
+                "Simple interface for Git",
             ),
             (path("reboot"), "reboot", Interface::Unknown, ""),
-            (
-                path("watch"),
-                "watch",
-                Interface::Tui,
-                "Répète une commande",
-            ),
+            (path("watch"), "watch", Interface::Tui, "Repeats a command"),
         ] {
             s.items.push(Item::new(
                 app(id, name, interface),
@@ -1274,8 +1505,8 @@ pub mod tests {
             ));
         }
         for (id, category) in [
-            ("btop", "Surveillance"),
-            ("zellij", "Utilitaires"),
+            ("btop", "Monitoring"),
+            ("zellij", "Utilities"),
             ("aerc", "Z"),
         ] {
             s.catalog.push(Listed {
@@ -1283,13 +1514,17 @@ pub mod tests {
                 name: id.into(),
                 category,
                 symbol: Category::Other,
-                description: "Texte".into(),
-                fields: vec![("Site".into(), "https://example.org".into())],
+                description: "Text".into(),
+                homepage: "https://example.org".into(),
+                commands: id.into(),
+                packages: vec![format!("{id} (pacman)")],
+                language: String::new(),
                 names: vec![],
                 details: format!("{id} {category}").to_lowercase(),
             });
         }
         s.catalog.sort_by(|a, b| a.name.cmp(&b.name));
+        s.index();
         s.refresh(None);
         s
     }
@@ -1309,10 +1544,16 @@ pub mod tests {
         last
     }
 
+    /// Lines of the list; the offer to search online is `?`.
     fn names(s: &State) -> Vec<&str> {
-        s.visible
+        s.rows
             .iter()
-            .map(|&i| s.items[i].app.name.as_str())
+            .map(|r| match *r {
+                Row::App(n) => s.items[n].app.name.as_str(),
+                Row::Listed(n) => s.catalog[n].name.as_str(),
+                Row::Ask => "?",
+                Row::Hit(n) => s.online.hits[n].found.name.as_str(),
+            })
             .collect()
     }
 
@@ -1334,11 +1575,11 @@ pub mod tests {
         assert_eq!(s.query.0, "q");
         // Names before descriptions.
         press(&mut s, "\x08git");
-        assert_eq!(names(&s), ["gitui", "lazygit"]);
-        press(&mut s, "\x08\x08\x08moniteur");
-        assert_eq!(names(&s), ["btop"]);
+        assert_eq!(names(&s), ["gitui", "lazygit", "?"]);
+        press(&mut s, "\x08\x08\x08monitor");
+        assert_eq!(names(&s), ["btop", "?"]);
         press(&mut s, "\x1b");
-        assert_eq!(names(&s), ["btop"], "first Esc keeps the results");
+        assert_eq!(names(&s), ["btop", "?"], "first Esc keeps the results");
         press(&mut s, "\x1b");
         assert_eq!(names(&s).len(), 4);
     }
@@ -1349,13 +1590,13 @@ pub mod tests {
         let names = ["pinentry-gtk", "pinentry"].map(str::to_owned);
         s.items[0].names = names.into();
         press(&mut s, "/git");
-        assert_eq!(super::tests::names(&s), ["gitui", "lazygit"]);
+        assert_eq!(super::tests::names(&s), ["gitui", "lazygit", "?"]);
     }
 
     #[test]
     fn an_operation_needs_its_own_confirmation() {
         let mut s = state();
-        let Action::Plan(operation) = press(&mut s, "u") else {
+        let Action::Plan(operation) = press(&mut s, "U") else {
             panic!("no plan");
         };
         // Typed before the question appears: not an answer to it.
@@ -1373,10 +1614,10 @@ pub mod tests {
         assert!(matches!(s.popup, Some(Popup::Confirm(..))));
         assert_eq!(press(&mut s, "y"), Action::Perform(Box::new(plan.clone())));
         // Given up while it was being prepared.
-        press(&mut s, "u\x1b");
+        press(&mut s, "U\x1b");
         s.planned(Ok(plan.clone()));
         assert!(s.popup.is_none());
-        press(&mut s, "u");
+        press(&mut s, "U");
         s.planned(Ok(plan));
         let other = s.upgrade(false);
         assert_eq!(press(&mut s, "\t"), Action::Plan(other));
@@ -1385,56 +1626,117 @@ pub mod tests {
     }
 
     #[test]
-    fn catalog_view() {
+    fn catalog_tab() {
         let mut s = state();
-        press(&mut s, "\t\t\t");
-        assert_eq!(s.filter, Filter::Catalog);
-        let listed = |s: &State| -> Vec<String> {
-            let all = s.listed.iter().map(|&i| s.catalog[i].name.clone());
-            all.collect()
-        };
-        assert_eq!(listed(&s), ["aerc", "btop", "zellij"]);
-        // Not installed: nothing to launch, hide or remove, but to install.
-        assert_eq!(press(&mut s, "k\nhfxd"), Action::None);
+        press(&mut s, "2");
+        assert_eq!(s.tab, Tab::Catalog);
+        assert_eq!(names(&s), ["aerc", "btop", "zellij"]);
+        // Not installed: nothing to hide or remove, but to install.
+        assert_eq!(press(&mut s, "kfxdu"), Action::None);
         assert!(s.popup.is_none());
         assert_eq!(press(&mut s, "i"), Action::PlanEntry("aerc".into()));
         press(&mut s, "\x1b");
-        assert_eq!(press(&mut s, "U"), Action::Upstream("aerc".into()));
+        assert_eq!(press(&mut s, "\n"), Action::PlanEntry("aerc".into()));
+        press(&mut s, "\x1b");
+        assert_eq!(press(&mut s, "p"), Action::Upstream("aerc".into()));
         // Installed: the same keys as everywhere.
         assert_eq!(program(press(&mut s, "j\n")), "/usr/bin/btop");
-        assert!(matches!(press(&mut s, "d"), Action::None | Action::Plan(_)));
-        s.popup = None;
+        assert_eq!(press(&mut s, "i"), Action::None);
+        assert!(s.message.is_some(), "already there");
         press(&mut s, "s");
         assert_eq!(s.sort, Sort::Category);
-        assert_eq!(listed(&s), ["btop", "zellij", "aerc"]);
+        assert_eq!(names(&s), ["btop", "zellij", "aerc"]);
         assert_eq!(s.selected_entry().unwrap().name, "btop", "kept");
-        press(&mut s, "/util");
-        assert_eq!(listed(&s), ["zellij"]);
     }
 
     #[test]
-    fn repositories_never_act_on_the_inventory() {
+    fn search_covers_what_is_installed_and_what_is_not() {
         let mut s = state();
-        press(&mut s, "j\t\t\t\t");
-        assert_eq!(s.filter, Filter::Online);
-        for key in ["f", "x", "c", "a", "d", "i", "U", "\n"] {
-            assert_eq!(press(&mut s, key), Action::None, "{key}");
-            assert!(s.popup.is_none(), "{key}");
-        }
+        // `btop` is in the catalog too: once is enough.
+        press(&mut s, "/t");
+        let all = names(&s);
+        assert_eq!(all.iter().filter(|n| **n == "btop").count(), 1);
+        press(&mut s, "\x08zel");
+        assert_eq!(names(&s), ["zellij", "?"]);
+        assert_eq!(press(&mut s, "\n"), Action::PlanEntry("zellij".into()));
+        press(&mut s, "\x1b\x1b");
+        assert_eq!(names(&s).len(), 4, "search is over");
+        // Changing tab ends it as well.
+        press(&mut s, "/zel\t");
+        assert_eq!(
+            (s.tab, s.finding(), s.searching),
+            (Tab::Catalog, false, false)
+        );
     }
 
     #[test]
-    fn views() {
+    fn tabs_and_views() {
         let mut s = state();
-        press(&mut s, "\t");
+        press(&mut s, "3");
         assert!(names(&s).is_empty());
-        press(&mut s, "\t\t\t\t");
+        s.items[2].update = Some(Checked {
+            installed: "1".into(),
+            available: Some("2".into()),
+            ignored: false,
+        });
+        press(&mut s, "13");
         assert_eq!(names(&s), ["lazygit"]);
+        // Held back by the user: nothing to do about it here.
+        s.items[2].update.as_mut().unwrap().ignored = true;
         press(&mut s, "\t");
+        assert_eq!(s.tab, Tab::Installed);
+        press(&mut s, "3");
+        assert!(names(&s).is_empty());
+        // The menu goes back to the installed programs.
+        press(&mut s, "ojj\n");
+        assert_eq!((s.tab, s.filter), (Tab::Installed, Filter::Recent));
+        assert_eq!(names(&s), ["lazygit"]);
+        press(&mut s, "/btop");
+        assert!(names(&s).is_empty(), "searches in the chosen view");
+        press(&mut s, "\x1b\x1boj\n");
         assert_eq!(names(&s), ["watch"]);
-        press(&mut s, "\t\t");
+        press(&mut s, "ojj\n");
         assert_eq!(s.filter, Filter::All);
         assert_eq!(names(&s).len(), 5);
+    }
+
+    #[test]
+    fn mouse() {
+        let mut s = state();
+        let at = |kind, column| MouseEvent {
+            kind,
+            column,
+            row: 0,
+            modifiers: KeyModifiers::NONE,
+        };
+        let click =
+            |s: &mut State, column| s.mouse(at(MouseEventKind::Down(MouseButton::Left), column));
+        let place = |x| Rect::new(x, 0, 1, 1);
+        s.places = vec![
+            (place(0), Click::Tab(Tab::Catalog)),
+            (place(1), Click::Row(2)),
+            (place(2), Click::Key(KeyEvent::from(KeyCode::Char('i')))),
+            (place(3), Click::Outside),
+            (place(4), Click::Search),
+        ];
+        // A button works whatever the keys are.
+        let keys = [("install".to_owned(), 'I')].into();
+        s.keys = Keymap::new(&keys).unwrap();
+        assert_eq!(click(&mut s, 0), Action::None);
+        click(&mut s, 1);
+        assert_eq!(s.selected_entry().unwrap().name, "zellij");
+        assert_eq!(click(&mut s, 2), Action::PlanEntry("zellij".into()));
+        click(&mut s, 3);
+        assert!(s.popup.is_none(), "a click outside gives up");
+        s.mouse(at(MouseEventKind::ScrollUp, 9));
+        assert_eq!(s.selected_entry().unwrap().name, "btop");
+        assert_eq!(click(&mut s, 9), Action::None, "nothing there");
+        click(&mut s, 4);
+        assert!(s.searching);
+        // What was typed is kept.
+        press(&mut s, "\x1bn");
+        s.click(Click::Outside);
+        assert!(matches!(s.popup, Some(Popup::Edit(..))));
     }
 
     pub fn hit(name: &str, application: bool) -> Hit {
@@ -1444,7 +1746,7 @@ pub mod tests {
                 repository: "extra".into(),
                 name: name.into(),
                 version: "1.0-1".into(),
-                description: "Outil".into(),
+                description: "Tool".into(),
                 installed: None,
                 votes: None,
                 out_of_date: false,
@@ -1454,26 +1756,32 @@ pub mod tests {
     }
 
     #[test]
-    fn repositories_are_only_asked_on_enter() {
+    fn repositories_are_only_asked_on_demand() {
         let mut s = state();
-        press(&mut s, "jj\t\t\t\t");
-        assert_eq!((s.filter, s.cursor), (Filter::Online, 0));
-        for k in ["f", "x", "c", "a", "\n"] {
-            assert_eq!(press(&mut s, k), Action::None, "{k}");
-            assert!(s.popup.is_none());
-        }
-        assert_eq!(press(&mut s, "/\n"), Action::None, "empty query");
-        assert_eq!(press(&mut s, "q r"), Action::None, "letters, not commands");
+        assert_eq!(press(&mut s, "/q r"), Action::None, "letters, not commands");
+        assert_eq!(names(&s), ["?"]);
         assert_eq!(press(&mut s, "\n"), Action::Search("q r".into()));
+        assert_eq!(press(&mut s, "\n"), Action::None, "already asked");
         s.set_hits(vec![hit("a", true), hit("b", false)]);
+        assert_eq!(names(&s), ["?", "a", "b"]);
+        assert_eq!(s.selected_hit().unwrap().found.name, "a");
         press(&mut s, "j");
-        assert_eq!(s.selected_hit().unwrap().found.name, "b");
         // A scan that ends does not move the cursor.
-        s.refresh(None);
-        assert_eq!(s.cursor, 1);
-        press(&mut s, "/\t");
-        assert!(!s.searching && s.selected_hit().is_none());
-        assert_eq!(s.query.0, "", "the two searches are separate");
+        s.refresh_same();
+        assert_eq!(s.selected_hit().unwrap().found.name, "b");
+        // Nothing there acts on the inventory.
+        for k in ["f", "x", "c", "a", "d", "u", "p"] {
+            assert_eq!(press(&mut s, k), Action::None, "{k}");
+            assert!(s.popup.is_none(), "{k}");
+        }
+        assert!(matches!(
+            press(&mut s, "\n"),
+            Action::Plan(Operation::Install { .. })
+        ));
+        press(&mut s, "\x1b");
+        // Another question: these answers are not about it.
+        press(&mut s, "/s");
+        assert_eq!(names(&s), ["?"]);
     }
 
     #[test]
@@ -1493,7 +1801,7 @@ pub mod tests {
             panic!()
         };
         s.apply(&id, change);
-        press(&mut s, "\t");
+        press(&mut s, "oj\n");
         assert_eq!(names(&s), ["lazygit"]);
         assert_eq!(
             press(&mut s, "cj\n"),
@@ -1545,10 +1853,8 @@ pub mod tests {
 
     #[test]
     fn nothing_selected_is_not_a_crash() {
-        let mut s = State::new(Lang::En, vec![], Updates::default());
-        for k in [
-            "\n", "f", "x", "c", "a", "l", "j", "k", "G", "s", "\t", "/z\n",
-        ] {
+        let mut s = State::new(vec![], Updates::default());
+        for k in ["\n", "f", "x", "c", "a", "l", "j", "k", "G", "s", "\t"] {
             assert_eq!(press(&mut s, k), Action::None);
         }
     }

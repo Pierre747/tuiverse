@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::lang::Text;
+use crate::words::Text;
 use rustix::process::{Pid, Signal, WaitOptions, getpid, kill_process, waitpid};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

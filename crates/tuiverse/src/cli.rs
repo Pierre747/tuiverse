@@ -2,12 +2,12 @@
 
 use clap::{Arg, ArgAction, Command, builder::PossibleValuesParser, value_parser};
 
-use crate::lang::{Lang, Text, t};
+use crate::words::{Text, t};
 
 pub const KINDS: [&str; 5] = ["tui", "hybrid", "cli", "gui", "auto"];
 
-pub fn command(lang: Lang) -> Command {
-    let h = |text| t(lang, text);
+pub fn command() -> Command {
+    let h = t;
     // Clap writes some texts itself, in English: all of them are replaced.
     let localized = |c: Command| {
         c.disable_help_flag(true)
@@ -209,6 +209,6 @@ pub fn command(lang: Lang) -> Command {
 mod tests {
     #[test]
     fn definition_is_consistent() {
-        super::command(crate::lang::Lang::Fr).debug_assert();
+        super::command().debug_assert();
     }
 }

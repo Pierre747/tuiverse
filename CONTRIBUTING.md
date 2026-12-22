@@ -30,6 +30,6 @@ Rules:
 - Call programs through `command.rs`: absolute path, separate arguments, no shell.
 - What cannot be determined is `Unknown` or a warning, never a guess.
 
-## Add a language
+## Wording
 
-Add a variant to `Lang` in `crates/tuiverse/src/lang.rs`. The compiler lists what is missing.
+The program speaks American English only. Its texts are all in `crates/tuiverse/src/words.rs`.

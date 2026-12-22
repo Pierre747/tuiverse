@@ -34,15 +34,14 @@ use tuiverse_adapters::{
 
 use crate::{
     doctor,
-    lang::{Lang, Text, category, pair, t},
     launch::{self, Outcome, Request},
     report,
+    words::{Text, category, pair, t},
 };
 
 pub type Result<T> = std::result::Result<T, String>;
 
 pub struct Engine {
-    pub lang: Lang,
     pub dirs: Dirs,
     pub catalog: Catalog,
     pub search: Vec<SearchDir>,
@@ -67,7 +66,7 @@ pub struct Scan {
 }
 
 impl Engine {
-    pub fn new(lang: Lang, dirs: Dirs, config: Config) -> Self {
+    pub fn new(dirs: Dirs, config: Config) -> Self {
         let (search, issues) = path_scan::search_dirs(
             env::var_os("PATH").as_deref(),
             dirs.home.as_deref(),
@@ -75,7 +74,6 @@ impl Engine {
             config.standard_paths,
         );
         Self {
-            lang,
             dirs,
             catalog: Catalog::embedded(),
             search,
@@ -153,11 +151,11 @@ impl Engine {
             })
         });
         for (ManagerId(id), result) in answers {
-            notices.extend(result.notices.iter().map(|n| doctor::notice(self.lang, n)));
+            notices.extend(result.notices.iter().map(doctor::notice));
             hits.extend(result.found.into_iter().map(|mut found| {
                 let entry = self.catalog.by_package(&id, &found.name);
                 if let Some(e) = entry {
-                    found.description = self.entry_description(e).to_owned();
+                    found.description = e.description.en.clone();
                 }
                 Hit {
                     application: entry.map(|e| e.name.clone()),
@@ -190,20 +188,20 @@ impl Engine {
         let mut updates = Updates::load(&self.dirs);
         let mut notices = Vec::new();
         for (id, check) in self.ask(|m| m.check_updates()) {
-            notices.extend(check.notices.iter().map(|n| doctor::notice(self.lang, n)));
+            notices.extend(check.notices.iter().map(doctor::notice));
             updates.record(&id, &check, now());
         }
         if may_write()
             && let Err(e) = updates.save(&self.dirs)
         {
-            notices.push(pair(self.lang, t(self.lang, Text::CacheNotSaved), e));
+            notices.push(pair(t(Text::CacheNotSaved), e));
         }
         Ok((updates, notices))
     }
 
     /// Lowercase text to search in an entry, with its categories as displayed.
     pub fn search_text(&self, e: &Entry) -> String {
-        let names = e.categories.iter().map(|c| category(self.lang, *c));
+        let names = e.categories.iter().map(|c| category(*c));
         let names: Vec<String> = names.map(str::to_lowercase).collect();
         format!("{} {}", e.search_text(), names.join(" "))
     }
@@ -214,19 +212,18 @@ impl Engine {
         let named = || entries.clone().find(|e| e.name.eq_ignore_ascii_case(query));
         let found = self.catalog.get(query).or_else(named);
         let found = found.or_else(|| self.catalog.find_command(query));
-        found.ok_or_else(|| pair(self.lang, t(self.lang, Text::NotFound), query))
+        found.ok_or_else(|| pair(t(Text::NotFound), query))
     }
 
     /// Asks the project itself, on the network, for its latest version.
     pub fn upstream(&self, id: &str) -> Result<Announced> {
-        let l = self.lang;
         let entry = self.entry(id)?;
         let url = entry.repository();
-        let url = url.ok_or_else(|| pair(l, &entry.name, t(l, Text::NoRepository)))?;
+        let url = url.ok_or_else(|| pair(&entry.name, t(Text::NoRepository)))?;
         let tags = upstream::tags(url).map_err(|e| match e {
-            UpstreamError::NoGit => t(l, Text::NoGit).to_owned(),
-            UpstreamError::TooSlow => pair(l, url, t(l, Text::TooSlow)),
-            UpstreamError::Failed(why) => pair(l, url, why),
+            UpstreamError::NoGit => t(Text::NoGit).to_owned(),
+            UpstreamError::TooSlow => pair(url, t(Text::TooSlow)),
+            UpstreamError::Failed(why) => pair(url, why),
         })?;
         let project = url.trim_end_matches('/').rsplit('/').next();
         let mut names = vec![entry.id.as_str(), &entry.name];
@@ -249,9 +246,9 @@ impl Engine {
     pub fn plan(&self, operation: &Operation) -> Result<Plan> {
         let id = operation.manager();
         let manager = self.manager(&id.0);
-        let manager = manager.ok_or_else(|| t(self.lang, Text::NoManager).to_owned())?;
+        let manager = manager.ok_or_else(|| t(Text::NoManager).to_owned())?;
         let plan = manager.plan(operation);
-        let mut plan = plan.map_err(|e| report::plan_error(self.lang, &e))?;
+        let mut plan = plan.map_err(|e| report::plan_error(&e))?;
         if let Operation::Remove { .. } = plan.operation {
             let apps = Snapshot::load(&self.dirs).map(|s| s.applications);
             let mut commands: Vec<String> = apps
@@ -311,13 +308,12 @@ impl Engine {
     /// or an application of the catalog. The manager of the system wins, and
     /// there the repositories win over the AUR.
     pub fn to_install(&self, query: &str) -> Result<Operation> {
-        let l = self.lang;
         let (chosen, query) = self.split(query);
         if let Some(m) = chosen.filter(|m| !m.system()) {
             return Ok(Operation::install(&m.id(), "", query));
         }
         let entry = self.catalog.get(query);
-        let mut why = vec![pair(l, t(l, Text::PackageNotFound), query)];
+        let mut why = vec![pair(t(Text::PackageNotFound), query)];
         if let Some(manager) = chosen.or(self.system()) {
             let id = manager.id();
             if let Some((repository, name)) = query.split_once('/') {
@@ -345,14 +341,14 @@ impl Engine {
                 return Ok(Operation::install(&id, "aur", name));
             }
             // Why the search was incomplete only matters when it finds nothing.
-            why.extend(search.notices.iter().map(|n| doctor::notice(l, n)));
+            why.extend(search.notices.iter().map(doctor::notice));
         }
         if let (None, Some(entry)) = (chosen, entry)
             && let Some((manager, name)) = self.elsewhere(entry)
         {
             return Ok(Operation::install(&manager, "", name));
         }
-        why.push(t(l, Text::ChooseManager).to_owned());
+        why.push(t(Text::ChooseManager).to_owned());
         Err(why.join("\n"))
     }
 
@@ -454,7 +450,6 @@ impl Engine {
     /// Installed package behind an application, or named as `manager:name` or
     /// `name`.
     pub fn installed(&self, apps: &[Application], query: &str) -> Result<(ManagerId, String)> {
-        let l = self.lang;
         let packages = |a: &Application| -> Vec<(ManagerId, String)> {
             let all = a.installations.iter().filter_map(|i| i.package.as_ref());
             all.map(|p| (p.manager.clone(), p.name.clone())).collect()
@@ -467,14 +462,14 @@ impl Engine {
                 (true, Some(m)) => return Ok((m.id(), name.to_owned())),
                 (true, None) => {
                     let m = self.system().map(PackageManager::id);
-                    let m = m.ok_or_else(|| pair(l, t(l, Text::NotFound), query))?;
+                    let m = m.ok_or_else(|| pair(t(Text::NotFound), query))?;
                     return Ok((m, name.to_owned()));
                 }
                 (false, _) => {
                     let app = self.find(apps, query)?;
                     found = packages(app);
                     if found.is_empty() {
-                        return Err(pair(l, t(l, Text::NotFromPackage), &app.name));
+                        return Err(pair(t(Text::NotFromPackage), &app.name));
                     }
                 }
             }
@@ -485,11 +480,7 @@ impl Engine {
             return Ok(one.clone());
         }
         let all = found.iter().map(|(m, n)| format!("\n  {}:{n}", m.0));
-        Err(format!(
-            "{}{}",
-            t(l, Text::Ambiguous),
-            all.collect::<String>()
-        ))
+        Err(format!("{}{}", t(Text::Ambiguous), all.collect::<String>()))
     }
 
     pub fn scan(&self, use_cache: bool) -> Result<Scan> {
@@ -522,7 +513,7 @@ impl Engine {
                 .iter()
                 // Permanent state of the system: `doctor` explains it.
                 .filter(|(_, w)| !matches!(w, AdapterWarning::MissingRepositoryDatabases(_)))
-                .map(|(m, w)| format!("{}: {}", m.0, doctor::describe(self.lang, w))),
+                .map(|(m, w)| format!("{}: {}", m.0, doctor::describe(w))),
         );
         if may_write() {
             let mut saved = Snapshot::save(&self.dirs, &inventory.applications);
@@ -530,7 +521,7 @@ impl Engine {
                 saved = saved.and(inventory.cache.save(&self.dirs));
             }
             if let Err(e) = saved {
-                warnings.push(pair(self.lang, t(self.lang, Text::CacheNotSaved), e));
+                warnings.push(pair(t(Text::CacheNotSaved), e));
             }
         }
         Ok(Scan {
@@ -542,11 +533,11 @@ impl Engine {
     /// Identifier first, then name or command, then package.
     pub fn find<'a>(&self, apps: &'a [Application], query: &str) -> Result<&'a Application> {
         match matching(apps, query).as_slice() {
-            [] => Err(pair(self.lang, t(self.lang, Text::NotFound), query)),
+            [] => Err(pair(t(Text::NotFound), query)),
             [one] => Ok(one),
             many => {
                 let ids: Vec<String> = many.iter().map(|a| format!("  {}", a.id)).collect();
-                let intro = t(self.lang, Text::Ambiguous);
+                let intro = t(Text::Ambiguous);
                 Err(format!("{intro}\n{}", ids.join("\n")))
             }
         }
@@ -577,8 +568,7 @@ impl Engine {
 
     /// Adds a program by its path and returns its application.
     pub fn add(&self, given: &Path) -> Result<AppId> {
-        let l = self.lang;
-        let bad = || pair(l, t(l, Text::NotExecutable), given.display());
+        let bad = || pair(t(Text::NotExecutable), given.display());
         // Same form as scanned paths: resolved directory, literal file name.
         let absolute = std::path::absolute(given).map_err(|_| bad())?;
         let dir = absolute.parent().map(Path::canonicalize);
@@ -620,27 +610,20 @@ impl Engine {
         self.plan(&self.to_install(id)?)
     }
 
-    /// Text of the catalog in the user's language, or that of the package.
+    /// Text of the catalog, or that of the package.
     pub fn description<'a>(&'a self, app: &'a Application) -> Option<&'a str> {
         let entry = match &app.id {
             AppId::Catalog(id) => self.catalog.get(id),
             _ => None,
         };
         entry
-            .map(|e| self.entry_description(e))
+            .map(|e| e.description.en.as_str())
             .or(app.description.as_deref())
     }
 
-    pub fn entry_description<'a>(&self, e: &'a Entry) -> &'a str {
-        match (self.lang, &e.description.fr) {
-            (Lang::Fr, Some(fr)) => fr,
-            _ => &e.description.en,
-        }
-    }
-
     pub fn warn(&self, message: &str) {
-        let label = t(self.lang, Text::Warning);
-        eprintln!("{}", pair(self.lang, label, printable(message)));
+        let label = t(Text::Warning);
+        eprintln!("{}", pair(label, printable(message)));
     }
 }
 

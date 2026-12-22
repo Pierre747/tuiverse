@@ -7,13 +7,13 @@ use tuiverse_core::store::{History, Journal, Snapshot};
 use super::state::{Filter, State};
 use crate::{
     engine::Engine,
-    lang::{Text, t},
     report::date,
+    words::{Text, t},
 };
 
 /// What the dashboard says: label and value.
 pub fn lines(engine: &Engine, s: &State) -> Vec<(String, String)> {
-    let l = |k| t(engine.lang, k);
+    let l = t;
     let all = |f: Filter| s.items.iter().filter(move |i| f.accepts(i));
     let apps = all(Filter::Apps).count();
     let (mut current, mut unknown) = (0, 0);
@@ -24,14 +24,14 @@ pub fn lines(engine: &Engine, s: &State) -> Vec<(String, String)> {
             None => unknown += 1,
         }
     }
-    let updates = all(Filter::Updates).count();
+    let updates = s.updatable().count();
     let outside = all(Filter::Outside).count();
     let managers: Vec<String> = engine.managers().iter().flat_map(|m| m.tools()).collect();
     let scanned = Snapshot::saved_at(&engine.dirs).map(date);
     let mut out = vec![
         (Text::Applications, apps.to_string()),
         (Text::DashUpToDate, current.to_string()),
-        (Text::FilterUpdates, updates.to_string()),
+        (Text::TabUpdates, updates.to_string()),
         (Text::DashNotKnown, unknown.to_string()),
         (Text::FilterOutside, outside.to_string()),
         (

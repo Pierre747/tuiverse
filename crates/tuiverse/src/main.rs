@@ -3,10 +3,10 @@
 mod cli;
 mod doctor;
 mod engine;
-mod lang;
 mod launch;
 mod report;
 mod ui;
+mod words;
 
 use std::{
     collections::HashSet,
@@ -36,26 +36,21 @@ use tuiverse_core::{
 };
 
 use engine::{Engine, Result, Scan, matching};
-use lang::{Lang, Text, pair, t};
 use launch::Request;
 use report::{Applications, UpdateLine};
+use words::{Text, pair, t};
 
 fn main() -> ExitCode {
-    // The language of the help comes from the configuration, so read it first.
     let dirs = Dirs::from_env();
     let config = dirs.as_ref().map(Config::load).transpose();
-    let lang = Lang::pick(match &config {
-        Ok(Some(c)) => c.language.as_deref(),
-        _ => None,
-    });
-    let args = cli::command(lang).get_matches();
+    let args = cli::command().get_matches();
     let result = (|| {
         if let Some(("check-entry", args)) = args.subcommand() {
-            return check_entries(lang, args);
+            return check_entries(args);
         }
-        let dirs = dirs.ok_or_else(|| t(lang, Text::NoHome).to_owned())?;
+        let dirs = dirs.ok_or_else(|| t(Text::NoHome).to_owned())?;
         let config = config.map_err(|e| e.to_string())?.unwrap_or_default();
-        run(Engine::new(lang, dirs, config), &args)
+        run(Engine::new(dirs, config), &args)
     })();
     match result {
         Ok(out) => match io::stdout().lock().write_all(out.as_bytes()) {
@@ -65,17 +60,16 @@ fn main() -> ExitCode {
         },
         Err(e) => {
             let e = e.lines().map(printable).collect::<Vec<_>>().join("\n");
-            eprintln!("{}", pair(lang, t(lang, Text::Error), e));
+            eprintln!("{}", pair(t(Text::Error), e));
             ExitCode::FAILURE
         }
     }
 }
 
 fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
-    let lang = engine.lang;
     let Some((name, args)) = args.subcommand() else {
         if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
-            return Err(t(lang, Text::NeedsTerminal).to_owned());
+            return Err(t(Text::NeedsTerminal).to_owned());
         }
         return ui::run(engine).map(|()| String::new());
     };
@@ -96,7 +90,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         let apps = scan(true)?.inventory.applications;
         let id = &engine.find(&apps, text("app"))?.id;
         engine.choose(id, change)?;
-        Ok(saved(lang, id))
+        Ok(saved(id))
     };
     match name {
         "scan" => {
@@ -105,7 +99,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             Ok(if json {
                 report::json(Applications { applications: apps })
             } else {
-                report::summary(lang, &apps, inventory.executables)
+                report::summary(&apps, inventory.executables)
             })
         }
         "list" => {
@@ -116,7 +110,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             Ok(if json {
                 report::json(Applications { applications: apps })
             } else {
-                report::list(lang, &apps)
+                report::list(&apps)
             })
         }
         "info" => {
@@ -131,7 +125,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 return Ok(if json {
                     report::json(serde_json::json!({ "applications": [], "catalog": [e] }))
                 } else {
-                    let fields = report::entry(&engine, e, known.0.get(&e.id));
+                    let fields = report::entry(e, known.0.get(&e.id));
                     format!("{}\n{}", e.name, fields.render(2))
                 });
             }
@@ -147,16 +141,16 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 }))
             } else {
                 let updates = Updates::load(&engine.dirs);
-                let mut out = report::info(lang, app, engine.description(app), &updates);
-                let mine = report::choices(lang, &choices(&engine, app)?);
+                let mut out = report::info(app, engine.description(app), &updates);
+                let mine = report::choices(&choices(&engine, app)?);
                 if !mine.is_empty() {
                     out += &format!("\n{mine}");
                 }
                 if let AppId::Catalog(id) = &app.id
                     && let Some(a) = Upstream::load(&engine.dirs).0.get(id)
                 {
-                    let label = t(lang, Text::UpstreamVersion);
-                    out += &format!("\n{}\n", pair(lang, label, report::announced(lang, a)));
+                    let label = t(Text::UpstreamVersion);
+                    out += &format!("\n{}\n", pair(label, report::announced(a)));
                 }
                 out
             })
@@ -180,9 +174,9 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 let library = load_library(&engine)?;
                 let profiles = library.apps.get(&id.to_string()).map(|c| &c.profiles);
                 let found = profiles.and_then(|p| p.iter().find(|p| p.name == name));
-                let p = found.ok_or_else(|| pair(lang, t(lang, Text::ProfileNotFound), name))?;
+                let p = found.ok_or_else(|| pair(t(Text::ProfileNotFound), name))?;
                 let filled = request.with(&p.args, &p.dir, &p.env);
-                request = filled.map_err(|e| pair(lang, name, t(lang, e)))?;
+                request = filled.map_err(|e| pair(name, t(e)))?;
             }
             request.args.extend(given);
             if let Err(e) = engine.record(&id, &program) {
@@ -200,7 +194,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             Ok(if json {
                 report::json(serde_json::json!({ "packages": hits, "notices": notices }))
             } else {
-                report::hits(lang, &hits)
+                report::hits(&hits)
             })
         }
         "updates" => {
@@ -227,7 +221,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                     "checked_at": updates.checked_at, "updates": lines, "notices": notices,
                 }))
             } else {
-                report::updates(lang, &lines, flag("all"))
+                report::updates(&lines, flag("all"))
             })
         }
         "install" | "upgrade" | "remove" => {
@@ -239,7 +233,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                         name => Some(ManagerId(name.to_owned())),
                     };
                     Operation::Upgrade {
-                        manager: manager.ok_or(t(lang, Text::NoManager))?,
+                        manager: manager.ok_or(t(Text::NoManager))?,
                         name: None,
                         aur: !flag("no-aur"),
                     }
@@ -262,7 +256,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 }
             };
             let done = operate(&engine, &operation, flag("dry-run"), json)?;
-            Ok(done.unwrap_or_else(|| format!("{}\n", t(lang, Text::Cancelled))))
+            Ok(done.unwrap_or_else(|| format!("{}\n", t(Text::Cancelled))))
         }
         "catalog" => {
             let terms: Vec<String> = args
@@ -280,7 +274,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 let ids: Vec<&&str> = installed.keys().collect();
                 report::json(serde_json::json!({ "catalog": entries, "installed": ids }))
             } else {
-                report::catalog(&engine, &entries, &installed)
+                report::catalog(&entries, &installed)
             })
         }
         "upstream" => {
@@ -292,16 +286,16 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                     "id": entry.id, "version": answer.version, "source": source,
                 }))
             } else {
-                let version = answer.version.as_deref().unwrap_or(t(lang, Text::Unknown));
+                let version = answer.version.as_deref().unwrap_or(t(Text::Unknown));
                 let from = entry.repository().unwrap_or_default();
-                format!("{} ({from})\n", pair(lang, &entry.name, printable(version)))
+                format!("{} ({from})\n", pair(&entry.name, printable(version)))
             })
         }
         "draft" => {
             let apps = scan(true)?.inventory.applications;
             let app = engine.find(&apps, text("app"))?;
             if let AppId::Catalog(id) = &app.id {
-                return Err(pair(lang, t(lang, Text::AlreadyInCatalog), id));
+                return Err(pair(t(Text::AlreadyInCatalog), id));
             }
             Ok(catalog::draft(app).1)
         }
@@ -310,7 +304,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             Ok(if json {
                 report::json(serde_json::json!({ "operations": operations }))
             } else {
-                report::log(lang, &operations)
+                report::log(&operations)
             })
         }
         "doctor" => Ok(doctor::run(&engine, &scan(true)?.inventory, json)),
@@ -329,9 +323,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         "favorite" => choose(&|c| c.favorite = true),
         "unfavorite" => choose(&|c| c.favorite = false),
         "note" => match args.get_one::<String>("text") {
-            Some(note) if note.chars().any(char::is_control) => {
-                Err(t(lang, Text::OneLine).to_owned())
-            }
+            Some(note) if note.chars().any(char::is_control) => Err(t(Text::OneLine).to_owned()),
             Some(note) => choose(&|c| note.trim().clone_into(&mut c.note)),
             None => {
                 let apps = scan(true)?.inventory.applications;
@@ -342,7 +334,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         "tag" | "untag" => {
             let names = collection_names(text("collection"));
             if names.is_empty() || names.iter().any(|n| n.chars().any(char::is_control)) {
-                return Err(t(lang, Text::ArgCollection).to_owned());
+                return Err(t(Text::ArgCollection).to_owned());
             }
             choose(&|c| match name {
                 "tag" => c.collections.extend(names.iter().cloned()),
@@ -357,13 +349,13 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             apps.retain(|a| a.favorite || !flag("favorites"));
             let (selection, left_out) = Selection::of(&apps, &library, flag("notes"));
             if !left_out.is_empty() {
-                engine.warn(&pair(lang, t(lang, Text::LeftOut), left_out.join(", ")));
+                engine.warn(&pair(t(Text::LeftOut), left_out.join(", ")));
             }
             Ok(selection.to_toml())
         }
         "import" => {
             let path = args.get_one::<PathBuf>("file").ok_or("file")?;
-            let bad = |e: String| pair(lang, &path.display().to_string(), e);
+            let bad = |e: String| pair(&path.display().to_string(), e);
             let selection = fs::read_to_string(path).map_err(|e| bad(e.to_string()))?;
             let selection = Selection::parse(&selection).map_err(bad)?;
             import(
@@ -375,7 +367,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         }
         "add" => {
             let path = args.get_one::<PathBuf>("path").ok_or("path")?;
-            Ok(saved(lang, engine.add(path)?))
+            Ok(saved(engine.add(path)?))
         }
         other => Err(other.to_owned()),
     }
@@ -383,20 +375,20 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
 
 /// Works without the embedded catalog: from a source tree, the entry to check is
 /// already in it, mistakes included.
-fn check_entries(lang: Lang, args: &ArgMatches) -> Result<String> {
+fn check_entries(args: &ArgMatches) -> Result<String> {
     let paths: Vec<&PathBuf> = args.get_many("files").into_iter().flatten().collect();
     let mut files = Vec::new();
     for p in &paths {
         let stem = p.file_stem().unwrap_or_default().to_string_lossy();
         let body = fs::read_to_string(p);
-        let body = body.map_err(|e| pair(lang, &p.display().to_string(), e))?;
+        let body = body.map_err(|e| pair(&p.display().to_string(), e))?;
         files.push((stem.into_owned(), body));
     }
     let files: Vec<(&str, &str)> = files.iter().map(|(a, b)| (&**a, &**b)).collect();
     catalog::check(&files).map_err(|e| e.join("\n"))?;
     let done = files.iter().map(|(stem, _)| {
         let stem = printable(stem);
-        pair(lang, &stem, t(lang, Text::EntryValid)) + "\n"
+        pair(&stem, t(Text::EntryValid)) + "\n"
     });
     Ok(done.collect())
 }
@@ -407,26 +399,25 @@ fn operate(
     dry_run: bool,
     json: bool,
 ) -> Result<Option<String>> {
-    let l = engine.lang;
     if !(dry_run || io::stdin().is_terminal() && io::stdout().is_terminal()) {
-        return Err(t(l, Text::AskTerminal).to_owned());
+        return Err(t(Text::AskTerminal).to_owned());
     }
     let plan = engine.plan(operation)?;
     if json {
         return Ok(Some(report::json(serde_json::json!({ "plan": plan }))));
     }
-    let title = printable(&report::plan_title(l, &plan.operation));
-    let text = format!("{title}\n\n{}\n", report::plan(l, &plan).join("\n"));
+    let title = printable(&report::plan_title(&plan.operation));
+    let text = format!("{title}\n\n{}\n", report::plan(&plan).join("\n"));
     if dry_run {
         return Ok(Some(text));
     }
-    let asked = write!(io::stdout(), "{text}\n{} ", t(l, Text::Continue));
+    let asked = write!(io::stdout(), "{text}\n{} ", t(Text::Continue));
     asked
         .and_then(|()| io::stdout().flush())
         .map_err(|e| e.to_string())?;
     let mut answer = String::new();
     let _ = io::stdin().read_line(&mut answer);
-    if !["y", "yes", "o", "oui"].contains(&answer.trim().to_lowercase().as_str()) {
+    if !["y", "yes"].contains(&answer.trim().to_lowercase().as_str()) {
         return Ok(None);
     }
     // Ctrl-C is for the package manager: stay, to write down how it ended.
@@ -443,12 +434,12 @@ fn operate(
         Ok(o) => o.status.to_string(),
         Err(e) => e.to_string(),
     };
-    Err(pair(l, t(l, Text::OperationFailed), why))
+    Err(pair(t(Text::OperationFailed), why))
 }
 
-fn saved(lang: Lang, id: impl ToString) -> String {
+fn saved(id: impl ToString) -> String {
     let id = printable(&id.to_string());
-    pair(lang, t(lang, Text::Saved), id) + "\n"
+    pair(t(Text::Saved), id) + "\n"
 }
 
 /// Installs what is missing, then adds favorites, collections and notes. A
@@ -459,7 +450,6 @@ fn import(
     apps: &[Application],
     dry_run: bool,
 ) -> Result<String> {
-    let l = engine.lang;
     let installed: HashSet<(&str, &str)> = apps
         .iter()
         .flat_map(|a| a.installations.iter().filter_map(|i| i.package.as_ref()))
@@ -474,17 +464,17 @@ fn import(
     missing.sort_by_key(|a| &a.package);
     let mut out = String::new();
     if missing.is_empty() {
-        out = format!("{}\n", t(l, Text::AllHere));
+        out = format!("{}\n", t(Text::AllHere));
     }
     let (operations, nowhere) = engine.locate(&missing);
     for operation in &operations {
         match operate(engine, operation, dry_run, false)? {
             Some(text) => out += &text,
-            None => return Ok(format!("{}\n", t(l, Text::Cancelled))),
+            None => return Ok(format!("{}\n", t(Text::Cancelled))),
         }
     }
     if !nowhere.is_empty() {
-        engine.warn(&pair(l, t(l, Text::NowhereFound), nowhere.join(", ")));
+        engine.warn(&pair(t(Text::NowhereFound), nowhere.join(", ")));
     }
     if dry_run {
         return Ok(out);
@@ -500,7 +490,7 @@ fn import(
     })
     .map_err(|e| e.to_string())?;
     if changed {
-        out += &format!("{}\n", t(l, Text::ChoicesAdded));
+        out += &format!("{}\n", t(Text::ChoicesAdded));
     }
     Ok(out)
 }

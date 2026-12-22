@@ -3,10 +3,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::lang::{Lang, Text, pair, t};
+use crate::words::{Text, pair, t};
 
 /// Name in `[keys]`, usual key. Enter, Tab, Esc and arrows never change.
-const COMMANDS: [(&str, char); 23] = [
+const COMMANDS: [(&str, char); 25] = [
     ("quit", 'q'),
     ("help", '?'),
     ("search", '/'),
@@ -16,12 +16,14 @@ const COMMANDS: [(&str, char); 23] = [
     ("last", 'G'),
     ("details", 'l'),
     ("list", 'h'),
+    ("view", 'o'),
     ("sort", 's'),
     ("scan", 'r'),
     ("check", 'v'),
     ("install", 'i'),
     ("upgrade", 'u'),
-    ("upstream", 'U'),
+    ("upgrade-all", 'U'),
+    ("upstream", 'p'),
     ("remove", 'd'),
     ("favorite", 'f'),
     ("hide", 'x'),
@@ -40,17 +42,17 @@ pub struct Keymap {
 
 impl Keymap {
     /// Two commands on one key are refused: one of them removes software.
-    pub fn new(lang: Lang, config: &BTreeMap<String, char>) -> Result<Self, String> {
+    pub fn new(config: &BTreeMap<String, char>) -> Result<Self, String> {
         let mut chosen = HashMap::new();
         for (name, key) in config {
             let usual = COMMANDS.iter().find(|(n, _)| n == name);
             let Some((_, usual)) = usual else {
                 let all: Vec<&str> = COMMANDS.iter().map(|(n, _)| *n).collect();
-                let what = pair(lang, t(lang, Text::UnknownCommand), name);
+                let what = pair(t(Text::UnknownCommand), name);
                 return Err(format!("{what}\n{}", all.join(", ")));
             };
             if key.is_control() || key.is_whitespace() {
-                return Err(pair(lang, t(lang, Text::BadKey), name));
+                return Err(pair(t(Text::BadKey), name));
             }
             chosen.insert(*usual, *key);
         }
@@ -60,7 +62,7 @@ impl Keymap {
             let key = map.shown(usual);
             if let Some(other) = used.insert(key, name) {
                 let both = format!("{key} ({other}, {name})");
-                return Err(pair(lang, t(lang, Text::KeyTwice), both));
+                return Err(pair(t(Text::KeyTwice), both));
             }
         }
         Ok(map)
@@ -92,7 +94,7 @@ mod tests {
 
     fn map(pairs: &[(&str, char)]) -> Result<Keymap, String> {
         let config = pairs.iter().map(|(n, k)| ((*n).to_owned(), *k)).collect();
-        Keymap::new(Lang::En, &config)
+        Keymap::new(&config)
     }
 
     #[test]
