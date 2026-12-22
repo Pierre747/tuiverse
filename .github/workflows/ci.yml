@@ -17,4 +17,7 @@ jobs:
           end=$((SECONDS+75)); n=0
           while [ $SECONDS -lt $end ]; do n=$((n+1)); timeout 60 $B --nocapture >>out.full 2>&1 || true; done
           echo "full runs: $n"
-          for f in out.full; do grep -ao "RESULT.*" $f | sort | uniq -c || true; grep -ac "resume ... ok" $f || true; grep -a -A22 panicked $f | head -80 || true; done
+          grep -ao "RESULT.*" out.full | sort | uniq -c || true
+          echo "== lost"; sed -n '/^LOG.*lost=true/,/^END/p' out.full | head -60
+          echo "== kept"; sed -n '/^LOG.*lost=false/,/^END/p' out.full | head -40
+          grep -a -A6 panicked out.full | head -30 || true
