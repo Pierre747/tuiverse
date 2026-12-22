@@ -36,7 +36,7 @@ S
 index() { createrepo_c -q $repo; }
 make lazygit 1.0 lazygit "Git interface" helper; make helper 1.0 helper "Library"
 make btop 1.0 btop "Monitor"; make plain 1.0 plain "Other"; index
-mkdir -p /etc/yum.repos.d /etc/dnf; rm -f /etc/yum.repos.d/*
+mkdir -p /etc/yum.repos.d /etc/dnf; rm -f /etc/yum.repos.d/* /usr/share/dnf5/repos.d/*
 printf '[t]\nname=t\nbaseurl=file://%s\nenabled=1\ngpgcheck=0\n' $repo >/etc/yum.repos.d/t.repo
 dnf=$(command -v dnf || command -v dnf5)
 "$dnf" -y -q install plain >/dev/null 2>&1

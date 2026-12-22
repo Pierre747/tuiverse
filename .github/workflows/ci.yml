@@ -82,11 +82,11 @@ jobs:
         include:
           - image: debian:stable-slim
             script: debian.sh
-            prepare: apt-get update && apt-get install -y --no-install-recommends sudo dpkg-dev
+            prepare: apt-get update && apt-get install -y --no-install-recommends sudo
             offline: true
           - image: ubuntu:24.04
             script: debian.sh
-            prepare: apt-get update && apt-get install -y --no-install-recommends sudo dpkg-dev
+            prepare: apt-get update && apt-get install -y --no-install-recommends sudo
             offline: true
           - image: fedora:latest
             script: fedora.sh

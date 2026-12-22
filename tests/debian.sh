@@ -1,6 +1,6 @@
 #!/bin/bash
-# End-to-end test with APT, in a Debian or Ubuntu container that has sudo and
-# dpkg-dev. Everything comes from a local repository:
+# End-to-end test with APT, in a Debian or Ubuntu container that has sudo.
+# Everything comes from a local repository:
 #   docker run --rm --network none -v "$PWD/tests:/t:ro" \
 #     -v "$PWD/target/x86_64-unknown-linux-musl/release/tuiverse:/usr/local/bin/tuiverse:ro" \
 #     <image> bash /t/debian.sh
@@ -8,7 +8,7 @@
 . "$(dirname "$0")/common.sh"
 echo "$user ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/test
 
-repo=/srv/repo; mkdir -p $repo/dists/t/main/binary-all $repo/pool
+repo=/srv/repo; mkdir -p $repo/dists/t/main/ $repo/pool
 arch=$(dpkg --print-architecture)
 make() { # <package> <version> <command> <description> [dependency]
   local d; d=$(mktemp -d); chmod 755 "$d"; mkdir -p "$d/DEBIAN" "$d/usr/bin"
@@ -19,7 +19,9 @@ make() { # <package> <version> <command> <description> [dependency]
 }
 index() {
   mkdir -p $repo/dists/t/main/binary-"$arch"
-  (cd $repo && dpkg-scanpackages -m pool 2>/dev/null >dists/t/main/binary-"$arch"/Packages
+  (cd $repo && for f in pool/*.deb; do
+     dpkg-deb -f "$f"; printf 'Filename: %s\nSize: %s\nSHA256: %s\n\n' "$f" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)"
+   done >dists/t/main/binary-"$arch"/Packages
    cd dists/t && { printf 'Suite: t\nCodename: t\nComponents: main\nArchitectures: %s\nDate: %s\nSHA256:\n' "$arch" "$(date -Ru)"
      for f in main/binary-"$arch"/Packages; do printf ' %s %s %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$(stat -c %s "$f")" "$f"; done; } >Release)
 }
@@ -28,11 +30,11 @@ make btop 1.0-1 btop "Monitor c++"; make plain 1.0-1 plain "Other"; make held 1.
 index
 rm -f /etc/apt/sources.list; rm -f /etc/apt/sources.list.d/*
 echo "deb [trusted=yes] file:$repo t main" >/etc/apt/sources.list
-apt-get update -qq; apt-get install -qq -y plain held >/dev/null 2>&1; apt-mark hold held >/dev/null
+apt-get update -qq; apt-get install -qq -y plain held >/dev/null; apt-mark hold held >/dev/null
 make file 1.0-1 fromfile "Local file"; dpkg -i $repo/pool/file_1.0-1.deb >/dev/null; rm $repo/pool/file_1.0-1.deb
 for c in sudo apt-get; do mkdir -p "$home/.local/bin"; printf '#!/bin/sh\ntouch /tmp/executed-%s\n' $c >"$home/.local/bin/$c"; chmod 755 "$home/.local/bin/$c"; done
 chown -R "$user" "$home"; chmod 1777 /tmp
-state() { sha256sum /var/lib/dpkg/status; cat /var/lib/apt/lists/*Packages | sha256sum; }
+state() { sha256sum /var/lib/dpkg/status; find /var/lib/apt/lists -name "*_*" -exec sha256sum {} + | sha256sum; }
 has() { dpkg-query -W -f '${db:Status-Abbrev}${Version}\n' "$1" 2>&1 || true; }
 
 before=$(state)

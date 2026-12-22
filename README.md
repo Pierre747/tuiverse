@@ -150,6 +150,7 @@ remove = "X"
 - A `-git` package stays "unknown" unless the AUR announces something newer.
 - DNF only simulates as root: the preview shows what you asked for, and DNF itself shows the rest before asking.
 - With `dnf` and `flatpak`, packages held back by their own settings are not marked.
+- `--unneeded` only works with `pacman`, `apt` and `dnf`.
 - Homebrew must belong to you or to root. Casks are not handled.
 - Cargo keeps the features you chose, not other options such as `--git`.
 - Zypper, apk, XBPS, Portage, Nix and Snap are not handled. There, programs are found but without version or origin.

@@ -321,7 +321,9 @@ fn suspend_from_a_shell_and_resume() {
     t.ready();
     // The interface itself.
     t.send("\x1a");
-    t.see("Stopped");
+    // Bash drops what is typed before its prompt.
+    let prompt = |t: &Session| t.text().trim_end().ends_with("\n$");
+    t.wait("first stop", || t.text().contains("Stopped") && prompt(&t));
     assert!(!t.alternate());
     t.send("fg\r");
     t.ready_again();
@@ -329,7 +331,9 @@ fn suspend_from_a_shell_and_resume() {
     t.send("/app\r");
     t.see("RUNNING");
     t.send("\x1a");
-    t.wait("second stop", || t.text().matches("Stopped").count() == 2);
+    t.wait("second stop", || {
+        t.text().matches("Stopped").count() == 2 && prompt(&t)
+    });
     t.send("fg\r");
     thread::sleep(Duration::from_millis(200));
     t.send("yes\r");

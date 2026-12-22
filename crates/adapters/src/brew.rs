@@ -14,7 +14,7 @@ use tuiverse_core::{
 };
 
 use crate::{
-    command::{Tool, words},
+    command::{Tool, system_program, words},
     source::{Installed, Latest, Source, head, inside, plain_name},
 };
 
@@ -260,7 +260,12 @@ impl Source for Brew {
     }
 
     fn remove(&self, name: &str) -> Result<Vec<String>, PlanError> {
-        self.command(&["uninstall", "--formula", "--", name])
+        let brew = self.command(&["uninstall", "--formula", "--", name])?;
+        // Otherwise brew also removes dependencies, and no option says no.
+        let env = system_program("env").ok_or_else(|| PlanError::MissingTool("env".into()))?;
+        let mut command = words(&[env], &["HOMEBREW_NO_AUTOREMOVE=1"]);
+        command.extend(brew);
+        Ok(command)
     }
 
     /// Read from the receipts, which list everything a formula needs. `brew`
