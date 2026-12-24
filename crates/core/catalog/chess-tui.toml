@@ -1,0 +1,15 @@
+id = "chess-tui"
+name = "chess-tui"
+interface = "tui"
+commands = ["chess-tui"]
+categories = ["games"]
+language = "Rust"
+homepage = "https://github.com/thomas-mauran/chess-tui"
+
+[description]
+en = "Chess, alone, for two or on Lichess"
+fr = "Échecs, seul, à deux ou sur Lichess"
+
+[packages]
+cargo = ["chess-tui"]
+pacman = ["chess-tui"]

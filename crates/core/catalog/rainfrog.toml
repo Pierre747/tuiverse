@@ -1,0 +1,16 @@
+id = "rainfrog"
+name = "rainfrog"
+interface = "tui"
+commands = ["rainfrog"]
+categories = ["databases"]
+language = "Rust"
+homepage = "https://github.com/achristmascarl/rainfrog"
+
+[description]
+en = "Database browser and query editor"
+fr = "Exploration de bases de données et requêtes"
+
+[packages]
+brew = ["rainfrog"]
+cargo = ["rainfrog"]
+pacman = ["rainfrog"]

@@ -1,0 +1,15 @@
+id = "rustnet"
+name = "RustNet"
+interface = "tui"
+commands = ["rustnet"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/domcyrus/rustnet"
+
+[description]
+en = "Which programs use the network, and where they connect"
+fr = "Quels programmes utilisent le réseau, et vers où"
+
+[packages]
+brew = ["rustnet"]
+pacman = ["rustnet"]

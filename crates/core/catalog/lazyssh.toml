@@ -1,0 +1,15 @@
+id = "lazyssh"
+name = "lazyssh"
+interface = "tui"
+commands = ["lazyssh"]
+categories = ["network"]
+language = "Go"
+homepage = "https://github.com/Adembc/lazyssh"
+
+[description]
+en = "Manager of SSH servers"
+fr = "Gestionnaire de serveurs SSH"
+
+[packages]
+brew = ["lazyssh"]
+pacman = ["lazyssh"]

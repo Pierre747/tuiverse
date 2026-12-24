@@ -1,0 +1,16 @@
+id = "gitlogue"
+name = "gitlogue"
+interface = "tui"
+commands = ["gitlogue"]
+categories = ["git"]
+language = "Rust"
+homepage = "https://github.com/unhappychoice/gitlogue"
+
+[description]
+en = "Replays the history of a repository like a film"
+fr = "Rejoue l'historique d'un dépôt comme un film"
+
+[packages]
+brew = ["gitlogue"]
+cargo = ["gitlogue"]
+pacman = ["gitlogue"]

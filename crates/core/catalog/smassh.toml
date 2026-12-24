@@ -1,0 +1,16 @@
+id = "smassh"
+name = "Smassh"
+interface = "tui"
+commands = ["smassh"]
+categories = ["games"]
+language = "Python"
+homepage = "https://github.com/kraanzu/smassh"
+
+[description]
+en = "Typing test"
+fr = "Test de frappe au clavier"
+
+[packages]
+pacman = ["smassh"]
+pipx = ["smassh"]
+uv = ["smassh"]

@@ -1,0 +1,17 @@
+id = "bagels"
+name = "Bagels"
+interface = "tui"
+commands = ["bagels"]
+categories = ["productivity"]
+language = "Python"
+homepage = "https://github.com/EnhancedJax/Bagels"
+
+[description]
+en = "Expense tracker"
+fr = "Suivi des dépenses"
+
+[packages]
+brew = ["bagels"]
+pacman = ["bagels"]
+pipx = ["bagels"]
+uv = ["bagels"]

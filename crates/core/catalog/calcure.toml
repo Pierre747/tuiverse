@@ -1,0 +1,16 @@
+id = "calcure"
+name = "Calcure"
+interface = "tui"
+commands = ["calcure"]
+categories = ["productivity"]
+language = "Python"
+homepage = "https://github.com/anufrievroman/calcure"
+
+[description]
+en = "Calendar and task list"
+fr = "Agenda et liste de tâches"
+
+[packages]
+pacman = ["calcure"]
+pipx = ["calcure"]
+uv = ["calcure"]

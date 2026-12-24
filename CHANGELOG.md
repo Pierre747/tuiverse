@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- **24 more applications in the catalog**, 169 in all.
+- To play and to look at: astroterm, chess-tui, gitlogue, Golazo, kew, Smassh, Terrascope, Tetrigo, Textual Paint, weathr.
+- To work: ATAC, Caligula, gpg-tui, isd, lazyssh, rainfrog, RustNet, sqlit, termscp, whosthere.
+- For every day: Bagels, Calcure, circumflex, jellyfin-tui.
+
 ## 1.0.2
 
 - **Opens with a double-click.** Without a terminal, TUIverse now opens its own window in the one of your desktop, instead of stopping without a word.

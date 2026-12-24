@@ -1,0 +1,16 @@
+id = "gpg-tui"
+name = "gpg-tui"
+interface = "tui"
+commands = ["gpg-tui"]
+categories = ["security"]
+language = "Rust"
+homepage = "https://github.com/orhun/gpg-tui"
+
+[description]
+en = "Manager of GnuPG keys"
+fr = "Gestionnaire de clés GnuPG"
+
+[packages]
+brew = ["gpg-tui"]
+cargo = ["gpg-tui"]
+pacman = ["gpg-tui"]

@@ -1,6 +1,6 @@
 # Maintainer: Pierre747
 pkgname=tuiverse
-pkgver=1.0.2
+pkgver=1.0.3
 pkgrel=1
 pkgdesc='Find, launch and manage terminal applications'
 arch=('x86_64' 'aarch64')

@@ -1,0 +1,16 @@
+id = "terrascope"
+name = "Terrascope"
+interface = "tui"
+commands = ["terrascope"]
+categories = ["other"]
+language = "Python"
+homepage = "https://github.com/a-shygun/Terrascope"
+
+[description]
+en = "World map with weather and aircraft"
+fr = "Carte du monde avec météo et avions"
+
+[packages]
+pacman = ["terrascope"]
+pipx = ["terrascope"]
+uv = ["terrascope"]

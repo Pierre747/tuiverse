@@ -1,0 +1,16 @@
+id = "caligula"
+name = "Caligula"
+interface = "tui"
+commands = ["caligula"]
+needs_arguments = true
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/ifd3f/caligula"
+
+[description]
+en = "Writes disk images to USB drives. Arguments: burn image.iso"
+fr = "Écrit des images disque sur des clés USB. Arguments : burn image.iso"
+
+[packages]
+cargo = ["caligula"]
+pacman = ["caligula"]

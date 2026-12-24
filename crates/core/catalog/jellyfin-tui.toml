@@ -1,0 +1,14 @@
+id = "jellyfin-tui"
+name = "jellyfin-tui"
+interface = "tui"
+commands = ["jellyfin-tui"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/dhonus/jellyfin-tui"
+
+[description]
+en = "Music player for Jellyfin servers"
+fr = "Lecteur de musique pour serveurs Jellyfin"
+
+[packages]
+pacman = ["jellyfin-tui"]

@@ -1,0 +1,15 @@
+id = "weathr"
+name = "weathr"
+interface = "tui"
+commands = ["weathr"]
+categories = ["other"]
+language = "Rust"
+homepage = "https://github.com/Veirt/weathr"
+
+[description]
+en = "Local weather as an animated scene"
+fr = "Météo locale en scène animée"
+
+[packages]
+cargo = ["weathr"]
+pacman = ["weathr"]

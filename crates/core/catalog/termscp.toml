@@ -1,0 +1,16 @@
+id = "termscp"
+name = "termscp"
+interface = "tui"
+commands = ["termscp"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/veeso/termscp"
+
+[description]
+en = "File transfer over SFTP, FTP, S3 and more"
+fr = "Transfert de fichiers par SFTP, FTP, S3 et autres"
+
+[packages]
+brew = ["termscp"]
+cargo = ["termscp"]
+pacman = ["termscp"]

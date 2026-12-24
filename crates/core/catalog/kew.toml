@@ -1,0 +1,16 @@
+id = "kew"
+name = "kew"
+interface = "tui"
+commands = ["kew"]
+categories = ["audio"]
+language = "C"
+homepage = "https://github.com/ravachol/kew"
+
+[description]
+en = "Music player with album covers"
+fr = "Lecteur de musique avec pochettes"
+
+[packages]
+apt = ["kew"]
+brew = ["kew"]
+pacman = ["kew"]

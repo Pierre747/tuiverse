@@ -1,0 +1,16 @@
+id = "textual-paint"
+name = "Textual Paint"
+interface = "tui"
+commands = ["textual-paint"]
+categories = ["multimedia"]
+language = "Python"
+homepage = "https://github.com/1j01/textual-paint"
+
+[description]
+en = "Drawing program in the manner of MS Paint"
+fr = "Logiciel de dessin à la manière de MS Paint"
+
+[packages]
+pacman = ["textual-paint"]
+pipx = ["textual-paint"]
+uv = ["textual-paint"]

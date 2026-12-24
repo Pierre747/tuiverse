@@ -1,0 +1,14 @@
+id = "sqlit"
+name = "sqlit"
+interface = "tui"
+commands = ["sqlit"]
+categories = ["databases"]
+language = "Python"
+homepage = "https://github.com/Maxteabag/sqlit"
+
+[description]
+en = "SQL client for many databases"
+fr = "Client SQL pour de nombreuses bases"
+
+[packages]
+pacman = ["sqlit"]

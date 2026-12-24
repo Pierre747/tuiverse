@@ -1,0 +1,16 @@
+id = "whosthere"
+name = "whosthere"
+interface = "tui"
+commands = ["whosthere"]
+categories = ["network"]
+language = "Go"
+homepage = "https://github.com/ramonvermeulen/whosthere"
+
+[description]
+en = "Finds the devices of the local network"
+fr = "Trouve les appareils du réseau local"
+
+[packages]
+brew = ["whosthere"]
+go = ["github.com/ramonvermeulen/whosthere"]
+pacman = ["whosthere"]

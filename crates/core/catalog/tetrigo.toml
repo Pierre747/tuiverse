@@ -1,0 +1,14 @@
+id = "tetrigo"
+name = "Tetrigo"
+interface = "tui"
+commands = ["tetrigo"]
+categories = ["games"]
+language = "Go"
+homepage = "https://github.com/Broderick-Westrope/tetrigo"
+
+[description]
+en = "Falling blocks, with several game modes"
+fr = "Blocs qui tombent, avec plusieurs modes de jeu"
+
+[packages]
+pacman = ["tetrigo"]

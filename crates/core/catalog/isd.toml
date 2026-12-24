@@ -1,0 +1,14 @@
+id = "isd"
+name = "isd"
+interface = "tui"
+commands = ["isd"]
+categories = ["system-monitoring"]
+language = "Python"
+homepage = "https://github.com/kainctl/isd"
+
+[description]
+en = "Search and manage systemd units"
+fr = "Recherche et gestion des unités systemd"
+
+[packages]
+pacman = ["isd"]

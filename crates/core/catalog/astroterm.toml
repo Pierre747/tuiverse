@@ -1,0 +1,15 @@
+id = "astroterm"
+name = "astroterm"
+interface = "tui"
+commands = ["astroterm"]
+categories = ["other"]
+language = "C"
+homepage = "https://github.com/da-luce/astroterm"
+
+[description]
+en = "Night sky with stars and planets in real time"
+fr = "Ciel étoilé et planètes en temps réel"
+
+[packages]
+brew = ["astroterm"]
+pacman = ["astroterm"]

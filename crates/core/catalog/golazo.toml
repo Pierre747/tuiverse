@@ -1,0 +1,15 @@
+id = "golazo"
+name = "Golazo"
+interface = "tui"
+commands = ["golazo"]
+categories = ["other"]
+language = "Go"
+homepage = "https://github.com/0xjuanma/golazo"
+
+[description]
+en = "Live football scores and match events"
+fr = "Scores et actions des matchs de football en direct"
+
+[packages]
+go = ["github.com/0xjuanma/golazo"]
+pacman = ["golazo"]

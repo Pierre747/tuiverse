@@ -1,0 +1,17 @@
+id = "atac"
+name = "ATAC"
+interface = "tui"
+commands = ["atac"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/Julien-cpsn/ATAC"
+
+[description]
+en = "API client with saved requests"
+fr = "Client d'API avec requêtes enregistrées"
+
+[packages]
+apt = ["atac"]
+brew = ["atac"]
+cargo = ["atac"]
+pacman = ["atac"]
