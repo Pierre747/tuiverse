@@ -1,0 +1,14 @@
+id = "gitunia"
+name = "Gitunia"
+interface = "tui"
+commands = ["gitunia"]
+categories = ["git"]
+language = "C#"
+homepage = "https://github.com/Aleksanderis/Gitunia"
+
+[description]
+en = "Git client built around the graph of commits"
+fr = "Client Git construit autour du graphe des commits"
+
+[packages]
+pacman = ["gitunia-bin"]

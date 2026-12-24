@@ -1,0 +1,16 @@
+id = "lazyframe"
+name = "lazyframe"
+interface = "tui"
+commands = ["lazyframe"]
+needs_arguments = true
+categories = ["multimedia"]
+language = "Rust"
+homepage = "https://github.com/programmersd21/lazyframe"
+
+[description]
+en = "Trims, crops and converts videos with FFmpeg. Arguments: video.mp4"
+fr = "Coupe, recadre et convertit des vidéos avec FFmpeg. Arguments : video.mp4"
+
+[packages]
+cargo = ["lazyframe"]
+pacman = ["lazyframe-bin"]
