@@ -2,7 +2,7 @@
 
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::PathBuf,
 };
 
@@ -274,7 +274,6 @@ pub struct Listed {
     /// Names, with who offers them.
     pub packages: Vec<String>,
     pub language: String,
-    needs_arguments: bool,
     names: Vec<String>,
     details: String,
 }
@@ -321,6 +320,8 @@ pub struct State {
     pub keys: Keymap,
     pub online: Online,
     pub catalog: Vec<Listed>,
+    /// Entries that open nothing alone.
+    needs_arguments: HashSet<String>,
     pub upstream: Upstream,
     /// Height of the list and first line shown, set by the view.
     pub page: usize,
@@ -357,6 +358,7 @@ impl State {
             keys: Keymap::default(),
             online: Online::default(),
             catalog: Vec::new(),
+            needs_arguments: HashSet::new(),
             upstream: Upstream::default(),
             page: 10,
             top: 0,
@@ -367,7 +369,6 @@ impl State {
 
     pub fn set_catalog(&mut self, engine: &Engine) {
         let listed = |e: &Entry| Listed {
-            needs_arguments: e.needs_arguments,
             id: e.id.clone(),
             name: e.name.clone(),
             category: category(e.categories[0]),
@@ -384,7 +385,11 @@ impl State {
             names: e.commands.clone(),
             details: engine.search_text(e),
         };
-        self.catalog = engine.catalog.entries().iter().map(listed).collect();
+        // Retired applications too: they still open where they are installed.
+        let asking = engine.catalog.entries().iter();
+        let asking = asking.filter(|e| e.needs_arguments).map(|e| e.id.clone());
+        self.needs_arguments = asking.collect();
+        self.catalog = engine.catalog.offered().map(listed).collect();
         self.catalog.sort_by_key(|l| l.name.to_lowercase());
         self.upstream = Upstream::load(&engine.dirs);
     }
@@ -1056,8 +1061,7 @@ impl State {
             Evidence::CatalogMatch(id) | Evidence::CatalogCommandName(id) => Some(id),
             _ => None,
         });
-        let known = known.and_then(|id| self.catalog.iter().find(|l| l.id == *id));
-        if known.is_some_and(|l| l.needs_arguments) {
+        if known.is_some_and(|id| self.needs_arguments.contains(id)) {
             let mut popup = Form::popup(item, self.chosen(&item.app.id));
             if let Popup::Launch(form) = &mut popup {
                 form.field = 2;
@@ -1548,7 +1552,6 @@ pub mod tests {
                 commands: id.into(),
                 packages: vec![format!("{id} (pacman)")],
                 language: String::new(),
-                needs_arguments: false,
                 names: vec![],
                 details: format!("{id} {category}").to_lowercase(),
             });
@@ -1642,8 +1645,7 @@ pub mod tests {
         let mut s = state();
         let known = Evidence::CatalogMatch("zellij".into());
         s.items[2].app.classification.evidence = vec![known];
-        let entry = s.catalog.iter_mut().find(|l| l.id == "zellij");
-        entry.unwrap().needs_arguments = true;
+        s.needs_arguments.insert("zellij".into());
         press(&mut s, "jj");
         assert!(matches!(press(&mut s, "\n"), Action::None));
         let Action::Run(_, r) = press(&mut s, "a.csv\n") else {

@@ -2,6 +2,7 @@ id = "wiki-tui"
 name = "wiki-tui"
 interface = "tui"
 commands = ["wiki-tui"]
+retired = true
 categories = ["internet"]
 language = "Rust"
 homepage = "https://github.com/Builditluc/wiki-tui"

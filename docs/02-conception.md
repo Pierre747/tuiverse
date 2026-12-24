@@ -352,3 +352,16 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 - **La fenêtre.** Sans terminal mais avec un bureau, TUIverse devient un terminal qui le relance : `TERMINAL`, `xdg-terminal-exec`, celui du bureau, puis les autres connus. Une AppImage est relancée par son fichier, car son contenu monté disparaît avec elle.
 - **Le menu.** Proposé une fois par version, seulement à un fichier téléchargé. Trois fichiers dans le répertoire personnel, écrits après accord : le programme, l'entrée, l'icône.
 - **Limite.** Un navigateur retire le droit d'exécution des fichiers qu'il télécharge. Seule l'archive le conserve.
+
+## 24. Un catalogue vivant
+
+Exigence de l'utilisateur, le 24 décembre 2026 : tout le catalogue est contrôlé chaque semaine, et les projets abandonnés en sont retirés automatiquement.
+
+- **Ce qui est contrôlé.** Pour chaque projet : son dépôt répond, il n'est pas archivé, la date du dernier changement, ses versions, ses paquets. `tests/activity.py` le fait pour GitHub et GitLab, `tests/names.py --check` et `tests/catalog.sh` pour les paquets. Les autres sites sont lus à la main.
+- **Quand un projet est retiré.** Son auteur l'a archivé ; ou son dépôt a disparu, constaté deux semaines de suite ; ou rien n'a changé depuis 24 mois et ni Arch ni un paquet Debian ne le maintient ; ou plus aucun gestionnaire ne le fournit. S'il a un successeur reconnu, la fiche le suit.
+- **Pourquoi pas la date seule.** Au premier contrôle, dix projets n'avaient pas changé depuis 24 mois, dont cmatrix, w3m et nload. Ils fonctionnent, et les distributions les corrigent encore.
+- **Une version absente n'est qu'un signal.** Certains projets n'en publient jamais. Une version qui disparaît est signalée, pas sanctionnée.
+- **Retiré, pas effacé.** `retired = true` : l'application n'est plus proposée ni trouvée par la recherche, mais elle reste reconnue, ouverte et désinstallable là où elle est installée. Rien n'est désinstallé. Le retrait se défait en ôtant la ligne.
+- **Garde-fou.** Au-delà de cinq retraits d'un coup, rien n'est changé sans demander : c'est plus probablement une panne du contrôle.
+- **Quand l'utilisateur le voit.** Le catalogue est contenu dans le programme : un retrait arrive avec la version suivante. Chaque retrait est annoncé avec sa raison.
+- **Premier contrôle.** castero et wiki-tui, archivés par leurs auteurs, sont retirés. Amfora, bmon et OpenCode avaient changé d'adresse.

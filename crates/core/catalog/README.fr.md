@@ -42,6 +42,7 @@ pacman = ["bottom"]
 | `interface` | `tui`, ou `hybrid` si c'est aussi souvent une commande ordinaire |
 | `commands` | Ce qu'on tape, pas le nom du paquet. Toutes, si les distributions diffèrent |
 | `needs_arguments` | Facultatif. `true` si la commande seule n'affiche qu'une erreur ou son aide. TUIverse demande alors quoi ouvrir |
+| `retired` | Facultatif. `true` si le projet est abandonné : il n'est plus proposé, mais reste reconnu là où il est installé |
 | `categories` | Une ou plusieurs, la principale d'abord. Voir plus bas |
 | `tags` | Facultatif. D'autres mots pour la recherche, comme `["cpu", "processes"]` |
 | `language` | Facultatif. Langage de programmation principal |
@@ -72,6 +73,10 @@ Sans TUIverse, `cargo test -p tuiverse-core` vérifie toutes les entrées, et `c
 La CI vérifie à nouveau l'entrée, puis que les paquets existent et fournissent la commande. Pour l'AUR, elle vérifie seulement que le paquet existe. Les noms pour `dnf` et `flatpak` ne sont pas vérifiés.
 
 Chaque semaine, la CI contrôle aussi tout le catalogue, car des paquets sont renommés ou retirés.
+
+## Projets abandonnés
+
+Chaque semaine, `python3 tests/activity.py` regarde aussi les projets eux-mêmes. Un projet est retiré si son auteur l'a archivé, s'il a disparu deux semaines de suite, ou si rien n'a changé depuis 24 mois et que ni Arch ni un paquet Debian ne le maintient. L'âge seul ne suffit pas : un programme terminé fonctionne toujours. Un projet qui reprend est proposé à nouveau.
 
 ## Licence
 

@@ -267,7 +267,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 .get_many::<String>("terms")
                 .map(|v| v.map(|t| t.to_lowercase()).collect())
                 .unwrap_or_default();
-            let mut entries: Vec<&Entry> = engine.catalog.entries().iter().collect();
+            let mut entries: Vec<&Entry> = engine.catalog.offered().collect();
             entries.retain(|e| {
                 let words = engine.search_text(e);
                 terms.iter().all(|t| words.contains(t))

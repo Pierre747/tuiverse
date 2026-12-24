@@ -2,6 +2,7 @@ id = "castero"
 name = "castero"
 interface = "tui"
 commands = ["castero"]
+retired = true
 categories = ["audio"]
 language = "Python"
 homepage = "https://github.com/xgi/castero"

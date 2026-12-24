@@ -4,7 +4,7 @@ interface = "tui"
 commands = ["opencode"]
 categories = ["development"]
 language = "TypeScript"
-homepage = "https://github.com/sst/opencode"
+homepage = "https://github.com/anomalyco/opencode"
 
 [description]
 en = "Coding assistant for any model"

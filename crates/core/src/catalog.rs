@@ -18,6 +18,9 @@ pub struct Entry {
     /// Alone it only prints an error, or its help: it opens a file, an address.
     #[serde(default)]
     pub needs_arguments: bool,
+    /// The project is over: still recognized where installed, no longer offered.
+    #[serde(default)]
+    pub retired: bool,
     pub categories: Vec<Category>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -248,6 +251,11 @@ impl Catalog {
         &self.entries
     }
 
+    /// What the catalog shows to someone looking for an application.
+    pub fn offered(&self) -> impl Iterator<Item = &Entry> {
+        self.entries.iter().filter(|e| !e.retired)
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -284,7 +292,7 @@ impl Catalog {
             let text = e.search_text();
             terms.iter().all(|t| text.contains(t))
         };
-        self.entries.iter().filter(matches).collect()
+        self.offered().filter(matches).collect()
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
@@ -396,6 +404,16 @@ packages.pacman = ["x"]
             Ok(c) => assert!(c.len() >= 100, "{}", c.len()),
             Err(e) => panic!("{}", e.join("\n")),
         }
+    }
+
+    #[test]
+    fn a_retired_entry_is_recognized_and_not_offered() {
+        let over = GOOD.replace("name = \"X\"", "name = \"X\"\nretired = true");
+        let c = Catalog::parse(&[("x", &over)]).unwrap();
+        assert_eq!(c.offered().count(), 0);
+        assert!(c.search(&["x".into()]).is_empty());
+        assert!(c.find_command("x").is_some());
+        assert!(c.by_package("pacman", "x").is_some());
     }
 
     #[test]

@@ -4,7 +4,7 @@ interface = "hybrid"
 commands = ["bmon"]
 categories = ["network"]
 language = "C"
-homepage = "https://github.com/tgraf/bmon"
+homepage = "https://github.com/Jafaral/bmon"
 
 [description]
 en = "Bandwidth monitor"
