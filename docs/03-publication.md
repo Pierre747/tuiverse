@@ -13,6 +13,8 @@ La CI construit et essaie tout. Ce qui suit demande vos comptes ou votre décisi
 2. Attendre que CI et Release soient au vert sur `main`.
 3. Sur GitHub, [créer la version](https://github.com/Pierre747/tuiverse/releases/new) avec une étiquette neuve, comme `v1.0.1`, sur `main`, et la publier. Le workflow Release refait tous les essais, puis y ajoute les fichiers et le texte de `CHANGELOG.md`, en une vingtaine de minutes.
 
+   Pendant ce temps, la version est une « pre-release » : les liens des README donnent encore la précédente. Le workflow s'en charge au départ, et la rend « Latest » à la fin. Cocher « Set as a pre-release » en publiant évite même les premières secondes. Si un essai échoue, elle reste en attente et rien ne change pour les utilisateurs.
+
    Ou en ligne de commande : `git tag v1.0.1 && git push origin v1.0.1`. Le workflow prépare alors un brouillon, à relire et à publier.
 
 ## crates.io

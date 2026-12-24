@@ -10,6 +10,20 @@ on:
 permissions:
   contents: read
 jobs:
+  # The README links to the files of the latest release. Until the new one has
+  # its own, it is a pre-release, and those links still give the previous one.
+  hold:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          files=$(gh release view "$GITHUB_REF_NAME" --json assets -q '.assets | length') || { echo "no release yet"; exit 0; }
+          [ "$files" != 0 ] || gh release edit "$GITHUB_REF_NAME" --prerelease
   build:
     strategy:
       matrix:
@@ -75,7 +89,7 @@ jobs:
           if-no-files-found: error
   draft:
     if: github.ref_type == 'tag'
-    needs: [build, crates, aur]
+    needs: [hold, build, crates, aur]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,6 +110,13 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber dist/*
             gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
+            # Now complete. `v2.0.0-rc1` stays a pre-release, and a release that
+            # was not on hold, built again, does not become the latest.
+            on_hold=$(gh release view "$GITHUB_REF_NAME" --json isPrerelease -q .isPrerelease)
+            case "$on_hold $GITHUB_REF_NAME" in
+              "true "*-*) ;;
+              "true "*) gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest ;;
+            esac
           else
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes-file notes.md dist/*
           fi
