@@ -251,12 +251,13 @@ impl Session {
 #[test]
 fn quick_output_stays_readable_and_long_runs_return_at_once() {
     let s = Sandbox::new();
-    s.program("quick", "echo READ-ME");
+    s.program("quick", "echo READ-ME; /usr/bin/sleep 0.2");
     s.program("slow", "/usr/bin/sleep 1.2");
     let mut t = s.open();
     t.ready();
     t.send("/quick\r");
-    t.see("Press Enter");
+    // The list of results also says "Press Enter".
+    t.see("Press Enter to go back");
     t.see("READ-ME");
     t.send("\r");
     t.ready_again();
