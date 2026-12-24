@@ -262,6 +262,11 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             let done = operate(&engine, &operation, flag("dry-run"), json)?;
             Ok(done.unwrap_or_else(|| format!("{}\n", t(Text::Cancelled))))
         }
+        "catalog" if flag("refresh") => {
+            let new = engine.refresh_catalog()?;
+            let total = engine.renewed().catalog.offered().count();
+            Ok(format!("{}\n", report::refreshed(new.as_deref(), total)))
+        }
         "catalog" => {
             let terms: Vec<String> = args
                 .get_many::<String>("terms")

@@ -50,7 +50,7 @@ use signal_hook::{
 use std::os::unix::process::ExitStatusExt;
 use tuiverse_core::{
     adapter::Plan,
-    store::{Announced, History, Library, Snapshot, Updates},
+    store::{Announced, Downloaded, History, Library, Snapshot, Updates},
     text::printable,
 };
 
@@ -58,6 +58,7 @@ use crate::{
     desktop::{self, Menu},
     engine::{Engine, Hit, Result, Scan},
     launch::{self, Outcome},
+    report,
     words::{Text, pair, t},
 };
 use keys::Keymap;
@@ -102,6 +103,8 @@ pub fn run(engine: Engine) -> Result<()> {
     }
     if let Some(menu) = Menu::new(&engine.dirs).filter(|m| m.is_useful(&engine.dirs)) {
         state.popup = Some(state::Popup::Menu(menu.program.exists()));
+    } else if engine.catalog_updates().is_none() {
+        state.popup = Some(state::Popup::Catalog);
     }
     let error = |e: io::Error| e.to_string();
     let signals = Signals::register().map_err(error)?;
@@ -117,7 +120,14 @@ fn event_loop(
     signals: &Signals,
     screen: &mut Screen,
 ) -> io::Result<()> {
+    // Replaced by one with the new catalog, once downloaded.
+    let engine = &mut engine.clone();
     let mut scan = Some(start(engine, scan_all));
+    // Every day without a word, unless something changed. On demand, tells all.
+    let mut told = false;
+    let daily = engine.catalog_updates() == Some(true) && engine.catalog_is_old();
+    let mut catalog = daily.then(|| start(engine, Engine::refresh_catalog));
+    state.refreshing = daily;
     let mut search: Option<Receiver<Hits>> = None;
     let mut check: Option<Receiver<Checks>> = None;
     let mut plan: Option<Receiver<Result<Plan>>> = None;
@@ -168,6 +178,32 @@ fn event_loop(
                 Err(e) => state.message = Some(e),
             }
         }
+        // Not under an open window: it may be about an entry that changes.
+        if state.popup.is_none()
+            && let Some(result) = catalog.as_ref().and_then(finished)
+        {
+            catalog = None;
+            state.refreshing = false;
+            dirty = true;
+            match result.and_then(|r| r) {
+                Ok(new) => {
+                    if new.is_some() {
+                        *engine = Arc::new(engine.renewed());
+                        state.renew_catalog(engine);
+                        // One already running knows the old catalog only.
+                        scan = Some(start(engine, scan_all));
+                        state.scanning = true;
+                    }
+                    if told || new.as_ref().is_some_and(|n| !n.is_empty()) {
+                        let total = engine.catalog.offered().count();
+                        state.success = Some(report::refreshed(new.as_deref(), total));
+                    }
+                }
+                Err(e) if told => state.message = Some(e),
+                Err(_) => {}
+            }
+            told = false;
+        }
         if let Some(result) = plan.as_ref().and_then(finished) {
             plan = None;
             dirty = true;
@@ -185,7 +221,8 @@ fn event_loop(
             || search.is_some()
             || check.is_some()
             || plan.is_some()
-            || upstream.is_some();
+            || upstream.is_some()
+            || catalog.is_some();
         let wait = Duration::from_millis(if busy { 50 } else { 250 });
         let next = state.motion.next();
         if !event::poll(next.map_or(wait, |n| n.min(wait)))? {
@@ -241,6 +278,35 @@ fn event_loop(
                     Ok(()) if yes => state.success = Some(t(Text::MenuDone).into()),
                     Ok(()) => {}
                     Err(e) => state.message = Some(e.to_string()),
+                }
+                if engine.catalog_updates().is_none() {
+                    state.popup = Some(state::Popup::Catalog);
+                }
+            }
+            Action::RefreshCatalog => match engine.catalog_updates() {
+                Some(true) if catalog.is_none() => {
+                    told = true;
+                    catalog = Some(start(engine, Engine::refresh_catalog));
+                    state.refreshing = true;
+                }
+                Some(true) => told = true,
+                // Refused in the settings, or impossible here.
+                Some(false) if !engine.may_ask_catalog() => {
+                    if scan.is_none() {
+                        scan = Some(start(engine, scan_all));
+                        state.scanning = true;
+                    }
+                }
+                _ => state.popup = Some(state::Popup::Catalog),
+            },
+            Action::CatalogUpdates(yes) => {
+                if let Err(e) = Downloaded::want(&engine.dirs, yes) {
+                    state.message = Some(e.to_string());
+                }
+                if yes && catalog.is_none() {
+                    told = true;
+                    catalog = Some(start(engine, Engine::refresh_catalog));
+                    state.refreshing = true;
                 }
             }
             Action::Dashboard => {

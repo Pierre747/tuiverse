@@ -136,7 +136,7 @@ What can be done with the selected application is always shown as buttons: open,
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `p` asks the git repository of the chosen project. Nothing else leaves your machine.
+- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `p` asks the git repository of the chosen project. The catalog is only downloaded if you agreed: once a day, from GitHub, the same file for everyone. It holds descriptions and package names, never a command. To change your mind, press `r` in the catalog, or write `catalog_updates = true` or `false` in `config.toml`. `tuiverse catalog --refresh` downloads it at once. Nothing else leaves your machine.
 - **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. The package manager then asks its own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
 - **Never a partial update on Arch.** If updates are waiting, installing a package updates the whole system, and says so.
 
@@ -239,7 +239,7 @@ remove = "X"
 
 | Path | Content |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, [appearance and keys](#appearance-and-keys), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`), `disabled_managers = ["npm"]` |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, [appearance and keys](#appearance-and-keys), `standard_paths = false` to only use the `PATH`, `aur_helper = "yay"` (or `"paru"`, `"none"`), `disabled_managers = ["npm"]`, `catalog_updates = false` |
 | `~/.local/share/tuiverse/library.toml` | Your favorites, corrections, notes, collections and profiles. The only file worth backing up |
 | `~/.local/state/tuiverse/history.jsonl` | Applications launched and when, without arguments |
 | `~/.local/state/tuiverse/operations.jsonl` | Log of installs, updates and removals |

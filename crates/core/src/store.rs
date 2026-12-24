@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::{
     adapter::{Checked, UpdateCheck},
     binary::{ANALYZER_VERSION, Analysis},
+    catalog::Catalog,
     model::{Application, Interface, ManagerId, Package},
 };
 
@@ -61,7 +62,7 @@ pub enum StoreError {
 }
 
 /// `config.toml`: written by the user, only read here.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// More directories to look for executables in.
@@ -83,6 +84,8 @@ pub struct Config {
     pub aur_helper: AurHelper,
     /// Managers to leave alone, such as `npm`.
     pub disabled_managers: Vec<String>,
+    /// Download the catalog once a day. Without it, the interface asks once.
+    pub catalog_updates: Option<bool>,
 }
 
 /// Symbol of the category in lists.
@@ -140,6 +143,7 @@ impl Default for Config {
             keys: BTreeMap::new(),
             aur_helper: AurHelper::default(),
             disabled_managers: Vec::new(),
+            catalog_updates: None,
         }
     }
 }
@@ -237,6 +241,60 @@ impl Library {
         let text = toml::to_string_pretty(&library)
             .map_err(|e| StoreError::Syntax(path.clone(), e.to_string()))?;
         write_atomic(&path, text.as_bytes()).map_err(io)
+    }
+}
+
+/// The catalog downloaded by this version of the program. Another version has
+/// its own: the catalog it contains may be newer.
+pub struct Downloaded;
+
+impl Downloaded {
+    fn path(dirs: &Dirs) -> PathBuf {
+        let name = concat!("catalog-", env!("CARGO_PKG_VERSION"), ".json");
+        dirs.cache.join(name)
+    }
+
+    /// Absent or damaged, the one in the program is used.
+    pub fn load(dirs: &Dirs) -> Option<Catalog> {
+        let text = fs::read_to_string(Self::path(dirs)).ok()?;
+        Catalog::published(&text).ok()
+    }
+
+    /// When it was downloaded, in seconds since the Unix epoch.
+    pub fn saved_at(dirs: &Dirs) -> Option<i64> {
+        fs::metadata(Self::path(dirs)).ok().map(|m| m.mtime())
+    }
+
+    pub fn save(dirs: &Dirs, catalog: &Catalog) -> io::Result<()> {
+        fs::create_dir_all(&dirs.cache)?;
+        let path = Self::path(dirs);
+        write_atomic(&path, catalog.publish().as_bytes())?;
+        for old in fs::read_dir(&dirs.cache)?.flatten() {
+            let name = old.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with("catalog-") && name.ends_with(".json") && old.path() != path {
+                fs::remove_file(old.path())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn answer(dirs: &Dirs) -> PathBuf {
+        dirs.state.join("catalog-updates")
+    }
+
+    /// Whether the user wants it every day, once asked.
+    pub fn wanted(dirs: &Dirs) -> Option<bool> {
+        match fs::read_to_string(Self::answer(dirs)).ok()?.trim() {
+            "yes" => Some(true),
+            "no" => Some(false),
+            _ => None,
+        }
+    }
+
+    pub fn want(dirs: &Dirs, yes: bool) -> io::Result<()> {
+        fs::create_dir_all(&dirs.state)?;
+        write_atomic(&Self::answer(dirs), if yes { b"yes" } else { b"no" })
     }
 }
 
@@ -560,6 +618,28 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn downloaded_catalog() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().as_os_str().to_owned();
+        let dirs = Dirs::resolve(|k| (k == "HOME").then(|| home.clone())).unwrap();
+        assert!(Downloaded::load(&dirs).is_none() && Downloaded::saved_at(&dirs).is_none());
+        fs::create_dir_all(&dirs.cache).unwrap();
+        let old = dirs.cache.join("catalog-0.1.0.json");
+        fs::write(&old, "x").unwrap();
+        let catalog = Catalog::embedded();
+        Downloaded::save(&dirs, &catalog).unwrap();
+        assert!(!old.exists());
+        let read = Downloaded::load(&dirs).unwrap();
+        assert_eq!(read.publish(), catalog.publish());
+
+        assert_eq!(Downloaded::wanted(&dirs), None);
+        for answer in [true, false] {
+            Downloaded::want(&dirs, answer).unwrap();
+            assert_eq!(Downloaded::wanted(&dirs), Some(answer));
+        }
+    }
 
     fn dirs(root: &Path) -> Dirs {
         let root = root.to_owned();

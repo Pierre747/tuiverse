@@ -42,6 +42,7 @@ Lancez `tuiverse`. Tout ce que vous pouvez faire est affiché ; ces touches suff
 
 - **Rien ne change sans votre accord.** La commande exacte s'affiche d'abord, et c'est votre gestionnaire de paquets qui l'exécute.
 - **Jamais besoin de le lancer en root**, et il ne voit jamais votre mot de passe.
+- **Un catalogue vivant.** Les nouvelles applications arrivent sans nouvelle version de TUIverse, si vous acceptez un petit téléchargement par jour.
 - **Aucune télémétrie.** Rien ne part en ligne sans votre demande.
 
 Fonctionne avec pacman et l'AUR, APT, DNF, Flatpak, Homebrew, Cargo, npm, pipx, uv et Go. L'application est en anglais.

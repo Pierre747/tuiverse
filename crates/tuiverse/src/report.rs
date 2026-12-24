@@ -499,6 +499,23 @@ pub fn installed_versions(apps: &[Application]) -> HashMap<&str, String> {
         .collect()
 }
 
+/// What a download of the catalog brought.
+pub fn refreshed(new: Option<&[String]>, total: usize) -> String {
+    let apps = format!("{total} {}", t(Text::Entries));
+    match new {
+        None => format!("{} ({apps})", t(Text::CatalogSame)),
+        Some([]) => format!("{} ({apps})", t(Text::CatalogUpdated)),
+        Some(names) => {
+            let names = printable(&names.join(", "));
+            format!(
+                "{} ({apps}). {}: {names}",
+                t(Text::CatalogUpdated),
+                t(Text::NewApps)
+            )
+        }
+    }
+}
+
 pub fn catalog(entries: &[&Entry], installed: &HashMap<&str, String>) -> String {
     if entries.is_empty() {
         return format!("{}\n", t(Text::EmptySearch));

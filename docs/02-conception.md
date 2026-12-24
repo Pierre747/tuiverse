@@ -363,5 +363,18 @@ Exigence de l'utilisateur, le 24 décembre 2026 : tout le catalogue est contrôl
 - **Une version absente n'est qu'un signal.** Certains projets n'en publient jamais. Une version qui disparaît est signalée, pas sanctionnée.
 - **Retiré, pas effacé.** `retired = true` : l'application n'est plus proposée ni trouvée par la recherche, mais elle reste reconnue, ouverte et désinstallable là où elle est installée. Rien n'est désinstallé. Le retrait se défait en ôtant la ligne.
 - **Garde-fou.** Au-delà de cinq retraits d'un coup, rien n'est changé sans demander : c'est plus probablement une panne du contrôle.
-- **Quand l'utilisateur le voit.** Le catalogue est contenu dans le programme : un retrait arrive avec la version suivante. Chaque retrait est annoncé avec sa raison.
+- **Quand l'utilisateur le voit.** Avec le catalogue téléchargé (§25), sinon avec la version suivante. Chaque retrait est annoncé avec sa raison.
 - **Premier contrôle.** castero et wiki-tui, archivés par leurs auteurs, sont retirés. Amfora, bmon et OpenCode avaient changé d'adresse.
+
+## 25. Un catalogue séparé du programme (1.1.0)
+
+Demande de l'utilisateur, le 24 décembre 2026 : le catalogue change sans nouvelle version de TUIverse.
+
+- **Un seul fichier.** À chaque envoi sur `main`, si les contrôles passent, la CI écrit tout le catalogue dans `v1.json`, seul sur la branche `catalog`. Personne ne le modifie à la main.
+- **Accord d'abord.** La question est posée une fois. Oui : un téléchargement par jour au plus, à l'ouverture. Non : rien, et `r` dans le catalogue repose la question. `catalog_updates` dans `config.toml` l'emporte.
+- **Vie privée.** L'adresse est toujours la même et rien de la machine n'est envoyé. GitHub voit l'adresse IP, comme pour tout téléchargement.
+- **Pas de bibliothèque réseau.** `curl`, à défaut `wget`, du système : chemin absolu, environnement vidé, sans les réglages de l'utilisateur, HTTPS seul, sans redirection, 20 secondes et 4 Mio au plus.
+- **Ce qui est vérifié.** Les mêmes règles que pour une fiche écrite à la main : noms de paquets et de commandes, adresses HTTPS, textes sans caractère de contrôle. Une fiche refusée est ignorée. Un fichier qui perd plus de la moitié des applications est refusé entier, et l'ancien est gardé.
+- **Compatibilité.** Un programme ancien ignore les champs et les catégories qu'il ne connaît pas. Un changement incompatible s'appellerait `v2.json`, et `v1.json` resterait.
+- **Une version, son catalogue.** Le fichier gardé porte la version du programme : après une mise à jour, le catalogue du nouveau programme sert jusqu'au téléchargement suivant.
+- **Risque accepté.** Qui contrôlerait le dépôt GitHub pourrait proposer un mauvais paquet plus vite qu'avec une version. Il ne pourrait ni lancer une commande, ni installer sans confirmation. Une signature, avec une clé gardée hors de GitHub, reste possible plus tard.

@@ -106,10 +106,15 @@ fn not_apps() -> impl Iterator<Item = &'static str> {
     lines.filter(|l| !l.is_empty() && !l.starts_with('#'))
 }
 
-/// `python3.13` is python, `lldb-server-18` is lldb-server.
-pub fn is_not_an_app(command: &str) -> bool {
-    let bare = command.trim_end_matches(|c: char| c.is_ascii_digit() || ".-".contains(c));
-    not_apps().any(|n| n == command || n == bare)
+/// Version of the published format, also in its address. A new field does not
+/// change it: programs ignore those they do not know.
+const FORMAT: u32 = 1;
+
+#[derive(Deserialize)]
+struct Published {
+    format: u32,
+    entries: Vec<serde_json::Map<String, serde_json::Value>>,
+    not_apps: BTreeSet<String>,
 }
 
 /// Sites where `https://site/owner/project` is a git repository.
@@ -200,6 +205,8 @@ pub struct Catalog {
     entries: Vec<Entry>,
     by_package: HashMap<(String, String), Vec<usize>>,
     by_command: HashMap<String, Vec<usize>>,
+    claimed: HashSet<(String, String, String)>,
+    not_apps: BTreeSet<String>,
 }
 
 impl Catalog {
@@ -212,8 +219,10 @@ impl Catalog {
     /// Takes `(file stem, content)` pairs.
     pub fn parse(sources: &[(&str, &str)]) -> Result<Self, Vec<String>> {
         let mut errors = Vec::new();
-        let mut catalog = Self::default();
-        let mut claimed = HashSet::new();
+        let mut catalog = Self {
+            not_apps: not_apps().map(str::to_owned).collect(),
+            ..Self::default()
+        };
         for (stem, text) in sources {
             let entry: Entry = match toml::from_str(text) {
                 Ok(e) => e,
@@ -222,29 +231,95 @@ impl Catalog {
                     continue;
                 }
             };
-            errors.extend(problems(&entry, stem).map(|p| format!("{stem}: {p}")));
-            let i = catalog.entries.len();
-            for (manager, names) in &entry.packages {
-                for name in names {
-                    for cmd in &entry.commands {
-                        if !claimed.insert((manager.clone(), name.clone(), cmd.clone())) {
-                            errors.push(format!("{stem}: {manager}:{name}/{cmd} already used"));
-                        }
-                    }
-                    let key = (manager.clone(), name.clone());
-                    catalog.by_package.entry(key).or_default().push(i);
-                }
-            }
-            for cmd in &entry.commands {
-                catalog.by_command.entry(cmd.clone()).or_default().push(i);
-            }
-            catalog.entries.push(entry);
+            errors.extend(catalog.add(entry, stem).into_iter().flatten());
         }
         if errors.is_empty() {
             Ok(catalog)
         } else {
             Err(errors)
         }
+    }
+
+    /// Adds an entry, unless something is wrong with it: then says what.
+    fn add(&mut self, entry: Entry, stem: &str) -> Option<Vec<String>> {
+        let mut errors: Vec<String> = problems(&entry, stem).collect();
+        let mut claims = HashSet::new();
+        for (manager, names) in &entry.packages {
+            for (name, cmd) in names
+                .iter()
+                .flat_map(|n| entry.commands.iter().map(move |c| (n, c)))
+            {
+                let claim = (manager.clone(), name.clone(), cmd.clone());
+                if self.claimed.contains(&claim) || !claims.insert(claim) {
+                    errors.push(format!("{manager}:{name}/{cmd} already used"));
+                }
+            }
+        }
+        if !errors.is_empty() {
+            return Some(errors.iter().map(|e| format!("{stem}: {e}")).collect());
+        }
+        self.claimed.extend(claims);
+        let i = self.entries.len();
+        for (manager, names) in &entry.packages {
+            for name in names {
+                let key = (manager.clone(), name.clone());
+                self.by_package.entry(key).or_default().push(i);
+            }
+        }
+        for cmd in &entry.commands {
+            self.by_command.entry(cmd.clone()).or_default().push(i);
+        }
+        self.entries.push(entry);
+        None
+    }
+
+    /// The whole catalog in one file, as [`Self::published`] reads it.
+    pub fn publish(&self) -> String {
+        serde_json::json!({
+            "format": FORMAT,
+            "entries": self.entries,
+            "not_apps": self.not_apps,
+        })
+        .to_string()
+    }
+
+    /// Reads a downloaded catalog. It may be newer than this program: unknown
+    /// fields are ignored, and entries it cannot accept are left out. A file
+    /// that loses most applications is refused as a whole.
+    pub fn published(text: &str) -> Result<Self, String> {
+        let file: Published = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if file.format != FORMAT {
+            return Err(format!("format {}", file.format));
+        }
+        let embedded = Self::embedded();
+        let known = embedded.entries.first().map(serde_json::to_value);
+        let known = known.and_then(Result::ok).unwrap_or_default();
+        let mut catalog = Self {
+            not_apps: file.not_apps,
+            ..Self::default()
+        };
+        for mut fields in file.entries {
+            fields.retain(|k, _| known.get(k).is_some());
+            if let Some(serde_json::Value::Object(d)) = fields.get_mut("description") {
+                d.retain(|k, _| ["en", "fr"].contains(&k.as_str()));
+            }
+            if let Ok(entry) = serde_json::from_value::<Entry>(fields.into()) {
+                let id = entry.id.clone();
+                // It has a reason to be refused, which nobody here can repair.
+                let _ = catalog.add(entry, &id);
+            }
+        }
+        match (catalog.len(), embedded.len()) {
+            (n, usual) if n * 2 < usual => Err(format!("only {n} entries")),
+            _ => Ok(catalog),
+        }
+    }
+
+    /// Known not to be an application. `python3.13` is python,
+    /// `lldb-server-18` is lldb-server.
+    pub fn is_not_an_app(&self, command: &str) -> bool {
+        let bare = command.trim_end_matches(|c: char| c.is_ascii_digit() || ".-".contains(c));
+        self.not_apps.contains(command) || self.not_apps.contains(bare)
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -417,12 +492,41 @@ packages.pacman = ["x"]
     }
 
     #[test]
+    fn a_published_catalog() {
+        let ours = Catalog::embedded();
+        let text = ours.publish();
+        let read = Catalog::published(&text).unwrap();
+        assert_eq!(read.publish(), text, "nothing is lost on the way");
+        assert!(read.is_not_an_app("fish"));
+
+        // From the future: a field, a category, a wrong package name.
+        let mut file: serde_json::Value = serde_json::from_str(&text).unwrap();
+        file["later"] = 1.into();
+        file["entries"][0]["later"] = 1.into();
+        file["entries"][0]["description"]["de"] = "x".into();
+        file["entries"][1]["categories"] = serde_json::json!(["later"]);
+        file["entries"][2]["packages"] = serde_json::json!({ "pacman": ["-x; rm"] });
+        let read = Catalog::published(&file.to_string()).unwrap();
+        assert_eq!(read.len(), ours.len() - 2);
+        assert_eq!(read.entries()[0].id, ours.entries()[0].id);
+
+        let half = text.len() / 2;
+        file["entries"].as_array_mut().unwrap().truncate(3);
+        let few = file.to_string();
+        let other = text.replacen("\"format\":1", "\"format\":2", 1);
+        for bad in ["", "{}", "<html>", &text[..half], &few, &other] {
+            assert!(Catalog::published(bad).is_err());
+        }
+    }
+
+    #[test]
     fn what_is_not_an_app() {
+        let c = Catalog::embedded();
         for name in ["fish", "deno", "oh-my-posh", "python3.13", "lldb-server-18"] {
-            assert!(is_not_an_app(name), "{name}");
+            assert!(c.is_not_an_app(name), "{name}");
         }
         for name in ["htop", "k9s", "fishy", "", "3"] {
-            assert!(!is_not_an_app(name), "{name}");
+            assert!(!c.is_not_an_app(name), "{name}");
         }
         // The catalog would win: one of them would be wrong.
         let catalog = Catalog::embedded();

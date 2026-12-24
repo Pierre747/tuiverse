@@ -7,6 +7,7 @@ mod brew;
 mod cargo;
 mod command;
 mod dnf;
+pub mod download;
 mod flatpak;
 #[cfg(fuzzing)]
 pub mod fuzzing;

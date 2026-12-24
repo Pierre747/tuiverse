@@ -136,7 +136,7 @@ Lo que puedes hacer con la aplicación elegida siempre aparece en botones: abrir
 - **Ningún programa se ejecuta para saber qué es.** Los archivos solo se leen. Solo se ejecuta lo que tú abres, directamente y sin shell.
 - **Cada veredicto se explica**: `tuiverse info <app>` muestra las pruebas y `tuiverse classify` lo corrige.
 - **Lo desconocido sigue siendo desconocido.** Una versión o un repositorio que falta nunca se inventa.
-- **Nada de red sin pedirlo.** Buscar en los repositorios, comprobar las actualizaciones e instalar pasan por tus gestores de paquetes. El AUR, crates.io, npm, el proxy de Go y PyPI reciben entonces las palabras buscadas, o los nombres de lo que has instalado desde ellos. `disabled_managers` permite excluir algunos. `p` pregunta al repositorio git del proyecto elegido. Nada más sale de tu máquina.
+- **Nada de red sin pedirlo.** Buscar en los repositorios, comprobar las actualizaciones e instalar pasan por tus gestores de paquetes. El AUR, crates.io, npm, el proxy de Go y PyPI reciben entonces las palabras buscadas, o los nombres de lo que has instalado desde ellos. `disabled_managers` permite excluir algunos. `p` pregunta al repositorio git del proyecto elegido. El catálogo solo se descarga si lo aceptaste: una vez al día, desde GitHub, el mismo archivo para todos. Contiene descripciones y nombres de paquetes, nunca una orden. Para cambiar de opinión, pulsa `r` en el catálogo, o escribe `catalog_updates = true` o `false` en `config.toml`. `tuiverse catalog --refresh` lo descarga al momento. Nada más sale de tu máquina.
 - **Nada cambia sin confirmación.** Cada operación muestra primero el comando exacto y los paquetes afectados. Después, el gestor hace sus propias preguntas en tu terminal, donde `sudo` pide la contraseña. TUIverse nunca la ve.
 - **Nunca una actualización parcial en Arch.** Si hay actualizaciones pendientes, instalar un paquete actualiza todo el sistema, y se avisa.
 
@@ -239,7 +239,7 @@ remove = "X"
 
 | Ubicación | Contenido |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, [apariencia y teclas](#apariencia-y-teclas), `standard_paths = false` para limitarse al `PATH`, `aur_helper = "yay"` (o `"paru"`, `"none"`), `disabled_managers = ["npm"]` |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/tools"]`, [apariencia y teclas](#apariencia-y-teclas), `standard_paths = false` para limitarse al `PATH`, `aur_helper = "yay"` (o `"paru"`, `"none"`), `disabled_managers = ["npm"]`, `catalog_updates = false` |
 | `~/.local/share/tuiverse/library.toml` | Tus favoritas, correcciones, notas, colecciones y perfiles. El único archivo que merece una copia de seguridad |
 | `~/.local/state/tuiverse/history.jsonl` | Aplicaciones abiertas y cuándo, sin argumentos |
 | `~/.local/state/tuiverse/operations.jsonl` | Registro de instalaciones, actualizaciones y desinstalaciones |

@@ -21,14 +21,15 @@ use tuiverse_core::{
     path_scan::{self, PathIssue, SearchDir},
     selection::Selected,
     store::{
-        AnalysisCache, Announced, AppChoices, AurHelper, Config, Dirs, History, Journal, Launch,
-        Library, Performed, Snapshot, Updates, Upstream,
+        AnalysisCache, Announced, AppChoices, AurHelper, Config, Dirs, Downloaded, History,
+        Journal, Launch, Library, Performed, Snapshot, Updates, Upstream,
     },
     text::printable,
 };
 
 use tuiverse_adapters::{
     Places,
+    download::{self, DownloadError},
     upstream::{self, UpstreamError},
 };
 
@@ -74,14 +75,64 @@ impl Engine {
             config.standard_paths,
         );
         Self {
+            catalog: Downloaded::load(&dirs).unwrap_or_else(Catalog::embedded),
             dirs,
-            catalog: Catalog::embedded(),
             search,
             issues,
             aur_helper: config.aur_helper,
             config,
             managers: OnceLock::new(),
         }
+    }
+
+    /// The same, with the catalog downloaded meanwhile.
+    pub fn renewed(&self) -> Self {
+        Self::new(self.dirs.clone(), self.config.clone())
+    }
+
+    /// Whether the catalog may be downloaded every day. `None`: to be asked.
+    pub fn catalog_updates(&self) -> Option<bool> {
+        if !may_write() || !download::possible() {
+            return Some(false);
+        }
+        let set = self.config.catalog_updates;
+        set.or_else(|| Downloaded::wanted(&self.dirs))
+    }
+
+    /// Whether an earlier no may be changed from the interface.
+    pub fn may_ask_catalog(&self) -> bool {
+        may_write() && download::possible() && self.config.catalog_updates.is_none()
+    }
+
+    /// Whether today's download remains to be done.
+    pub fn catalog_is_old(&self) -> bool {
+        let age = Downloaded::saved_at(&self.dirs).map(|at| now() as i64 - at);
+        // In the future, the clock was wrong.
+        age.is_none_or(|a| !(0..86_400).contains(&a))
+    }
+
+    /// Downloads the catalog, the same file for everyone. Returns the names of
+    /// new applications, or `None` if nothing changed.
+    pub fn refresh_catalog(&self) -> Result<Option<Vec<String>>> {
+        if !may_write() {
+            return Err(t(Text::SudoHome).to_owned());
+        }
+        let failed = |why: String| pair(t(Text::CatalogNotUpdated), why);
+        let text = download::catalog().map_err(|e| {
+            failed(match e {
+                DownloadError::NoTool => t(Text::NoDownloadTool).to_owned(),
+                DownloadError::TooSlow => t(Text::TooSlow).to_owned(),
+                DownloadError::Failed(why) => why,
+            })
+        })?;
+        let fresh = Catalog::published(&text).map_err(failed)?;
+        Downloaded::save(&self.dirs, &fresh).map_err(|e| failed(e.to_string()))?;
+        if fresh.publish() == self.catalog.publish() {
+            return Ok(None);
+        }
+        let known: Vec<&str> = self.catalog.offered().map(|e| e.id.as_str()).collect();
+        let new = fresh.offered().filter(|e| !known.contains(&e.id.as_str()));
+        Ok(Some(new.map(|e| e.name.clone()).collect()))
     }
 
     pub fn managers(&self) -> &[Box<dyn PackageManager>] {

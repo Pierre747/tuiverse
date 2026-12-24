@@ -1,11 +1,16 @@
 //! Runs the few system programs adapters need. No shell, no `PATH` lookup.
 
 use std::{
+    env,
     ffi::OsStr,
-    fs, io,
+    fs,
+    io::{self, Read},
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    sync::mpsc,
+    thread,
+    time::Duration,
 };
 
 use rustix::process::geteuid;
@@ -42,6 +47,76 @@ pub fn output_with<S: AsRef<OsStr>>(
         .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()
+}
+
+/// What a proxy or a private certificate authority needs. Nothing else of the
+/// environment reaches a program that goes online by itself: neither
+/// credentials nor redirections.
+const KEPT: &[&str] = &[
+    "HTTPS_PROXY",
+    "https_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "GIT_SSL_CAINFO",
+    "CURL_CA_BUNDLE",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+];
+
+/// `program` in an empty environment, away from the settings of any project.
+pub fn quiet(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    command
+        .current_dir("/")
+        .env_clear()
+        .envs(KEPT.iter().filter_map(|k| Some((k, env::var_os(k)?))))
+        .env("PATH", SYSTEM_PATH)
+        .env("LC_ALL", "C");
+    command
+}
+
+/// Runs `command` without input, for a limited time and size of answer.
+/// `None` when it was too slow, and killed.
+pub fn bounded(mut command: Command, patience: Duration, limit: u64) -> io::Result<Option<Output>> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Both are read at once: a full pipe would block the program.
+    let (tx, rx) = mpsc::channel();
+    let pipes: [Option<Box<dyn Read + Send>>; 2] = [
+        child.stdout.take().map(|p| Box::new(p) as _),
+        child.stderr.take().map(|p| Box::new(p) as _),
+    ];
+    for (n, pipe) in pipes.into_iter().enumerate() {
+        let (tx, mut bytes) = (tx.clone(), Vec::new());
+        thread::spawn(move || {
+            if let Some(p) = pipe {
+                let _ = p.take(limit).read_to_end(&mut bytes);
+            }
+            let _ = tx.send((n == 0, bytes));
+        });
+    }
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    for _ in 0..2 {
+        match rx.recv_timeout(patience) {
+            Ok((true, bytes)) => stdout = bytes,
+            Ok((false, bytes)) => stderr = bytes,
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(None);
+            }
+        }
+    }
+    Ok(Some(Output {
+        status: child.wait()?,
+        stdout,
+        stderr,
+    }))
 }
 
 /// `program` with the tool that gives it root's rights, if it needs one.

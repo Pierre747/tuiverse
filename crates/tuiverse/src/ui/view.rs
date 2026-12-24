@@ -298,6 +298,7 @@ fn draw_status(f: &mut Frame, s: &State, th: &Theme, area: Rect) {
         (s.scanning, Text::Scanning),
         (s.checking, Text::Checking),
         (s.asking, Text::Asking),
+        (s.refreshing, Text::CatalogRefreshing),
         (s.online.running, Text::SearchingOnline),
     ];
     let busy = busy.into_iter().find(|(on, _)| *on).map(|(_, text)| {
@@ -1099,6 +1100,19 @@ fn draw_popup(f: &mut Frame, s: &mut State, th: &Theme) {
                 close(Text::DoNotNow),
             ];
             w.show(f, t(Text::MenuTitle), lines, &all);
+        }
+        Popup::Catalog => {
+            let room = (w.width as usize).saturating_sub(4);
+            let mut lines = wrap(t(Text::CatalogExplained), room);
+            lines.push(String::new());
+            lines.extend(wrap(t(Text::CatalogLater), room));
+            lines.push(String::new());
+            let lines = lines.into_iter().map(Line::raw).collect();
+            let all = [
+                Button::new("Enter", Text::DoKeepUpdated, th.good, KeyCode::Enter),
+                close(Text::DoNotNow),
+            ];
+            w.show(f, t(Text::CatalogTitle), lines, &all);
         }
         Popup::Preparing(operation) => {
             let title = match operation {

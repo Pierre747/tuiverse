@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- **The catalog updates itself.** New apps arrive without a new version of TUIverse. It asks first, once: then one small download a day from GitHub, the same file for everyone. Nothing about you or your apps is sent. `r` in the catalog, or `tuiverse catalog --refresh`, does it at once.
+- **Abandoned projects leave the catalog.** Every project is checked every week. An app that is no longer offered is still recognized where it is installed. castero and wiki-tui were archived by their authors.
+- **New in the catalog:** Gitunia, a Git client built around the graph of commits, and lazyframe, a video editor. 169 applications in all.
+
 ## 1.0.3
 
 - **24 more applications in the catalog**, 169 in all.

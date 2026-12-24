@@ -195,6 +195,8 @@ pub enum Popup {
     Dashboard(Vec<(String, String)>),
     /// Offers an entry in the menu of the desktop; whether it replaces one.
     Menu(bool),
+    /// Offers to download the catalog every day.
+    Catalog,
     /// `None`: which package is not known yet.
     Preparing(Option<Operation>),
     /// First line shown.
@@ -260,6 +262,10 @@ pub enum Action {
     Perform(Box<Plan>),
     /// Adds TUIverse to the menu of the desktop, or not.
     Menu(bool),
+    /// Downloads the catalog, if the user agreed to it; else asks.
+    RefreshCatalog,
+    /// Whether to download it every day from now on.
+    CatalogUpdates(bool),
 }
 
 /// An application of the catalog, installed or not.
@@ -314,6 +320,8 @@ pub struct State {
     pub checking: bool,
     /// A project was asked for its version.
     pub asking: bool,
+    /// The catalog is being downloaded.
+    pub refreshing: bool,
     pub updates: Updates,
     /// What the user chose, by application id.
     pub choices: BTreeMap<String, AppChoices>,
@@ -353,6 +361,7 @@ impl State {
             scanning: false,
             checking: false,
             asking: false,
+            refreshing: false,
             updates,
             choices: BTreeMap::new(),
             keys: Keymap::default(),
@@ -392,6 +401,13 @@ impl State {
         self.catalog = engine.catalog.offered().map(listed).collect();
         self.catalog.sort_by_key(|l| l.name.to_lowercase());
         self.upstream = Upstream::load(&engine.dirs);
+    }
+
+    /// The lines of the list point into the catalog: both change together.
+    pub fn renew_catalog(&mut self, engine: &Engine) {
+        let same = self.selected_id();
+        self.set_catalog(engine);
+        self.refresh(same);
     }
 
     pub fn answered(&mut self, id: String, answer: Result<Announced, String>) {
@@ -644,6 +660,7 @@ impl State {
                 self.sort = list[i.map_or(0, |i| i + 1) % list.len()];
                 self.refresh_same();
             }
+            KeyCode::Char('r') if self.tab == Tab::Catalog => return Action::RefreshCatalog,
             KeyCode::Char('r') => return Action::Rescan,
             KeyCode::Char('v') => return Action::CheckUpdates,
             KeyCode::Char('i') => return self.install(),
@@ -721,6 +738,14 @@ impl State {
                 KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::Menu(false),
                 _ => {
                     self.popup = Some(Popup::Menu(old));
+                    Action::None
+                }
+            },
+            Popup::Catalog => match key.code {
+                KeyCode::Enter | KeyCode::Char('y') => Action::CatalogUpdates(true),
+                KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::CatalogUpdates(false),
+                _ => {
+                    self.popup = Some(Popup::Catalog);
                     Action::None
                 }
             },
@@ -1153,7 +1178,7 @@ impl State {
             Click::Outside
                 if !matches!(
                     self.popup,
-                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu(_))
+                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu(_) | Popup::Catalog)
                 ) =>
             {
                 self.popup = None;

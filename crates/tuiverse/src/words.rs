@@ -145,6 +145,18 @@ texts! {
     Checking: "Checking for updates…";
     SearchingOnline: "Searching online…";
     CmdCatalog: "List the applications of the catalog, installed or not";
+    ArgRefresh: "Download the latest catalog first (network), and only say what changed";
+    CatalogTitle: "Keep the catalog up to date?";
+    CatalogExplained: "Once a day, TUIverse can download the latest list of apps from GitHub. The file is the same for everyone: nothing about you or your apps is sent. Nothing is installed.";
+    CatalogLater: "You can change your mind: press r in the catalog, or set catalog_updates in config.toml.";
+    CatalogUpdated: "Catalog updated";
+    NewApps: "New";
+    CatalogSame: "The catalog is up to date";
+    CatalogNotUpdated: "The catalog could not be updated";
+    CatalogRefreshing: "Updating the catalog…";
+    NoDownloadTool: "neither curl nor wget in /usr/bin";
+    SudoHome: "Not with sudo: TUIverse would write files of root in your home directory";
+    DoKeepUpdated: "Yes, every day";
     CmdUpstream: "Ask a project for its latest version (network)";
     CmdDraft: "Write the start of a catalog entry for an installed program";
     CmdCheckEntry: "Check catalog entries before contributing them";
@@ -369,7 +381,7 @@ texts! {
     HelpClassify: "correct the kind of program: TUI adds it to your apps";
     HelpUpstream: "ask the project for its latest version (network)";
     HelpDashboard: "dashboard";
-    HelpRefresh: "look for installed apps again";
+    HelpRefresh: "scan again; in the catalog, download the latest one";
     HelpSuspend: "suspend TUIverse";
     HelpQuit: "quit";
     DoneInstall: "Installed";

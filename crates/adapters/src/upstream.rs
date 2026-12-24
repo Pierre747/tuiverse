@@ -1,33 +1,11 @@
 //! Latest version announced by a project itself: the tags of its repository,
 //! read by the `git` of the system. Nothing is downloaded but their names.
 
-use std::{
-    env,
-    io::Read,
-    path::Path,
-    process::{Command, Stdio},
-    sync::mpsc,
-    thread,
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
-use crate::command::{SYSTEM_PATH, system_program, text};
+use crate::command::{bounded, quiet, system_program, text};
 
 const PATIENCE: Duration = Duration::from_secs(20);
-
-/// What a proxy or a private certificate authority needs. Nothing else of the
-/// environment reaches `git`: neither credentials nor redirections.
-const KEPT: &[&str] = &[
-    "HTTPS_PROXY",
-    "https_proxy",
-    "ALL_PROXY",
-    "all_proxy",
-    "NO_PROXY",
-    "no_proxy",
-    "GIT_SSL_CAINFO",
-    "SSL_CERT_FILE",
-    "SSL_CERT_DIR",
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpstreamError {
@@ -44,57 +22,16 @@ pub fn tags(url: &str) -> Result<Vec<String>, UpstreamError> {
 
 fn list(git: &Path, url: &str, protocol: &str) -> Result<Vec<String>, UpstreamError> {
     let failed = |e: std::io::Error| UpstreamError::Failed(e.to_string());
-    let mut child = Command::new(git)
+    let mut command = quiet(git);
+    command
         .args(["ls-remote", "--tags", "--refs", "--", url])
-        // Outside any repository, whose configuration would apply.
-        .current_dir("/")
-        .env_clear()
-        .envs(KEPT.iter().filter_map(|k| Some((k, env::var_os(k)?))))
-        .env("PATH", SYSTEM_PATH)
-        .env("LC_ALL", "C")
         .env("GIT_ALLOW_PROTOCOL", protocol)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         // A repository that asks for a password is one we cannot read.
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_ASKPASS", "/bin/false")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(failed)?;
-    // Both are read at once: a full pipe would block `git`.
-    let (tx, rx) = mpsc::channel();
-    let pipes: [Option<Box<dyn Read + Send>>; 2] = [
-        child.stdout.take().map(|p| Box::new(p) as _),
-        child.stderr.take().map(|p| Box::new(p) as _),
-    ];
-    for (n, pipe) in pipes.into_iter().enumerate() {
-        let (tx, mut bytes) = (tx.clone(), Vec::new());
-        thread::spawn(move || {
-            if let Some(p) = pipe {
-                let _ = p.take(16 << 20).read_to_end(&mut bytes);
-            }
-            let _ = tx.send((n == 0, bytes));
-        });
-    }
-    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-    for _ in 0..2 {
-        match rx.recv_timeout(PATIENCE) {
-            Ok((true, bytes)) => stdout = bytes,
-            Ok((false, bytes)) => stderr = bytes,
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(UpstreamError::TooSlow);
-            }
-        }
-    }
-    let status = child.wait().map_err(failed)?;
-    let out = std::process::Output {
-        status,
-        stdout,
-        stderr,
-    };
+        .env("GIT_ASKPASS", "/bin/false");
+    let out = bounded(command, PATIENCE, 16 << 20).map_err(failed)?;
+    let out = out.ok_or(UpstreamError::TooSlow)?;
     let out = text(Ok(out), false).map_err(UpstreamError::Failed)?;
     Ok(out
         .lines()
@@ -153,6 +90,8 @@ fn parse(version: &str) -> Option<(Vec<u64>, Option<char>)> {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use super::*;
 
     fn pick(tags: &[&str], names: &[&str]) -> Option<String> {

@@ -42,6 +42,7 @@ Ejecuta `tuiverse`. Todo lo que puedes hacer está en pantalla; bastan estas tec
 
 - **Nada cambia sin tu permiso.** Primero se muestra el comando exacto, y lo ejecuta tu propio gestor de paquetes.
 - **Nunca hace falta ejecutarlo como root**, y nunca ve tu contraseña.
+- **Un catálogo vivo.** Las aplicaciones nuevas llegan sin una versión nueva de TUIverse, si aceptas una pequeña descarga al día.
 - **Sin telemetría.** Nada sale a internet si no lo pides.
 
 Funciona con pacman y el AUR, APT, DNF, Flatpak, Homebrew, Cargo, npm, pipx, uv y Go. La aplicación está en inglés.

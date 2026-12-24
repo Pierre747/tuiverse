@@ -136,7 +136,7 @@ Ce que vous pouvez faire de l'application choisie est toujours affiché sous for
 - **Aucun programme n'est exécuté pour savoir ce qu'il est.** Les fichiers sont seulement lus. Seul ce que vous lancez s'exécute, directement et sans shell.
 - **Chaque verdict est expliqué** : `tuiverse info <app>` montre les preuves, `tuiverse classify` corrige.
 - **L'inconnu reste inconnu.** Une version ou un dépôt manquant n'est jamais inventé.
-- **Pas de réseau sans demande.** Chercher dans les dépôts, vérifier les mises à jour et installer passent par vos gestionnaires de paquets. L'AUR, crates.io, npm, le relais de Go et PyPI reçoivent alors les mots cherchés, ou les noms de ce que vous en avez installé. `disabled_managers` permet d'en écarter. `p` interroge le dépôt git du projet choisi. Rien d'autre ne quitte votre machine.
+- **Pas de réseau sans demande.** Chercher dans les dépôts, vérifier les mises à jour et installer passent par vos gestionnaires de paquets. L'AUR, crates.io, npm, le relais de Go et PyPI reçoivent alors les mots cherchés, ou les noms de ce que vous en avez installé. `disabled_managers` permet d'en écarter. `p` interroge le dépôt git du projet choisi. Le catalogue n'est téléchargé que si vous l'avez accepté : une fois par jour, depuis GitHub, le même fichier pour tout le monde. Il contient des descriptions et des noms de paquets, jamais une commande. Pour changer d'avis, appuyez sur `r` dans le catalogue, ou écrivez `catalog_updates = true` ou `false` dans `config.toml`. `tuiverse catalog --refresh` le télécharge aussitôt. Rien d'autre ne quitte votre machine.
 - **Rien ne change sans confirmation.** Chaque opération montre d'abord la commande exacte et les paquets touchés. Le gestionnaire pose ensuite ses propres questions, dans votre terminal, et `sudo` y demande le mot de passe. TUIverse ne le voit jamais.
 - **Jamais de mise à jour partielle sous Arch.** Si des mises à jour attendent, installer un paquet met tout le système à jour, et l'annonce.
 
@@ -239,7 +239,7 @@ remove = "X"
 
 | Emplacement | Contenu |
 |---|---|
-| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/outils"]`, [apparence et touches](#apparence-et-touches), `standard_paths = false` pour s'en tenir au `PATH`, `aur_helper = "yay"` (ou `"paru"`, `"none"`), `disabled_managers = ["npm"]` |
+| `~/.config/tuiverse/config.toml` | `extra_paths = ["/opt/outils"]`, [apparence et touches](#apparence-et-touches), `standard_paths = false` pour s'en tenir au `PATH`, `aur_helper = "yay"` (ou `"paru"`, `"none"`), `disabled_managers = ["npm"]`, `catalog_updates = false` |
 | `~/.local/share/tuiverse/library.toml` | Vos favoris, corrections, notes, collections et profils. Le seul fichier à sauvegarder |
 | `~/.local/state/tuiverse/history.jsonl` | Applications lancées et dates, sans les arguments |
 | `~/.local/state/tuiverse/operations.jsonl` | Journal des installations, mises à jour et suppressions |

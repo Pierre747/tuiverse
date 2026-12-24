@@ -40,6 +40,34 @@ jobs:
             python3 tests/names.py --check
           fi
           docker run --rm -v "$PWD/tests:/t:ro" -v "$PWD/claims.tsv:/claims.tsv:ro" archlinux bash /t/catalog.sh
+  # Running programs download this file: only what passed the checks goes there.
+  publish-catalog:
+    if: github.event_name == 'push'
+    needs: [check, catalog]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publish-catalog
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: One file, alone on its branch
+        run: |
+          git fetch -q origin main
+          [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ] || { echo "a later push does it"; exit 0; }
+          cargo run --locked -q -p tuiverse-core --example publish >"$RUNNER_TEMP/v1.json"
+          blob=$(git hash-object -w "$RUNNER_TEMP/v1.json")
+          tree=$(printf '100644 blob %s\tv1.json\n' "$blob" | git mktree)
+          parent=
+          if git ls-remote --exit-code --heads origin catalog >/dev/null; then
+            git fetch -q --depth 1 origin catalog
+            parent=$(git rev-parse FETCH_HEAD)
+            [ "$(git rev-parse "$parent^{tree}")" != "$tree" ] || { echo "nothing new"; exit 0; }
+          fi
+          export GIT_AUTHOR_NAME=github-actions GIT_AUTHOR_EMAIL=github-actions@users.noreply.github.com
+          export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
+          commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Catalog of ${GITHUB_SHA::12}")
+          git push -q origin "$commit:refs/heads/catalog"
   msrv:
     runs-on: ubuntu-latest
     steps:

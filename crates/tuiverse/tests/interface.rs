@@ -25,7 +25,7 @@ impl Sandbox {
         fs::create_dir_all(s.path("config/tuiverse")).unwrap();
         fs::write(
             s.path("config/tuiverse/config.toml"),
-            "standard_paths = false\n",
+            "standard_paths = false\ncatalog_updates = false\n",
         )
         .unwrap();
         s
@@ -717,4 +717,62 @@ fn still_when_asked() {
     );
     t.send("q");
     t.end();
+}
+
+#[test]
+fn asks_once_before_downloading_the_catalog() {
+    let tools = ["/usr/bin/curl", "/usr/bin/wget"];
+    if !tools.iter().any(|p| std::path::Path::new(p).exists()) {
+        return; // Then there is nothing to ask.
+    }
+    let s = Sandbox::new();
+    s.program("alpha", "true");
+    fs::write(
+        s.path("config/tuiverse/config.toml"),
+        "standard_paths = false\n",
+    )
+    .unwrap();
+    let mut t = s.open();
+    t.see("Keep the catalog up to date?");
+    t.send("\x1b");
+    t.ready();
+    t.send("q");
+    t.end();
+    let answer = fs::read_to_string(s.path("state/tuiverse/catalog-updates"));
+    assert_eq!(answer.unwrap(), "no");
+    assert!(!s.path("cache/tuiverse").join(catalog_file()).exists());
+
+    let mut t = s.open();
+    t.ready();
+    assert!(!t.text().contains("Keep the catalog"));
+    // Asked again only where one looks for it.
+    t.send("2r");
+    t.see("Keep the catalog up to date?");
+    t.send("n");
+    t.wait("closed", || !t.text().contains("Keep the catalog"));
+    t.send("q");
+    t.end();
+}
+
+fn catalog_file() -> &'static str {
+    concat!("catalog-", env!("CARGO_PKG_VERSION"), ".json")
+}
+
+#[test]
+fn uses_the_downloaded_catalog() {
+    let s = Sandbox::new();
+    let text = tuiverse_core::catalog::Catalog::embedded().publish();
+    let text = text.replace("\"name\":\"btop++\"", "\"name\":\"Btop of tomorrow\"");
+    let file = s.path("cache/tuiverse").join(catalog_file());
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let name = || {
+        let out = s.cli(&["info", "btop"]);
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let before = name();
+    fs::write(&file, &text).unwrap();
+    assert!(name().starts_with("Btop of tomorrow"), "{}", name());
+    // Damaged, it does not count.
+    fs::write(&file, &text[..text.len() / 2]).unwrap();
+    assert_eq!(name(), before);
 }

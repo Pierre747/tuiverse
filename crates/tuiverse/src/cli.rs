@@ -135,6 +135,7 @@ pub fn command() -> Command {
                         .help_heading("Arguments")
                         .help(h(Text::ArgWords)),
                 )
+                .arg(flag("refresh", Text::ArgRefresh).conflicts_with_all(["terms", "json"]))
                 .arg(json()),
         )
         .subcommand(sub("upstream", Text::CmdUpstream).arg(app()).arg(json()))
