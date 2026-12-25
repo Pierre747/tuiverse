@@ -1,0 +1,15 @@
+id = "christ-cli"
+name = "christ-cli"
+interface = "hybrid"
+commands = ["christ"]
+categories = ["other"]
+language = "Rust"
+homepage = "https://github.com/whoisyurii/christ-cli"
+
+[description]
+en = "Bible reader with search and many translations"
+fr = "Lecteur de la Bible, avec recherche et de nombreuses traductions"
+
+[packages]
+npm = ["christ-cli"]
+pacman = ["christ-cli"]

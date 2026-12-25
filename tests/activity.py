@@ -11,6 +11,7 @@ Prints `state<TAB>entry<TAB>why`, nothing for a project that is well:
     package a package of the entry no longer exists on Arch or in the AUR
     moved   the repository has another address
     release no version was ever tagged
+    kept    would be `retire` or `gone`, but the owner keeps it: only tell them
     hand    not on GitHub or GitLab: to be read by a person
 
 The age alone proves nothing: a finished program still works, and distributions
@@ -35,6 +36,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).parent.parent / "crates/core/catalog"
 ARCH = "https://geo.mirror.pkgbuild.com/{0}/os/x86_64/{0}.db"
 SILENT = datetime.timedelta(days=730)
+# Never retired, by decision of the owner of TUIverse.
+ALWAYS = {"christ-cli"}
 
 
 def get(url, tries=3):
@@ -110,7 +113,12 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     for e in entries:
         name, packages = e["id"], e.get("packages", {})
-        say = lambda state, why: print(state, name, why, sep="\t")
+
+        def say(state, why):
+            if name in ALWAYS and state in ("retire", "gone"):
+                state = "kept"
+            print(state, name, why, sep="\t")
+
         for p in packages.get("pacman", []):
             if p not in official | known:
                 say("package", p)
