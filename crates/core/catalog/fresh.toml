@@ -1,0 +1,15 @@
+id = "fresh"
+name = "Fresh"
+interface = "tui"
+commands = ["fresh"]
+categories = ["text-editors"]
+language = "Rust"
+homepage = "https://github.com/sinelaw/fresh"
+
+[description]
+en = "Text editor with menus, a command palette and mouse"
+fr = "Éditeur de texte avec menus, palette de commandes et souris"
+
+[packages]
+brew = ["fresh-editor"]
+cargo = ["fresh-editor"]

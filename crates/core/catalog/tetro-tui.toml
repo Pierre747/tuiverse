@@ -1,0 +1,15 @@
+id = "tetro-tui"
+name = "Tetro TUI"
+interface = "tui"
+commands = ["tetro-tui"]
+categories = ["games"]
+language = "Rust"
+homepage = "https://github.com/Strophox/tetro-tui"
+
+[description]
+en = "Falling blocks game with many settings"
+fr = "Jeu de blocs qui tombent, très réglable"
+
+[packages]
+cargo = ["tetro-tui"]
+pacman = ["tetro-tui", "tetro-tui-bin"]

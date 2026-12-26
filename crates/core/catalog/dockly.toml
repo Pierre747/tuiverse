@@ -1,0 +1,14 @@
+id = "dockly"
+name = "Dockly"
+interface = "tui"
+commands = ["dockly"]
+categories = ["development"]
+language = "JavaScript"
+homepage = "https://github.com/lirantal/dockly"
+
+[description]
+en = "Manage Docker containers and services"
+fr = "Gestion des conteneurs et services Docker"
+
+[packages]
+npm = ["dockly"]

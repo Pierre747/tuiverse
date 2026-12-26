@@ -1,0 +1,14 @@
+id = "surge"
+name = "Surge"
+interface = "hybrid"
+commands = ["surge"]
+categories = ["internet"]
+language = "Go"
+homepage = "https://github.com/SurgeDM/Surge"
+
+[description]
+en = "Download manager with parallel connections"
+fr = "Gestionnaire de téléchargements à connexions parallèles"
+
+[packages]
+pacman = ["surge-bin"]

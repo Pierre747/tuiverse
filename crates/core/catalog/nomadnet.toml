@@ -1,0 +1,15 @@
+id = "nomadnet"
+name = "Nomad Network"
+interface = "tui"
+commands = ["nomadnet"]
+categories = ["communication"]
+language = "Python"
+homepage = "https://github.com/markqvist/NomadNet"
+
+[description]
+en = "Encrypted messages without a central server"
+fr = "Messages chiffrés sans serveur central"
+
+[packages]
+pipx = ["nomadnet"]
+uv = ["nomadnet"]

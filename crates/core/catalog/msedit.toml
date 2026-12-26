@@ -1,0 +1,15 @@
+id = "msedit"
+name = "Edit"
+interface = "tui"
+commands = ["msedit"]
+categories = ["text-editors"]
+language = "Rust"
+homepage = "https://github.com/microsoft/edit"
+
+[description]
+en = "Simple text editor by Microsoft, with menus and mouse"
+fr = "Éditeur de texte simple de Microsoft, avec menus et souris"
+
+[packages]
+brew = ["msedit"]
+pacman = ["msedit"]

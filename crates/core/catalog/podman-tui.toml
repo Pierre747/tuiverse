@@ -1,0 +1,15 @@
+id = "podman-tui"
+name = "podman-tui"
+interface = "tui"
+commands = ["podman-tui"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/containers/podman-tui"
+
+[description]
+en = "Manage Podman containers, images and pods"
+fr = "Gestion des conteneurs, images et pods Podman"
+
+[packages]
+brew = ["podman-tui"]
+pacman = ["podman-tui", "podman-tui-bin"]

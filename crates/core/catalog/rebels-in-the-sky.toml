@@ -1,0 +1,15 @@
+id = "rebels-in-the-sky"
+name = "Rebels in the Sky"
+interface = "tui"
+commands = ["rebels-in-the-sky", "rebels"]
+categories = ["games"]
+language = "Rust"
+homepage = "https://github.com/ricott1/rebels-in-the-sky"
+
+[description]
+en = "Space pirates playing basketball across the galaxy"
+fr = "Des pirates de l'espace jouent au basket à travers la galaxie"
+
+[packages]
+cargo = ["rebels"]
+pacman = ["rebels-in-the-sky"]

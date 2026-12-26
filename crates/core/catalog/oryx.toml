@@ -1,0 +1,14 @@
+id = "oryx"
+name = "Oryx"
+interface = "tui"
+commands = ["oryx"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/pythops/oryx"
+
+[description]
+en = "Network traffic inspector based on eBPF"
+fr = "Inspecteur de trafic réseau fondé sur eBPF"
+
+[packages]
+pacman = ["oryx"]

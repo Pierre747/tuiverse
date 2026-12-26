@@ -1,0 +1,14 @@
+id = "clipse"
+name = "clipse"
+interface = "hybrid"
+commands = ["clipse"]
+categories = ["utilities"]
+language = "Go"
+homepage = "https://github.com/savedra1/clipse"
+
+[description]
+en = "Clipboard history"
+fr = "Historique du presse-papiers"
+
+[packages]
+pacman = ["clipse", "clipse-common-bin", "clipse-wayland-bin", "clipse-x11-bin"]

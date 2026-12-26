@@ -1,0 +1,15 @@
+id = "twitch-tui"
+name = "twitch-tui"
+interface = "tui"
+commands = ["twt"]
+categories = ["communication"]
+language = "Rust"
+homepage = "https://github.com/Xithrius/twitch-tui"
+
+[description]
+en = "Twitch chat"
+fr = "Tchat de Twitch"
+
+[packages]
+cargo = ["twitch-tui"]
+pacman = ["twitch-tui"]

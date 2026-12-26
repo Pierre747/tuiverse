@@ -1,0 +1,16 @@
+id = "vortix"
+name = "Vortix"
+interface = "hybrid"
+commands = ["vortix"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/Harry-kp/vortix"
+
+[description]
+en = "Manage WireGuard and OpenVPN connections"
+fr = "Gestion des connexions WireGuard et OpenVPN"
+
+[packages]
+brew = ["vortix"]
+cargo = ["vortix"]
+pacman = ["vortix"]

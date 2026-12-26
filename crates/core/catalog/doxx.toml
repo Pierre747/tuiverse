@@ -1,0 +1,18 @@
+id = "doxx"
+name = "doxx"
+interface = "hybrid"
+commands = ["doxx"]
+needs_arguments = true
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/bgreenwell/doxx"
+
+[description]
+en = "Word document viewer"
+fr = "Lecteur de documents Word"
+
+[packages]
+apt = ["doxx"]
+brew = ["doxx"]
+cargo = ["doxx"]
+pacman = ["doxx"]

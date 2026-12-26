@@ -1,0 +1,17 @@
+id = "goaccess"
+name = "GoAccess"
+interface = "hybrid"
+commands = ["goaccess"]
+needs_arguments = true
+categories = ["network"]
+language = "C"
+homepage = "https://github.com/allinurl/goaccess"
+
+[description]
+en = "Statistics from web server logs, in real time"
+fr = "Statistiques en temps réel des journaux d'un serveur web"
+
+[packages]
+apt = ["goaccess"]
+brew = ["goaccess"]
+pacman = ["goaccess"]

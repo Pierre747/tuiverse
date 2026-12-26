@@ -1,0 +1,15 @@
+id = "spotatui"
+name = "spotatui"
+interface = "hybrid"
+commands = ["spotatui"]
+categories = ["audio"]
+language = "Rust"
+homepage = "https://github.com/LargeModGames/spotatui"
+
+[description]
+en = "Music player for local files, streams and Spotify"
+fr = "Lecteur de musique : fichiers locaux, flux et Spotify"
+
+[packages]
+cargo = ["spotatui"]
+pacman = ["spotatui", "spotatui-bin"]

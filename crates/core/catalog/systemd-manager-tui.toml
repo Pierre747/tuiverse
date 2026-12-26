@@ -1,0 +1,15 @@
+id = "systemd-manager-tui"
+name = "systemd-manager-tui"
+interface = "tui"
+commands = ["systemd-manager-tui"]
+categories = ["system-monitoring", "utilities"]
+language = "Rust"
+homepage = "https://github.com/matheus-git/systemd-manager-tui"
+
+[description]
+en = "Manage systemd services"
+fr = "Gestion des services systemd"
+
+[packages]
+cargo = ["systemd-manager-tui"]
+pacman = ["systemd-manager-tui", "systemd-manager-tui-bin"]

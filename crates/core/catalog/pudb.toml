@@ -1,0 +1,16 @@
+id = "pudb"
+name = "PuDB"
+interface = "tui"
+commands = ["pudb"]
+needs_arguments = true
+categories = ["development"]
+language = "Python"
+homepage = "https://github.com/inducer/pudb"
+
+[description]
+en = "Visual debugger for Python"
+fr = "Débogueur visuel pour Python"
+
+[packages]
+apt = ["python3-pudb"]
+pacman = ["python-pudb"]

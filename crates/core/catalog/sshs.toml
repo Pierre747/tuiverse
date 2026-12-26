@@ -1,0 +1,15 @@
+id = "sshs"
+name = "sshs"
+interface = "tui"
+commands = ["sshs"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/quantumsheep/sshs"
+
+[description]
+en = "Choose an SSH host from your configuration"
+fr = "Choix d'un serveur SSH parmi ceux de la configuration"
+
+[packages]
+brew = ["sshs"]
+pacman = ["sshs"]

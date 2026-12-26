@@ -363,6 +363,7 @@ Exigence de l'utilisateur, le 24 décembre 2026 : tout le catalogue est contrôl
 - **Une version absente n'est qu'un signal.** Certains projets n'en publient jamais. Une version qui disparaît est signalée, pas sanctionnée.
 - **Retiré, pas effacé.** `retired = true` : l'application n'est plus proposée ni trouvée par la recherche, mais elle reste reconnue, ouverte et désinstallable là où elle est installée. Rien n'est désinstallé. Le retrait se défait en ôtant la ligne.
 - **Toujours gardé.** christ-cli, par décision de l'utilisateur le 25 décembre 2026 : jamais retiré automatiquement, même archivé, silencieux ou sans paquet. `tests/activity.py` le signale par `kept`, et l'utilisateur est prévenu.
+- **Un paquet, pas forcément Arch.** Une application entre au catalogue si au moins un gestionnaire connu de TUIverse la fournit, et si elle marche une fois installée. Gloom attend : son paquet npm a besoin de Bun sans le déclarer.
 - **Garde-fou.** Au-delà de cinq retraits d'un coup, rien n'est changé sans demander : c'est plus probablement une panne du contrôle.
 - **Quand l'utilisateur le voit.** Avec le catalogue téléchargé (§25), sinon avec la version suivante. Chaque retrait est annoncé avec sa raison.
 - **Premier contrôle.** castero et wiki-tui, archivés par leurs auteurs, sont retirés. Amfora, bmon et OpenCode avaient changé d'adresse.

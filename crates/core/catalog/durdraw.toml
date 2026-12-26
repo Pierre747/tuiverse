@@ -1,0 +1,16 @@
+id = "durdraw"
+name = "Durdraw"
+interface = "tui"
+commands = ["durdraw"]
+categories = ["multimedia"]
+language = "Python"
+homepage = "https://github.com/durdraw/durdraw"
+
+[description]
+en = "Draw and animate ASCII and ANSI art"
+fr = "Dessin et animation en ASCII et ANSI"
+
+[packages]
+apt = ["durdraw"]
+pipx = ["durdraw"]
+uv = ["durdraw"]

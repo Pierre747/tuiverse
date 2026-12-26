@@ -1,0 +1,15 @@
+id = "euporie"
+name = "euporie"
+interface = "hybrid"
+commands = ["euporie"]
+categories = ["development"]
+language = "Python"
+homepage = "https://github.com/joouha/euporie"
+
+[description]
+en = "Open and run Jupyter notebooks"
+fr = "Ouverture et exécution de notebooks Jupyter"
+
+[packages]
+pipx = ["euporie"]
+uv = ["euporie"]

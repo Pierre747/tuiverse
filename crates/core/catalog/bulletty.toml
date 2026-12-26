@@ -1,0 +1,16 @@
+id = "bulletty"
+name = "bulletty"
+interface = "hybrid"
+commands = ["bulletty"]
+categories = ["internet"]
+language = "Rust"
+homepage = "https://github.com/CrociDB/bulletty"
+
+[description]
+en = "RSS and Atom reader that keeps articles as Markdown files"
+fr = "Lecteur RSS et Atom qui garde les articles en fichiers Markdown"
+
+[packages]
+brew = ["bulletty"]
+cargo = ["bulletty"]
+pacman = ["bulletty"]

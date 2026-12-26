@@ -1,0 +1,16 @@
+id = "tabiew"
+name = "Tabiew"
+interface = "tui"
+commands = ["tw"]
+categories = ["productivity", "utilities"]
+language = "Rust"
+homepage = "https://github.com/shshemi/tabiew"
+
+[description]
+en = "Explore CSV, Parquet and other tables, with SQL"
+fr = "Exploration de tableaux CSV, Parquet et autres, avec SQL"
+
+[packages]
+brew = ["tabiew"]
+cargo = ["tabiew"]
+pacman = ["tabiew"]

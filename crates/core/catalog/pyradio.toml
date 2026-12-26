@@ -1,0 +1,14 @@
+id = "pyradio"
+name = "PyRadio"
+interface = "tui"
+commands = ["pyradio"]
+categories = ["audio"]
+language = "Python"
+homepage = "https://github.com/coderholic/pyradio"
+
+[description]
+en = "Internet radio player"
+fr = "Lecteur de radios sur Internet"
+
+[packages]
+pacman = ["pyradio", "pyradio-git"]

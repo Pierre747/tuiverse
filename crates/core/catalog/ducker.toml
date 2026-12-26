@@ -1,0 +1,16 @@
+id = "ducker"
+name = "ducker"
+interface = "tui"
+commands = ["ducker"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/robertpsoane/ducker"
+
+[description]
+en = "Manage Docker containers, images and volumes"
+fr = "Gestion des conteneurs, images et volumes Docker"
+
+[packages]
+brew = ["ducker"]
+cargo = ["ducker"]
+pacman = ["ducker"]

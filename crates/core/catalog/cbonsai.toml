@@ -1,0 +1,16 @@
+id = "cbonsai"
+name = "cbonsai"
+interface = "hybrid"
+commands = ["cbonsai"]
+categories = ["other"]
+language = "C"
+homepage = "https://gitlab.com/jallbrit/cbonsai"
+
+[description]
+en = "Grow a bonsai tree"
+fr = "Fait pousser un bonsaï"
+
+[packages]
+apt = ["cbonsai"]
+brew = ["cbonsai"]
+pacman = ["cbonsai", "cbonsai-git"]

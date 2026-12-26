@@ -1,0 +1,18 @@
+id = "fx"
+name = "fx"
+interface = "hybrid"
+commands = ["fx"]
+needs_arguments = true
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/antonmedv/fx"
+
+[description]
+en = "JSON viewer and processor"
+fr = "Visualiseur et outil de traitement JSON"
+
+[packages]
+brew = ["fx"]
+go = ["github.com/antonmedv/fx"]
+npm = ["fx"]
+pacman = ["fx"]

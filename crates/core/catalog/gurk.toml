@@ -1,0 +1,15 @@
+id = "gurk"
+name = "gurk"
+interface = "tui"
+commands = ["gurk"]
+categories = ["communication"]
+language = "Rust"
+homepage = "https://github.com/boxdot/gurk-rs"
+
+[description]
+en = "Unofficial client for Signal"
+fr = "Client non officiel pour Signal"
+
+[packages]
+brew = ["gurk"]
+pacman = ["gurk"]

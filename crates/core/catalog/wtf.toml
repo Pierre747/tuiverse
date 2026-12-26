@@ -1,0 +1,15 @@
+id = "wtf"
+name = "WTF"
+interface = "tui"
+commands = ["wtfutil", "wtf"]
+categories = ["productivity"]
+language = "Go"
+homepage = "https://github.com/wtfutil/wtf"
+
+[description]
+en = "Personal dashboard made of modules"
+fr = "Tableau de bord personnel fait de modules"
+
+[packages]
+brew = ["wtfutil"]
+go = ["github.com/wtfutil/wtf"]

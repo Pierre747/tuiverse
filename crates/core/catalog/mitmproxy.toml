@@ -1,0 +1,18 @@
+id = "mitmproxy"
+name = "mitmproxy"
+interface = "tui"
+commands = ["mitmproxy"]
+categories = ["network", "development"]
+language = "Python"
+homepage = "https://www.mitmproxy.org"
+repository = "https://github.com/mitmproxy/mitmproxy"
+
+[description]
+en = "Inspect and change HTTP traffic through a proxy"
+fr = "Inspection et modification du trafic HTTP par un proxy"
+
+[packages]
+apt = ["mitmproxy"]
+pacman = ["mitmproxy"]
+pipx = ["mitmproxy"]
+uv = ["mitmproxy"]

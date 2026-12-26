@@ -1,0 +1,15 @@
+id = "bluetuith"
+name = "bluetuith"
+interface = "tui"
+commands = ["bluetuith"]
+categories = ["network", "utilities"]
+language = "Go"
+homepage = "https://github.com/bluetuith-org/bluetuith"
+
+[description]
+en = "Bluetooth manager"
+fr = "Gestionnaire Bluetooth"
+
+[packages]
+brew = ["bluetuith"]
+pacman = ["bluetuith"]

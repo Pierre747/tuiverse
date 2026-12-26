@@ -1,0 +1,16 @@
+id = "tdf"
+name = "tdf"
+interface = "tui"
+commands = ["tdf"]
+needs_arguments = true
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/itsjunetime/tdf"
+
+[description]
+en = "PDF viewer"
+fr = "Lecteur de PDF"
+
+[packages]
+brew = ["tdf"]
+pacman = ["tdf"]

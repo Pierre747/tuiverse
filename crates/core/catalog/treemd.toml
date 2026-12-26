@@ -1,0 +1,16 @@
+id = "treemd"
+name = "treemd"
+interface = "hybrid"
+commands = ["treemd"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/Epistates/treemd"
+
+[description]
+en = "Markdown reader organized by headings"
+fr = "Lecteur de Markdown organisé par titres"
+
+[packages]
+brew = ["treemd"]
+cargo = ["treemd"]
+pacman = ["treemd"]

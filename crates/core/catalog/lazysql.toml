@@ -1,0 +1,16 @@
+id = "lazysql"
+name = "lazysql"
+interface = "tui"
+commands = ["lazysql"]
+categories = ["databases"]
+language = "Go"
+homepage = "https://github.com/jorgerojas26/lazysql"
+
+[description]
+en = "Client for MySQL, PostgreSQL, SQLite and more"
+fr = "Client MySQL, PostgreSQL, SQLite et autres"
+
+[packages]
+brew = ["lazysql"]
+go = ["github.com/jorgerojas26/lazysql"]
+pacman = ["lazysql", "lazysql-bin"]

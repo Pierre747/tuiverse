@@ -1,0 +1,18 @@
+id = "presenterm"
+name = "presenterm"
+interface = "tui"
+commands = ["presenterm"]
+needs_arguments = true
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/mfontanini/presenterm"
+
+[description]
+en = "Slideshows written in Markdown"
+fr = "Diaporamas écrits en Markdown"
+
+[packages]
+apt = ["presenterm"]
+brew = ["presenterm"]
+cargo = ["presenterm"]
+pacman = ["presenterm"]

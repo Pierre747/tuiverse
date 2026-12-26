@@ -1,0 +1,16 @@
+id = "netscanner"
+name = "netscanner"
+interface = "hybrid"
+commands = ["netscanner"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/Chleba/netscanner"
+
+[description]
+en = "Discover the devices and ports of a network"
+fr = "Découverte des appareils et des ports d'un réseau"
+
+[packages]
+brew = ["netscanner"]
+cargo = ["netscanner"]
+pacman = ["netscanner"]

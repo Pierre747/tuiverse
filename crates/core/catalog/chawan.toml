@@ -1,0 +1,15 @@
+id = "chawan"
+name = "Chawan"
+interface = "hybrid"
+commands = ["cha"]
+needs_arguments = true
+categories = ["web-browsing"]
+language = "Nim"
+homepage = "https://chawan.net"
+
+[description]
+en = "Web browser with CSS and images"
+fr = "Navigateur web avec CSS et images"
+
+[packages]
+pacman = ["chawan"]
