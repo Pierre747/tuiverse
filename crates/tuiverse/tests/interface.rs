@@ -55,11 +55,26 @@ impl Sandbox {
         c.args(args).env_clear().envs(self.env()).output().unwrap()
     }
 
+    /// Copies a program. A file this process has open for writing could be
+    /// inherited by what another test starts, and Linux would refuse to run it
+    /// ("Text file busy"): `cp` has it open instead.
+    fn copy(&self, from: &Path, to: &Path) {
+        let done = Command::new("cp").arg("-p").args([from, to]).status();
+        assert!(done.unwrap().success());
+    }
+
+    fn script(&self, path: &Path, body: &str) {
+        let draft = path.with_extension("draft");
+        fs::write(&draft, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&draft, fs::Permissions::from_mode(0o755)).unwrap();
+        self.copy(&draft, path);
+        fs::remove_file(draft).unwrap();
+    }
+
     /// Adds a script, declared as a terminal application.
     fn program(&self, name: &str, body: &str) {
         let path = self.path("bin").join(name);
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        self.script(&path, body);
         let out = self.cli(&["add", path.to_str().unwrap()]);
         assert!(out.status.success(), "{out:?}");
     }
@@ -486,11 +501,10 @@ fn closing_the_window_ends_it() {
 fn opened_from_a_file_manager() {
     let s = Sandbox::new();
     let file = s.path("downloaded");
-    fs::copy(BIN, &file).unwrap();
+    s.copy(Path::new(BIN), &file);
     // It stands for a terminal, and says what it was asked to run.
     let fake = s.path("bin/konsole");
-    fs::write(&fake, "#!/bin/sh\necho \"$@\" >\"$OUT\"\n").unwrap();
-    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    s.script(&fake, "echo \"$@\" >\"$OUT\"");
     let start = |display: &str| {
         let mut c = Command::new(&file);
         c.env_clear().envs(s.env()).env("DISPLAY", display);
