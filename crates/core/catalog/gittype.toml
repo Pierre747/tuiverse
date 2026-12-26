@@ -1,0 +1,16 @@
+id = "gittype"
+name = "GitType"
+interface = "hybrid"
+commands = ["gittype"]
+categories = ["games"]
+language = "Rust"
+homepage = "https://github.com/unhappychoice/gittype"
+
+[description]
+en = "Typing game with your own source code"
+fr = "Jeu de frappe au clavier avec votre propre code"
+
+[packages]
+brew = ["gittype"]
+cargo = ["gittype"]
+pacman = ["gittype-bin", "gittype"]

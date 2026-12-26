@@ -1,0 +1,17 @@
+id = "hwatch"
+name = "hwatch"
+interface = "hybrid"
+commands = ["hwatch"]
+needs_arguments = true
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/blacknon/hwatch"
+
+[description]
+en = "Repeat a command and keep the history of its output"
+fr = "Répétition d'une commande avec l'historique des résultats"
+
+[packages]
+brew = ["hwatch"]
+cargo = ["hwatch"]
+pacman = ["hwatch-bin", "hwatch"]

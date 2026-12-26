@@ -1,0 +1,15 @@
+id = "flow-control"
+name = "Flow Control"
+interface = "tui"
+commands = ["flow"]
+categories = ["text-editors"]
+language = "Zig"
+homepage = "https://github.com/neurocyte/flow"
+
+[description]
+en = "Code editor with mouse and multiple cursors"
+fr = "Éditeur de code avec souris et curseurs multiples"
+
+[packages]
+brew = ["flow-control"]
+pacman = ["flow-control-bin", "flow-control"]

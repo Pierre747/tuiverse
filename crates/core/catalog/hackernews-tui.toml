@@ -1,0 +1,15 @@
+id = "hackernews-tui"
+name = "hackernews-TUI"
+interface = "tui"
+commands = ["hackernews_tui"]
+categories = ["internet"]
+language = "Rust"
+homepage = "https://github.com/aome510/hackernews-TUI"
+
+[description]
+en = "Hacker News reader"
+fr = "Lecteur de Hacker News"
+
+[packages]
+cargo = ["hackernews_tui"]
+pacman = ["hackernews_tui"]

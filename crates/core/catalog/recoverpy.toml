@@ -1,0 +1,17 @@
+id = "recoverpy"
+name = "RecoverPy"
+interface = "tui"
+commands = ["recoverpy"]
+categories = ["utilities"]
+language = "Python"
+homepage = "https://github.com/PabloLec/RecoverPy"
+
+[description]
+en = "Find the content of deleted or overwritten files"
+fr = "Recherche du contenu de fichiers effacés ou écrasés"
+
+[packages]
+brew = ["recoverpy"]
+pacman = ["python-recoverpy"]
+pipx = ["recoverpy"]
+uv = ["recoverpy"]

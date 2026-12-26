@@ -1,0 +1,16 @@
+id = "dtop"
+name = "dtop"
+interface = "tui"
+commands = ["dtop"]
+categories = ["development", "system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/amir20/dtop"
+
+[description]
+en = "Watch Docker containers on several machines"
+fr = "Suivi des conteneurs Docker sur plusieurs machines"
+
+[packages]
+brew = ["dtop"]
+cargo = ["dtop"]
+pacman = ["dtop-bin"]

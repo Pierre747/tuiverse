@@ -1,0 +1,16 @@
+id = "process-compose"
+name = "Process Compose"
+interface = "hybrid"
+commands = ["process-compose"]
+needs_arguments = true
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/F1bonacc1/process-compose"
+
+[description]
+en = "Run and watch a group of programs described in a file"
+fr = "Lancement et suivi d'un groupe de programmes décrits dans un fichier"
+
+[packages]
+go = ["github.com/f1bonacc1/process-compose"]
+pacman = ["process-compose"]

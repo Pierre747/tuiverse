@@ -1,0 +1,18 @@
+id = "jqp"
+name = "jqp"
+interface = "tui"
+commands = ["jqp"]
+needs_arguments = true
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/noahgorstein/jqp"
+
+[description]
+en = "Try jq filters on a JSON file"
+fr = "Essai de filtres jq sur un fichier JSON"
+
+[packages]
+apt = ["jqp"]
+brew = ["jqp"]
+go = ["github.com/noahgorstein/jqp"]
+pacman = ["jqp", "jqp-bin"]

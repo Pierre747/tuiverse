@@ -1,0 +1,14 @@
+id = "csol"
+name = "csol"
+interface = "tui"
+commands = ["csol"]
+categories = ["games"]
+language = "C"
+homepage = "https://github.com/nielssp/csol"
+
+[description]
+en = "Solitaire card games, like Klondike and FreeCell"
+fr = "Jeux de solitaire, comme Klondike et FreeCell"
+
+[packages]
+pacman = ["csol"]

@@ -1,0 +1,15 @@
+id = "matcha"
+name = "Matcha"
+interface = "hybrid"
+commands = ["matcha"]
+categories = ["communication"]
+language = "Go"
+homepage = "https://github.com/floatpane/matcha"
+
+[description]
+en = "Email client"
+fr = "Client de messagerie"
+
+[packages]
+go = ["github.com/floatpane/matcha"]
+pacman = ["matcha-client-bin"]

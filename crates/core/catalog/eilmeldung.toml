@@ -1,0 +1,15 @@
+id = "eilmeldung"
+name = "eilmeldung"
+interface = "hybrid"
+commands = ["eilmeldung"]
+categories = ["internet"]
+language = "Rust"
+homepage = "https://github.com/christo-auer/eilmeldung"
+
+[description]
+en = "RSS reader for local feeds and online accounts"
+fr = "Lecteur RSS pour flux locaux et comptes en ligne"
+
+[packages]
+cargo = ["eilmeldung"]
+pacman = ["eilmeldung", "eilmeldung-bin"]

@@ -1,0 +1,16 @@
+id = "elio"
+name = "elio"
+interface = "tui"
+commands = ["elio"]
+categories = ["file-managers"]
+language = "Rust"
+homepage = "https://github.com/elio-fm/elio"
+
+[description]
+en = "File manager with previews"
+fr = "Gestionnaire de fichiers avec aperçus"
+
+[packages]
+brew = ["elio"]
+cargo = ["elio"]
+pacman = ["elio-bin"]

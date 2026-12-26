@@ -1,0 +1,15 @@
+id = "regex-tui"
+name = "regex-tui"
+interface = "tui"
+commands = ["regex-tui"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/vitor-mariano/regex-tui"
+
+[description]
+en = "Try regular expressions and see what matches"
+fr = "Essai d'expressions régulières avec résultats visibles"
+
+[packages]
+go = ["github.com/vitor-mariano/regex-tui"]
+pacman = ["regex-tui"]

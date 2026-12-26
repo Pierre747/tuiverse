@@ -1,0 +1,16 @@
+id = "bookokrat"
+name = "Bookokrat"
+interface = "tui"
+commands = ["bookokrat"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/bugzmanov/bookokrat"
+
+[description]
+en = "EPUB and PDF reader with notes and bookmarks"
+fr = "Lecteur d'EPUB et de PDF avec notes et marque-pages"
+
+[packages]
+brew = ["bookokrat"]
+cargo = ["bookokrat"]
+pacman = ["bookokrat-bin"]

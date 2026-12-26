@@ -1,0 +1,14 @@
+id = "numr"
+name = "numr"
+interface = "hybrid"
+commands = ["numr"]
+categories = ["utilities", "productivity"]
+language = "Rust"
+homepage = "https://github.com/nasedkinpv/numr"
+
+[description]
+en = "Calculator that understands text, units and currencies"
+fr = "Calculatrice qui comprend le texte, les unités et les devises"
+
+[packages]
+pacman = ["numr", "numr-bin"]

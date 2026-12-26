@@ -1,0 +1,14 @@
+id = "radiogogo"
+name = "RadioGoGo"
+interface = "tui"
+commands = ["radiogogo"]
+categories = ["audio"]
+language = "Go"
+homepage = "https://github.com/matteo-pacini/RadioGoGo"
+
+[description]
+en = "Find and play radios from around the world"
+fr = "Recherche et écoute de radios du monde entier"
+
+[packages]
+pacman = ["radiogogo", "radiogogo-bin"]

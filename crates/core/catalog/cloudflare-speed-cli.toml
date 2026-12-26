@@ -1,0 +1,16 @@
+id = "cloudflare-speed-cli"
+name = "cloudflare-speed-cli"
+interface = "hybrid"
+commands = ["cloudflare-speed-cli"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/kavehtehrani/cloudflare-speed-cli"
+
+[description]
+en = "Internet speed test through Cloudflare"
+fr = "Test de débit Internet par Cloudflare"
+
+[packages]
+brew = ["cloudflare-speed-cli"]
+cargo = ["cloudflare-speed-cli"]
+pacman = ["cloudflare-speed-cli"]

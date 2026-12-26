@@ -1,0 +1,15 @@
+id = "tuios"
+name = "TUIOS"
+interface = "hybrid"
+commands = ["tuios"]
+categories = ["utilities"]
+language = "Go"
+homepage = "https://github.com/Gaurav-Gosain/tuios"
+
+[description]
+en = "Window manager inside the terminal"
+fr = "Gestionnaire de fenêtres dans le terminal"
+
+[packages]
+brew = ["tuios"]
+pacman = ["tuios-bin"]

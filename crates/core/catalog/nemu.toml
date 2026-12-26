@@ -1,0 +1,15 @@
+id = "nemu"
+name = "nEMU"
+interface = "hybrid"
+commands = ["nemu"]
+categories = ["utilities", "system-monitoring"]
+language = "C"
+homepage = "https://github.com/nemuTUI/nemu"
+
+[description]
+en = "Manage QEMU virtual machines"
+fr = "Gestion des machines virtuelles QEMU"
+
+[packages]
+brew = ["nemu"]
+pacman = ["nemu"]

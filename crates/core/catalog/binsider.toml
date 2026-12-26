@@ -1,0 +1,17 @@
+id = "binsider"
+name = "Binsider"
+interface = "tui"
+commands = ["binsider"]
+needs_arguments = true
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/orhun/binsider"
+
+[description]
+en = "Inspect Linux executables and libraries"
+fr = "Inspection d'exécutables et de bibliothèques Linux"
+
+[packages]
+brew = ["binsider"]
+cargo = ["binsider"]
+pacman = ["binsider"]

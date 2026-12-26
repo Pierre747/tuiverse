@@ -1,0 +1,14 @@
+id = "tufw"
+name = "tufw"
+interface = "tui"
+commands = ["tufw"]
+categories = ["network", "security"]
+language = "Go"
+homepage = "https://github.com/peltho/tufw"
+
+[description]
+en = "Manage the rules of the ufw firewall"
+fr = "Gestion des règles du pare-feu ufw"
+
+[packages]
+pacman = ["tufw", "tufw-bin"]

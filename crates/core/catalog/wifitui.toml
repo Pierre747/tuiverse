@@ -1,0 +1,16 @@
+id = "wifitui"
+name = "wifitui"
+interface = "hybrid"
+commands = ["wifitui"]
+categories = ["network"]
+language = "Go"
+homepage = "https://github.com/shazow/wifitui"
+
+[description]
+en = "Wi-Fi manager"
+fr = "Gestionnaire Wi-Fi"
+
+[packages]
+brew = ["wifitui"]
+go = ["github.com/shazow/wifitui"]
+pacman = ["wifitui", "wifitui-bin"]

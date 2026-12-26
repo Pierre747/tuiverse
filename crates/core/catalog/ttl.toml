@@ -1,0 +1,16 @@
+id = "ttl"
+name = "ttl"
+interface = "hybrid"
+commands = ["ttl"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/lance0/ttl"
+
+[description]
+en = "Live traceroute with statistics for every hop"
+fr = "Traceroute en direct avec statistiques à chaque étape"
+
+[packages]
+brew = ["ttl"]
+cargo = ["ttl"]
+pacman = ["ttl", "ttl-bin"]

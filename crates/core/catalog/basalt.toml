@@ -1,0 +1,14 @@
+id = "basalt"
+name = "Basalt"
+interface = "tui"
+commands = ["basalt"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/erikjuhani/basalt"
+
+[description]
+en = "Browse and edit Obsidian notes"
+fr = "Consultation et édition des notes Obsidian"
+
+[packages]
+pacman = ["basalt", "basalt-bin"]

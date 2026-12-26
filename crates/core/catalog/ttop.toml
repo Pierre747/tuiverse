@@ -1,0 +1,14 @@
+id = "ttop"
+name = "ttop"
+interface = "hybrid"
+commands = ["ttop"]
+categories = ["system-monitoring"]
+language = "Nim"
+homepage = "https://github.com/inv2004/ttop"
+
+[description]
+en = "System monitor that keeps a history"
+fr = "Moniteur système qui garde un historique"
+
+[packages]
+pacman = ["ttop", "ttop-bin"]

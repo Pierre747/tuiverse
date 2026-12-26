@@ -1,0 +1,15 @@
+id = "moon-buggy"
+name = "Moon-Buggy"
+interface = "tui"
+commands = ["moon-buggy"]
+categories = ["games"]
+language = "C"
+homepage = "https://github.com/seehuhn/moon-buggy"
+
+[description]
+en = "Drive a car across the moon and jump over craters"
+fr = "Conduite d'une voiture sur la lune, en sautant les cratères"
+
+[packages]
+apt = ["moon-buggy"]
+brew = ["moon-buggy"]

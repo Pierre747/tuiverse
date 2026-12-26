@@ -1,0 +1,17 @@
+id = "redu"
+name = "redu"
+interface = "tui"
+commands = ["redu"]
+needs_arguments = true
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/drdo/redu"
+
+[description]
+en = "See what takes space in a restic backup"
+fr = "Voir ce qui prend de la place dans une sauvegarde restic"
+
+[packages]
+brew = ["redu"]
+cargo = ["redu"]
+pacman = ["redu", "redu-bin"]

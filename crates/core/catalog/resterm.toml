@@ -1,0 +1,15 @@
+id = "resterm"
+name = "Resterm"
+interface = "tui"
+commands = ["resterm"]
+categories = ["development"]
+language = "Go"
+homepage = "https://github.com/unkn0wn-root/resterm"
+
+[description]
+en = "API client for HTTP, GraphQL, gRPC and WebSocket"
+fr = "Client d'API pour HTTP, GraphQL, gRPC et WebSocket"
+
+[packages]
+brew = ["resterm"]
+pacman = ["resterm-bin"]

@@ -1,0 +1,16 @@
+id = "dblab"
+name = "dblab"
+interface = "tui"
+commands = ["dblab"]
+categories = ["databases"]
+language = "Go"
+homepage = "https://github.com/danvergara/dblab"
+
+[description]
+en = "Client for PostgreSQL, MySQL, SQLite and more"
+fr = "Client PostgreSQL, MySQL, SQLite et autres"
+
+[packages]
+brew = ["dblab"]
+go = ["github.com/danvergara/dblab"]
+pacman = ["dblab", "dblab-bin"]

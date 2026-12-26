@@ -1,0 +1,14 @@
+id = "sssnake"
+name = "sssnake"
+interface = "tui"
+commands = ["sssnake"]
+categories = ["games"]
+language = "C"
+homepage = "https://github.com/AngelJumbo/sssnake"
+
+[description]
+en = "Snake game that can also play by itself"
+fr = "Jeu de serpent qui sait aussi jouer tout seul"
+
+[packages]
+pacman = ["sssnake"]
