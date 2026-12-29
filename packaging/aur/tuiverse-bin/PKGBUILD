@@ -16,8 +16,8 @@ optdepends=('pacman-contrib: check for updates of the repositories'
             'git: latest version published by a project')
 source_x86_64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-x86_64-linux.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/tuiverse-$pkgver-aarch64-linux.tar.gz")
-sha256sums_x86_64=('dd5a8faa44903de40686ff47433fa49ec9852b9cb37191cf3238f88bcaa76ba2')
-sha256sums_aarch64=('d931a213e2ceb3c98246db2f869d9900a57bb56b3bed62b5c1408c6336b08e12')
+sha256sums_x86_64=('ee0bbd159ac228c62719930baae1b19a99444d2f6d13220e02e2fd446f0c0765')
+sha256sums_aarch64=('677bff249cfdc4d76b14e5364011cc9baceda43deb4c68900059ee81afc3edf2')
 
 package() {
   cd "tuiverse-$pkgver-$CARCH-linux"
