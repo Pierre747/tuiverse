@@ -26,6 +26,8 @@ Find, open, install, update and uninstall the terminal apps of your Linux machin
 
 On ARM (Raspberry Pi 4 or 5 with a 64-bit system…), take the `aarch64` files on the [release page](https://github.com/Pierre747/tuiverse/releases/latest). More ways: [install guide](docs/guide/en.md#install).
 
+Later, TUIverse updates itself: press `v` in the tab `Updates`. [How it works](docs/guide/en.md#updating-tuiverse).
+
 ## Use
 
 Run `tuiverse`. Everything you can do is on screen; these keys are enough:

@@ -26,6 +26,8 @@ Encuentra, abre, instala, actualiza y desinstala las aplicaciones de terminal de
 
 En ARM (Raspberry Pi 4 o 5 con un sistema de 64 bits…), usa los archivos `aarch64` de la [página de la versión](https://github.com/Pierre747/tuiverse/releases/latest). Otras formas: [guía de instalación](docs/guide/es.md#instalar).
 
+Después, TUIverse se actualiza solo cuando se lo pides: pulsa `v` en la pestaña `Updates`. [Cómo funciona](docs/guide/es.md#actualizar-tuiverse).
+
 ## Usar
 
 Ejecuta `tuiverse`. Todo lo que puedes hacer está en pantalla; bastan estas teclas:

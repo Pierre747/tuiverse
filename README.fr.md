@@ -26,6 +26,8 @@ Trouvez, ouvrez, installez, mettez à jour et désinstallez les applications ter
 
 Sur ARM (Raspberry Pi 4 ou 5 avec un système 64 bits…), prenez les fichiers `aarch64` sur la [page de la version](https://github.com/Pierre747/tuiverse/releases/latest). Autres moyens : [guide d'installation](docs/guide/fr.md#installer).
 
+Ensuite, TUIverse se met à jour lui-même : appuyez sur `v` dans l'onglet `Updates`. [Comment ça marche](docs/guide/fr.md#mettre-à-jour-tuiverse).
+
 ## Utiliser
 
 Lancez `tuiverse`. Tout ce que vous pouvez faire est affiché ; ces touches suffisent :
