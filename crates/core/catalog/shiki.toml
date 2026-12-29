@@ -1,0 +1,15 @@
+id = "shiki"
+name = "shiki"
+interface = "hybrid"
+commands = ["shiki"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/sazardev/shiki"
+
+[description]
+en = "Notes in Markdown, with a git repository for each notebook"
+fr = "Notes en Markdown, avec un dépôt git par carnet"
+
+[packages]
+cargo = ["shiki-cli"]
+pacman = ["shiki", "shiki-bin"]

@@ -1,0 +1,14 @@
+id = "diurnal"
+name = "Diurnal"
+interface = "tui"
+commands = ["diurnal"]
+categories = ["internet"]
+language = "Rust"
+homepage = "https://github.com/AlexAvilov/diurnal"
+
+[description]
+en = "RSS reader with pictures"
+fr = "Lecteur RSS avec images"
+
+[packages]
+pacman = ["diurnal-bin"]

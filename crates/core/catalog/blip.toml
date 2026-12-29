@@ -1,0 +1,15 @@
+id = "blip"
+name = "Blip"
+interface = "hybrid"
+commands = ["blip"]
+categories = ["network"]
+language = "Rust"
+homepage = "https://github.com/picogeeks/blip"
+
+[description]
+en = "Internet speed test"
+fr = "Test de débit Internet"
+
+[packages]
+cargo = ["blip-speedtest"]
+pacman = ["blip-bin"]

@@ -1,0 +1,14 @@
+id = "cfait"
+name = "Cfait"
+interface = "hybrid"
+commands = ["cfait"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/trougnouf/cfait"
+
+[description]
+en = "Task manager that works offline and syncs with CalDAV"
+fr = "Gestionnaire de tâches hors ligne, synchronisé par CalDAV"
+
+[packages]
+pacman = ["cfait"]

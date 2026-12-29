@@ -1,0 +1,14 @@
+id = "keyward"
+name = "keyward"
+interface = "tui"
+commands = ["keyward"]
+categories = ["security", "network"]
+language = "Go"
+homepage = "https://github.com/gateway-of-last-resort/keyward"
+
+[description]
+en = "Manage SSH keys and check their security"
+fr = "Gestion des clés SSH et contrôle de leur sécurité"
+
+[packages]
+pacman = ["keyward-bin"]

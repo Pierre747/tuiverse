@@ -1,0 +1,14 @@
+id = "ttymap"
+name = "ttymap"
+interface = "tui"
+commands = ["ttymap"]
+categories = ["other"]
+language = "Rust"
+homepage = "https://github.com/Kohei-Wada/ttymap"
+
+[description]
+en = "Map of the world to move, tilt and script"
+fr = "Carte du monde à déplacer, incliner et programmer"
+
+[packages]
+pacman = ["ttymap", "ttymap-bin"]

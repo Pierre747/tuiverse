@@ -1,0 +1,15 @@
+id = "rigtop"
+name = "rigtop"
+interface = "tui"
+commands = ["rigtop"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/akivajp/rigtop"
+
+[description]
+en = "System monitor for one or many machines, over SSH"
+fr = "Moniteur système pour une ou plusieurs machines, par SSH"
+
+[packages]
+cargo = ["rigtop"]
+pacman = ["rigtop-bin"]

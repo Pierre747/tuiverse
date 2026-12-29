@@ -1,0 +1,15 @@
+id = "mddog"
+name = "mddog"
+interface = "tui"
+commands = ["mdd"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/qu8n/mddog"
+
+[description]
+en = "Markdown reader with images, diagrams and math"
+fr = "Lecteur de Markdown avec images, schémas et formules"
+
+[packages]
+brew = ["mddog"]
+pacman = ["mddog", "mddog-bin"]

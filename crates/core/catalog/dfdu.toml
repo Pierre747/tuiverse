@@ -1,0 +1,15 @@
+id = "dfdu"
+name = "dfdu"
+interface = "hybrid"
+commands = ["dfdu"]
+categories = ["utilities"]
+language = "Rust"
+homepage = "https://github.com/jordond/dfdu"
+
+[description]
+en = "Disk usage browser with a treemap"
+fr = "Explorateur de l'espace disque avec carte proportionnelle"
+
+[packages]
+cargo = ["dfdu"]
+pacman = ["dfdu", "dfdu-bin"]

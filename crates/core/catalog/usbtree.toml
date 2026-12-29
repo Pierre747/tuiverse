@@ -1,0 +1,15 @@
+id = "usbtree"
+name = "usbtree"
+interface = "hybrid"
+commands = ["usbtree"]
+categories = ["system-monitoring"]
+language = "Rust"
+homepage = "https://github.com/gnomeria/usbtree"
+
+[description]
+en = "Live tree of USB devices"
+fr = "Arbre des appareils USB en direct"
+
+[packages]
+brew = ["usbtree"]
+pacman = ["usbtree", "usbtree-bin"]

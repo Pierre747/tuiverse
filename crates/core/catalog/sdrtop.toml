@@ -1,0 +1,15 @@
+id = "sdrtop"
+name = "sdrtop"
+interface = "tui"
+commands = ["sdrtop"]
+categories = ["radio-sdr"]
+language = "Rust"
+homepage = "https://github.com/musithang/sdrtop"
+
+[description]
+en = "Spectrum, waterfall and measurements for SDR receivers"
+fr = "Spectre, cascade et mesures pour récepteurs SDR"
+
+[packages]
+cargo = ["sdrtop"]
+pacman = ["sdrtop", "sdrtop-bin"]

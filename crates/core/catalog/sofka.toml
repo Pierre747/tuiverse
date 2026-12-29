@@ -1,0 +1,16 @@
+id = "sofka"
+name = "Sofka"
+interface = "tui"
+commands = ["sofka"]
+categories = ["development"]
+language = "Rust"
+homepage = "https://github.com/nklmilojevic/sofka"
+
+[description]
+en = "Manage Kubernetes clusters"
+fr = "Gestion de clusters Kubernetes"
+
+[packages]
+brew = ["sofka"]
+cargo = ["sofka"]
+pacman = ["sofka"]

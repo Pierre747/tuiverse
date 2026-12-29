@@ -1,0 +1,14 @@
+id = "gdirect"
+name = "gdirect"
+interface = "hybrid"
+commands = ["gdirect"]
+categories = ["internet", "file-managers"]
+language = "Rust"
+homepage = "https://github.com/mizorewww/gdirect"
+
+[description]
+en = "Browse Google Drive, with downloads that resume"
+fr = "Navigation dans Google Drive, avec reprise des téléchargements"
+
+[packages]
+pacman = ["gdirect-bin"]

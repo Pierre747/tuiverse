@@ -1,0 +1,15 @@
+id = "hostkeep"
+name = "hostkeep"
+interface = "hybrid"
+commands = ["hostkeep"]
+categories = ["network", "utilities"]
+language = "Rust"
+homepage = "https://github.com/volodymyr-malishevskyi/hostkeep"
+
+[description]
+en = "Editor for /etc/hosts, with groups"
+fr = "Éditeur de /etc/hosts, avec des groupes"
+
+[packages]
+cargo = ["hostkeep"]
+pacman = ["hostkeep-bin"]

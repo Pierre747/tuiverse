@@ -1,0 +1,16 @@
+id = "runyte"
+name = "Runyte"
+interface = "tui"
+commands = ["runyte"]
+categories = ["text-editors"]
+language = "Rust"
+homepage = "https://github.com/runyte/runyte"
+
+[description]
+en = "Modal text editor with panes for files and terminals"
+fr = "Éditeur de texte modal avec panneaux de fichiers et terminaux"
+
+[packages]
+brew = ["runyte"]
+cargo = ["runyte"]
+pacman = ["runyte", "runyte-bin"]

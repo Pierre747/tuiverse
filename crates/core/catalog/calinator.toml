@@ -1,0 +1,14 @@
+id = "calinator"
+name = "calinator"
+interface = "hybrid"
+commands = ["calinator"]
+categories = ["productivity"]
+language = "Rust"
+homepage = "https://github.com/smanookian/calinator"
+
+[description]
+en = "Calendar that syncs with Google, Outlook, iCloud and CalDAV"
+fr = "Calendrier synchronisé avec Google, Outlook, iCloud et CalDAV"
+
+[packages]
+pacman = ["calinator-bin"]
