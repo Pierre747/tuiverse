@@ -40,6 +40,13 @@ pub fn is_from_zypper(file: &Path) -> bool {
     text(out, false).is_ok_and(|name| name == "tuiverse")
 }
 
+/// Whether the command of [`installer`] did install. zypper also gives a code to
+/// advice: 102 and 103 to restart something, 106 for a repository left aside.
+pub fn installed(command: &[String], code: Option<i32>) -> bool {
+    let zypper = command.iter().any(|w| w.ends_with("/zypper"));
+    code == Some(0) || zypper && matches!(code, Some(102 | 103 | 106))
+}
+
 /// Of a file, in lowercase hexadecimal.
 pub fn sha256(file: &Path) -> Result<String, String> {
     let program = system_program("sha256sum").ok_or("sha256sum: not found")?;
@@ -73,6 +80,15 @@ mod tests {
         for (manager, package) in [("pacman", "tuiverse"), ("cargo", "tuiverse"), ("apt", "x")] {
             assert!(installer(manager, package).is_none());
         }
+    }
+
+    #[test]
+    fn advice_of_zypper_is_not_a_failure() {
+        let command = |p: &str| vec!["/usr/bin/sudo".to_owned(), p.to_owned()];
+        let (zypper, dnf) = (command("/usr/bin/zypper"), command("/usr/bin/dnf"));
+        assert!(installed(&zypper, Some(106)) && installed(&dnf, Some(0)));
+        assert!(!installed(&zypper, Some(4)) && !installed(&zypper, None));
+        assert!(!installed(&dnf, Some(106)));
     }
 
     #[test]

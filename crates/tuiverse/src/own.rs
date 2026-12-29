@@ -134,7 +134,7 @@ impl Own {
         }
         if let Some(command) = self.full_command() {
             let done = engine.start(&command).map_err(|e| e.to_string())?;
-            return match done.status.success() {
+            return match own::installed(&command, done.status.code()) {
                 true => Ok(()),
                 false => Err(done.status.to_string()),
             };
