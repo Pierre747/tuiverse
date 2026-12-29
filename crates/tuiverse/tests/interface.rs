@@ -525,10 +525,40 @@ fn opened_from_a_file_manager() {
     let copy = s.path(".local/bin/tuiverse");
     let text = fs::read_to_string(&entry).unwrap();
     assert!(text.contains(&format!("Exec=\"{}\"", copy.display())));
+    // By its full path: a desktop that is running finds no other.
+    let icon = s.path("data/icons/hicolor/256x256/apps/tuiverse.png");
+    assert!(text.contains(&format!("\nIcon={}\n", icon.display())));
+    assert!(fs::read(&icon).unwrap().starts_with(b"\x89PNG"));
     assert_eq!(fs::read(&copy).unwrap(), fs::read(&file).unwrap());
     assert_ne!(fs::metadata(&copy).unwrap().permissions().mode() & 0o111, 0);
     let out = s.cli(&["menu", "--remove"]);
     assert!(out.status.success() && !entry.exists() && !copy.exists());
+    assert!(!icon.exists());
+}
+
+/// Installed by `cargo install`, or put there by hand: nothing to copy, but the
+/// menu still needs its entry and its icon.
+#[test]
+fn a_program_of_the_path_joins_the_menu() {
+    let s = Sandbox::new();
+    let file = s.path("bin/tuiverse");
+    s.copy(Path::new(BIN), &file);
+    let command = ["/usr/bin/env", "DISPLAY=:0", file.to_str().unwrap()];
+    let mut w = s.start(&command);
+    w.see("applications menu?");
+    assert!(!w.text().contains("copies the program"));
+    w.send("\r");
+    w.see("is now in your");
+    let entry = s.path("data/applications/tuiverse.desktop");
+    let text = fs::read_to_string(&entry).unwrap();
+    assert!(text.contains(&format!("Exec=\"{}\"", file.display())));
+    assert!(
+        s.path("data/icons/hicolor/256x256/apps/tuiverse.png")
+            .exists()
+    );
+    assert!(!s.path(".local/bin/tuiverse").exists());
+    let out = s.cli(&["menu", "--remove"]);
+    assert!(out.status.success() && !entry.exists() && file.exists());
 }
 
 /// Whatever package manager the host has, the interface stays usable.

@@ -1086,12 +1086,14 @@ fn draw_popup(f: &mut Frame, s: &mut State, th: &Theme) {
             w.menu(f, t(Text::ViewTitle), labels, *now);
         }
         Popup::Launch(form) => draw_form(f, w, form),
-        Popup::Menu(old) => {
+        Popup::Menu { copies, replaces } => {
             let room = (w.width as usize).saturating_sub(4);
             let mut lines = wrap(t(Text::MenuExplained), room);
-            if *old {
-                lines.push(String::new());
-                lines.extend(wrap(t(Text::MenuReplaces), room));
+            for (shown, text) in [(copies, Text::MenuCopies), (replaces, Text::MenuReplaces)] {
+                if *shown {
+                    lines.push(String::new());
+                    lines.extend(wrap(t(text), room));
+                }
             }
             lines.push(String::new());
             let lines = lines.into_iter().map(Line::raw).collect();

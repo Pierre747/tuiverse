@@ -102,7 +102,10 @@ pub fn run(engine: Engine) -> Result<()> {
         state.set_apps(apps, &engine);
     }
     if let Some(menu) = Menu::new(&engine.dirs).filter(|m| m.is_useful(&engine.dirs)) {
-        state.popup = Some(state::Popup::Menu(menu.program.exists()));
+        state.popup = Some(state::Popup::Menu {
+            copies: menu.copies(),
+            replaces: menu.copies() && menu.program.exists(),
+        });
     } else if engine.catalog_updates().is_none() {
         state.popup = Some(state::Popup::Catalog);
     }

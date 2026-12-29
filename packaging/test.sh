@@ -21,6 +21,7 @@ files | grep -x /usr/bin/tuiverse
 files | grep THIRD-PARTY.md
 files | grep -x /usr/share/applications/tuiverse.desktop
 files | grep -x /usr/share/icons/hicolor/scalable/apps/tuiverse.svg
+files | grep -x /usr/share/icons/hicolor/256x256/apps/tuiverse.png
 tuiverse --version
 tuiverse doctor
 # It leaves itself out of its list: ask a copy where the package comes from.

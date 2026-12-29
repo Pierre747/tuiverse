@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- **The icon shows at once, however TUIverse was installed.** Added to the menu from the AppImage or the archive, it could stay without its icon on KDE until the next session.
+- **The menu is offered everywhere it is missing**, also when the program is already in its place: after `cargo install`, or put in `~/.local/bin` by hand. Nothing is copied then.
+- The packages also bring the icon as a PNG, for the desktops that do not read SVG.
+
 ## 1.1.0
 
 - **The catalog updates itself.** New apps arrive without a new version of TUIverse. It asks first, once: then one small download a day from GitHub, the same file for everyone. Nothing about you or your apps is sent. `r` in the catalog, or `tuiverse catalog --refresh`, does it at once.

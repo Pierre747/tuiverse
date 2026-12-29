@@ -194,7 +194,11 @@ pub enum Popup {
     /// Label and value.
     Dashboard(Vec<(String, String)>),
     /// Offers an entry in the menu of the desktop; whether it replaces one.
-    Menu(bool),
+    /// Whether it copies the program, and over an older one.
+    Menu {
+        copies: bool,
+        replaces: bool,
+    },
     /// Offers to download the catalog every day.
     Catalog,
     /// `None`: which package is not known yet.
@@ -733,11 +737,11 @@ impl State {
         // `self.popup` was emptied: closing is the default.
         match popup {
             Popup::Dashboard(_) => Action::None,
-            Popup::Menu(old) => match key.code {
+            Popup::Menu { copies, replaces } => match key.code {
                 KeyCode::Enter | KeyCode::Char('y') => Action::Menu(true),
                 KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::Menu(false),
                 _ => {
-                    self.popup = Some(Popup::Menu(old));
+                    self.popup = Some(Popup::Menu { copies, replaces });
                     Action::None
                 }
             },
@@ -1178,7 +1182,7 @@ impl State {
             Click::Outside
                 if !matches!(
                     self.popup,
-                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu(_) | Popup::Catalog)
+                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu { .. } | Popup::Catalog)
                 ) =>
             {
                 self.popup = None;

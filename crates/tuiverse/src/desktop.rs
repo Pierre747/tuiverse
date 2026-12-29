@@ -17,7 +17,8 @@ use tuiverse_core::store::Dirs;
 use crate::launch;
 
 const ENTRY: &str = include_str!("../desktop/tuiverse.desktop");
-const ICON: &str = include_str!("../desktop/tuiverse.svg");
+/// A PNG: some light desktops do not read SVG.
+const ICON: &[u8] = include_bytes!("../desktop/tuiverse.png");
 
 /// Terminals, with what comes before the command to run in them.
 const TERMINALS: [(&str, &[&str]); 21] = [
@@ -63,10 +64,21 @@ fn in_path(name: &str) -> Option<PathBuf> {
     all.find_map(|d| Some(d.join(name)).filter(|p| is_program(p)))
 }
 
-/// Whether its name is enough to start it.
-fn is_known(program: &Path) -> bool {
-    let path = env::var_os("PATH").unwrap_or_default();
-    env::split_paths(&path).any(|d| Some(&*d) == program.parent())
+/// Where this file is in the `PATH`, by a link or not. The link is the name to
+/// keep: what it leads to may change with each version.
+fn known(own: &Path) -> Option<PathBuf> {
+    let real = |p: &Path| fs::canonicalize(p).ok();
+    let named = in_path("tuiverse").filter(|p| real(p) == real(own));
+    let path = env::var_os("PATH")?;
+    let direct = env::split_paths(&path).any(|d| Some(&*d) == own.parent());
+    named.or_else(|| direct.then(|| own.to_owned()))
+}
+
+/// Whether a package put TUIverse in the menu of every user.
+fn is_packaged() -> bool {
+    let dirs = env::var_os("XDG_DATA_DIRS").filter(|d| !d.is_empty());
+    let dirs = dirs.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    env::split_paths(&dirs).any(|d| d.join("applications/tuiverse.desktop").exists())
 }
 
 fn is_program(p: &Path) -> bool {
@@ -122,6 +134,8 @@ pub struct Menu {
     pub program: PathBuf,
     pub entry: PathBuf,
     pub icon: PathBuf,
+    /// The icon of the versions before 1.1.1.
+    old_icon: PathBuf,
 }
 
 impl Menu {
@@ -130,21 +144,32 @@ impl Menu {
         Some(Self {
             program: dirs.home.as_ref()?.join(".local/bin/tuiverse"),
             entry: data.join("applications/tuiverse.desktop"),
-            icon: data.join("icons/hicolor/scalable/apps/tuiverse.svg"),
+            icon: data.join("icons/hicolor/256x256/apps/tuiverse.png"),
+            old_icon: data.join("icons/hicolor/scalable/apps/tuiverse.svg"),
         })
     }
 
-    /// Whether to propose it: a downloaded file, opened on a desktop, unless
-    /// TUIverse is installed in another way or the answer was no.
+    /// Whether to propose it, on a desktop: this file is not in the menu yet, no
+    /// other TUIverse is installed, and the answer was not no.
     pub fn is_useful(&self, dirs: &Dirs) -> bool {
         let Some(own) = launch::own_file().filter(|_| has_screen()) else {
             return false;
         };
-        let elsewhere = in_path("tuiverse").is_some_and(|p| p != self.program);
         let refused = fs::read_to_string(refusal(dirs)).unwrap_or_default();
-        !(own == self.program || is_known(&own) || elsewhere)
-            && refused.trim() != env!("CARGO_PKG_VERSION")
-            && !(self.entry.exists() && same(&own, &self.program))
+        if refused.trim() == env!("CARGO_PKG_VERSION") {
+            return false;
+        }
+        let done = self.entry.exists() && (self.icon.exists() || self.old_icon.exists());
+        if !self.copies() {
+            return !done && !is_packaged();
+        }
+        let elsewhere = in_path("tuiverse").is_some_and(|p| p != self.program);
+        !elsewhere && !(done && same(&own, &self.program))
+    }
+
+    /// Whether adding it copies the program: not if it already has its place.
+    pub fn copies(&self) -> bool {
+        launch::own_file().is_none_or(|own| own != self.program && known(&own).is_none())
     }
 
     /// Copies this file where programs of the user go, unless it is already in
@@ -152,17 +177,20 @@ impl Menu {
     pub fn add(&self) -> io::Result<Vec<&Path>> {
         let own = launch::own_file().ok_or(io::ErrorKind::NotFound)?;
         let mut written: Vec<&Path> = vec![&self.entry, &self.icon];
-        let program = match is_known(&own) {
-            true => &own,
-            false => {
+        let known = known(&own);
+        let program = match &known {
+            Some(known) => known,
+            None if own == self.program => &own,
+            None => {
                 put(&self.program, &fs::read(&own)?, 0o755)?;
                 written.push(&self.program);
                 &self.program
             }
         };
         let program = program.to_str().ok_or(io::ErrorKind::InvalidData)?;
-        put(&self.icon, ICON.as_bytes(), 0o644)?;
-        put(&self.entry, entry(program).as_bytes(), 0o644)?;
+        let icon = self.icon.to_str().ok_or(io::ErrorKind::InvalidData)?;
+        put(&self.icon, ICON, 0o644)?;
+        put(&self.entry, entry(program, icon).as_bytes(), 0o644)?;
         Ok(written)
     }
 
@@ -171,8 +199,9 @@ impl Menu {
         let Ok(text) = fs::read_to_string(&self.entry) else {
             return Ok(vec![]);
         };
-        let copied = self.program.to_str().is_some_and(|p| text == entry(p));
-        let mut files: Vec<&Path> = vec![&self.entry, &self.icon];
+        let exec = self.program.to_str().map(exec);
+        let copied = exec.is_some_and(|e| text.lines().any(|l| l == e));
+        let mut files: Vec<&Path> = vec![&self.entry, &self.icon, &self.old_icon];
         files.extend(copied.then_some(&*self.program));
         files.retain(|f| f.exists());
         files.iter().try_for_each(fs::remove_file)?;
@@ -195,8 +224,18 @@ fn same(a: &Path, b: &Path) -> bool {
 }
 
 /// The entry of the packages, with the full path: `~/.local/bin` is not in the
-/// `PATH` of every desktop.
-fn entry(program: &str) -> String {
+/// `PATH` of every desktop. The icon too: KDE does not look for a name in
+/// `~/.local/share/icons` until the next session if that directory is new.
+fn entry(program: &str, icon: &str) -> String {
+    ENTRY
+        .replace("Exec=tuiverse\n", &format!("{}\n", exec(program)))
+        .replace(
+            "Icon=tuiverse\n",
+            &format!("Icon={}\n", icon.replace('\\', r"\\")),
+        )
+}
+
+fn exec(program: &str) -> String {
     let mut quoted = String::new();
     for c in program.chars() {
         match c {
@@ -207,7 +246,7 @@ fn entry(program: &str) -> String {
             c => quoted.push(c),
         }
     }
-    ENTRY.replace("Exec=tuiverse\n", &format!("Exec=\"{quoted}\"\n"))
+    format!("Exec=\"{quoted}\"")
 }
 
 /// Replaces the file at once: the old one may be running.
@@ -230,10 +269,9 @@ mod tests {
 
     #[test]
     fn paths_in_the_entry() {
-        assert!(
-            entry("/home/me/.local/bin/tuiverse")
-                .contains("\nExec=\"/home/me/.local/bin/tuiverse\"\n")
-        );
-        assert!(entry("/a b/$x%").contains("\nExec=\"/a b/\\\\$x%%\"\n"));
+        let all = entry("/home/me/.local/bin/tuiverse", "/home/me/i.png");
+        assert!(all.contains("\nExec=\"/home/me/.local/bin/tuiverse\"\n"));
+        assert!(all.contains("\nIcon=/home/me/i.png\n"));
+        assert_eq!(exec("/a b/$x%"), "Exec=\"/a b/\\\\$x%%\"");
     }
 }

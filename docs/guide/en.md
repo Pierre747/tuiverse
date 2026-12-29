@@ -71,6 +71,8 @@ git clone https://github.com/Pierre747/tuiverse
 cargo install --path tuiverse/crates/tuiverse --locked
 ```
 
+At the first start on a desktop, TUIverse offers to join your applications menu, with its icon. `tuiverse menu` does the same at any time.
+
 ### Uninstall TUIverse
 
 | Installed with | Command |
@@ -163,7 +165,7 @@ Every command works without the interface, for scripts or by habit. `tuiverse <c
 | `list` | Verified applications. `--all` includes every program |
 | `info <app>` | Evidence, packages, copies, links |
 | `doctor` | Package managers, directories, problems |
-| `menu` | Add an AppImage or an archive to the applications menu. `--remove` takes it out |
+| `menu` | Add TUIverse to the applications menu, with its icon, when no package did. `--remove` takes it out |
 | `classify <app> <type>` | Correct a verdict |
 | `favorite`, `unfavorite`, `hide`, `unhide`, `add <path>` | Adjust the list |
 

@@ -1,6 +1,6 @@
 pkgbase = tuiverse-bin
 	pkgdesc = Find, launch and manage terminal applications (built by the project)
-	pkgver = 1.1.0
+	pkgver = 1.1.1
 	pkgrel = 1
 	url = https://github.com/Pierre747/tuiverse
 	arch = x86_64
@@ -15,9 +15,9 @@ pkgbase = tuiverse-bin
 	conflicts = tuiverse
 	options = !strip
 	options = !debug
-	source_x86_64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.0/tuiverse-1.1.0-x86_64-linux.tar.gz
+	source_x86_64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.1/tuiverse-1.1.1-x86_64-linux.tar.gz
 	sha256sums_x86_64 = dd5a8faa44903de40686ff47433fa49ec9852b9cb37191cf3238f88bcaa76ba2
-	source_aarch64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.0/tuiverse-1.1.0-aarch64-linux.tar.gz
+	source_aarch64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.1/tuiverse-1.1.1-aarch64-linux.tar.gz
 	sha256sums_aarch64 = d931a213e2ceb3c98246db2f869d9900a57bb56b3bed62b5c1408c6336b08e12
 
 pkgname = tuiverse-bin

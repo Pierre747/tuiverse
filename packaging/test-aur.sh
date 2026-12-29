@@ -20,6 +20,9 @@ for package in tuiverse tuiverse-bin; do
     cp "$dir/$package-$1-1-$(uname -m).pkg.tar.zst" "/out/tuiverse-$(uname -m).pkg.tar.zst"
   fi
   pacman -Ql "$package"
+  test -s /usr/share/applications/tuiverse.desktop
+  test -s /usr/share/icons/hicolor/scalable/apps/tuiverse.svg
+  test -s /usr/share/icons/hicolor/256x256/apps/tuiverse.png
   tuiverse --version
   # It leaves itself out of its list: ask a copy.
   cp /usr/bin/tuiverse /tmp/copy

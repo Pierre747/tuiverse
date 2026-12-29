@@ -18,4 +18,10 @@ grep -qx "image=none dir=none args=hello" "$dir/out"
 tuiverse list --all >"$dir/list"
 grep -q shows-env "$dir/list"
 if grep "$app" "$dir/list"; then exit 1; fi
+# It joins the menu, with an icon that is there.
+tuiverse menu
+entry=$dir/.local/share/applications/tuiverse.desktop
+test -s "$(sed -n 's/^Icon=//p' "$entry")"
+tuiverse menu --remove
+test ! -e "$entry"
 echo "AppImage: everything is as expected"

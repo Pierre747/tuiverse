@@ -23,7 +23,7 @@ trap 'rm -r "$stage"' EXIT
 mkdir "$stage/$name"
 install -m755 "target/$target/release/tuiverse" "$stage/$name/"
 install -m644 README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE target/THIRD-PARTY.md \
-  crates/tuiverse/desktop/tuiverse.desktop crates/tuiverse/desktop/tuiverse.svg "$stage/$name/"
+  crates/tuiverse/desktop/tuiverse.desktop crates/tuiverse/desktop/tuiverse.{svg,png} "$stage/$name/"
 tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
   -c "$name" | gzip -n9 >"$dist/$name.tar.gz"
 
@@ -45,7 +45,7 @@ app=$stage/AppDir
 install -Dm755 "target/$target/release/tuiverse" "$app/usr/bin/tuiverse"
 install -Dm644 -t "$app/usr/share/doc/tuiverse" LICENSE-MIT LICENSE-APACHE target/THIRD-PARTY.md
 install -m644 crates/tuiverse/desktop/tuiverse.desktop crates/tuiverse/desktop/tuiverse.svg "$app/"
-install -m644 packaging/tuiverse.png "$app/.DirIcon"
+install -m644 crates/tuiverse/desktop/tuiverse.png "$app/.DirIcon"
 ln -s usr/bin/tuiverse "$app/AppRun"
 mksquashfs "$app" "$stage/squashfs" -root-owned -noappend -comp zstd -quiet -no-progress
 cat "$runtime" "$stage/squashfs" >"$dist/tuiverse-$arch.AppImage"
