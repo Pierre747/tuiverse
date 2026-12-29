@@ -16,8 +16,8 @@ pkgbase = tuiverse-bin
 	options = !strip
 	options = !debug
 	source_x86_64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.2/tuiverse-1.1.2-x86_64-linux.tar.gz
-	sha256sums_x86_64 = ee0bbd159ac228c62719930baae1b19a99444d2f6d13220e02e2fd446f0c0765
+	sha256sums_x86_64 = 9fa0bce906a07d525f92056f28ea73c439502e7837b6a28a189ac62a4688cad4
 	source_aarch64 = https://github.com/Pierre747/tuiverse/releases/download/v1.1.2/tuiverse-1.1.2-aarch64-linux.tar.gz
-	sha256sums_aarch64 = 677bff249cfdc4d76b14e5364011cc9baceda43deb4c68900059ee81afc3edf2
+	sha256sums_aarch64 = 723b42df42a6f5282c80613f566ee09b54d16ec3c790e3b56ae581d39d1d99e1
 
 pkgname = tuiverse-bin
