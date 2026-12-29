@@ -30,7 +30,7 @@ Download the file for your system from the [latest release](https://github.com/P
 | Fedora, AlmaLinux, Rocky | `sudo dnf install ./tuiverse-x86_64.rpm` |
 | openSUSE | `sudo zypper install --allow-unsigned-rpm ./tuiverse-x86_64.rpm` |
 
-The packages add TUIverse to the menu of your desktop. They are not signed, which some package managers point out. Nothing updates TUIverse by itself: install the newer file the same way.
+The packages add TUIverse to the menu of your desktop. They are not signed, which some package managers point out. To update it, see [Updating TUIverse](#updating-tuiverse).
 
 ### AppImage
 
@@ -40,7 +40,7 @@ One file that runs on any Linux, with nothing to install. Allow it to run, in th
 chmod +x tuiverse-x86_64.AppImage
 ```
 
-TUIverse opens in a terminal window, and offers to join your applications menu. It then copies itself to `~/.local/bin`: you can delete the download. For a new version, open the new file the same way. `tuiverse menu --remove` undoes it.
+TUIverse opens in a terminal window, and offers to join your applications menu. It then copies itself to `~/.local/bin`: you can delete the download. `tuiverse menu --remove` undoes it.
 
 It uses FUSE, present on most systems. If it says that it cannot mount itself, this option unpacks it for the time of the run instead:
 
@@ -73,6 +73,12 @@ cargo install --path tuiverse/crates/tuiverse --locked
 ```
 
 At the first start on a desktop, TUIverse offers to join your applications menu, with its icon. `tuiverse menu` does the same at any time.
+
+### Updating TUIverse
+
+In the tab `Updates`, `v` also looks for a newer TUIverse. It then comes first in the list: Enter shows what will happen, `y` accepts it. TUIverse downloads the file from GitHub, checks it against the published checksum, and starts again. An AppImage or an archive is replaced where it is, without a password. A package is installed by your package manager. In a terminal: `tuiverse upgrade tuiverse`.
+
+Built with Cargo, or installed by someone else's package? Update it the same way as you installed it.
 
 ### Uninstall TUIverse
 
@@ -139,7 +145,7 @@ What can be done with the selected application is always shown as buttons: open,
 - **Nothing is ever run to find out what it is.** Files are only read. Only what you launch is started, directly and without a shell.
 - **Every verdict is explained**: `tuiverse info <app>` shows the evidence, and `tuiverse classify` corrects it.
 - **Unknown stays unknown.** A missing version or repository is never made up.
-- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `p` asks the git repository of the chosen project. The catalog is only downloaded if you agreed: once a day, from GitHub, the same file for everyone. It holds descriptions and package names, never a command. To change your mind, press `r` in the catalog, or write `catalog_updates = true` or `false` in `config.toml`. `tuiverse catalog --refresh` downloads it at once. Nothing else leaves your machine.
+- **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. Checking for updates also reads the latest version of TUIverse on GitHub. `p` asks the git repository of the chosen project. The catalog is only downloaded if you agreed: once a day, from GitHub, the same file for everyone. It holds descriptions and package names, never a command. To change your mind, press `r` in the catalog, or write `catalog_updates = true` or `false` in `config.toml`. `tuiverse catalog --refresh` downloads it at once. Nothing else leaves your machine.
 - **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. The package manager then asks its own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
 - **Never a partial update on Arch.** If updates are waiting, installing a package updates the whole system, and says so.
 
@@ -167,7 +173,7 @@ Every command works without the interface, for scripts or by habit. `tuiverse <c
 | `search <words>` | Search in everything your package managers offer |
 | `updates` | Check for updates. `--all` includes every package |
 | `install <package>` | Install. `repository/name` chooses the repository, `aur/name` the AUR, `cargo:name` another manager |
-| `upgrade [application]` | Update the whole system, or one application. `--no-aur` leaves the AUR aside, `--manager flatpak` updates what comes from Flatpak |
+| `upgrade [application]` | Update the whole system, or one application. `--no-aur` leaves the AUR aside, `--manager flatpak` updates what comes from Flatpak. `tuiverse` updates TUIverse itself |
 | `remove <application>` | Remove. `--unneeded` also removes dependencies nothing else needs |
 | `log` | Operations done with TUIverse |
 | `upstream <application>` | Latest version published by the project, read from its git tags |

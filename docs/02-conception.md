@@ -382,3 +382,14 @@ Demande de l'utilisateur, le 24 décembre 2026 : le catalogue change sans nouvel
 - **Compatibilité.** Un programme ancien ignore les champs et les catégories qu'il ne connaît pas. Un changement incompatible s'appellerait `v2.json`, et `v1.json` resterait.
 - **Une version, son catalogue.** Le fichier gardé porte la version du programme : après une mise à jour, le catalogue du nouveau programme sert jusqu'au téléchargement suivant.
 - **Risque accepté.** Qui contrôlerait le dépôt GitHub pourrait proposer un mauvais paquet plus vite qu'avec une version. Il ne pourrait ni lancer une commande, ni installer sans confirmation. Une signature, avec une clé gardée hors de GitHub, reste possible plus tard.
+
+## 26. TUIverse se met à jour (1.1.2)
+
+Demande de l'utilisateur, le 29 décembre 2026 : proposer dans Updates la nouvelle version de TUIverse.
+
+- **Seulement sur demande.** `v`, `tuiverse updates` et `tuiverse upgrade tuiverse` lisent `SHA256SUMS` de la dernière version : ses noms de fichiers donnent le numéro, ses sommes servent ensuite. Rien n'est cherché à l'ouverture.
+- **Comme il a été installé.** Le fichier en cours appartient à un paquet du projet : le nouveau paquet passe par pacman, APT, DNF ou zypper, avec leur propre confirmation. AppImage ou archive : le fichier est remplacé d'un coup, sans droits de plus. Tout le reste (Cargo, paquet d'un tiers, fichier du système sans paquet) est refusé avec une explication.
+- **Une confirmation.** Le fichier, la commande ou le chemin remplacé sont montrés avant tout téléchargement. Un fichier dont la somme diffère est jeté.
+- **Sans dépôt.** Le programme est statique : DNF et zypper n'ont pas à joindre leurs dépôts.
+- **Jamais en arrière.** Seul un numéro plus grand est proposé, et une version en pre-release ne l'est pas.
+- **Limite.** Les sommes viennent du même endroit que les fichiers : elles écartent un fichier abîmé, pas une prise de contrôle du dépôt GitHub. Une signature, avec une clé gardée hors de GitHub, y répondrait.

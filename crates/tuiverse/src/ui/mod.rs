@@ -57,7 +57,8 @@ use tuiverse_core::{
 use crate::{
     desktop::{self, Menu},
     engine::{Engine, Hit, Result, Scan},
-    launch::{self, Outcome},
+    launch::{self, Outcome, Request},
+    own::Own,
     report,
     words::{Text, pair, t},
 };
@@ -354,6 +355,26 @@ fn event_loop(
                 scan = Some(start(engine, scan_all));
                 state.scanning = true;
             }
+            Action::PrepareOwn => match Own::prepare(engine) {
+                Ok(own) => state.popup = Some(state::Popup::Own(Box::new(own))),
+                Err(e) => state.message = Some(e),
+            },
+            Action::UpdateOwn(own) => {
+                screen.leave()?;
+                let mut result = own.perform(engine);
+                if result.is_ok() {
+                    // Only returns if the new version does not start.
+                    result = Err(launch::replace(&Request::plain(&own.program)));
+                }
+                screen.recover(false)?;
+                signals.interrupt.store(false, Ordering::Relaxed);
+                if let Err(e) = result
+                    && !signals.stop.load(Ordering::Relaxed)
+                {
+                    wait_enter(&pair(t(Text::OwnFailed), printable(&e)))?;
+                }
+                screen.resume()?;
+            }
             Action::Change(id, change) => {
                 let rescan = matches!(change, Change::Interface(_));
                 match engine.choose(&id, |c| change.apply(c)) {
@@ -418,10 +439,15 @@ fn report_end(program: &str, result: io::Result<Outcome>, always: bool) -> io::R
         },
         Err(e) => Some(pair(t(Text::LaunchFailed), e)),
     };
+    let text = text.map(|text| format!("{} – {text}", printable(program)));
+    wait_enter(&text.unwrap_or_default())
+}
+
+fn wait_enter(text: &str) -> io::Result<()> {
     let mut out = io::stdout().lock();
     writeln!(out)?;
-    if let Some(text) = text {
-        writeln!(out, "{} – {text}", printable(program))?;
+    if !text.is_empty() {
+        writeln!(out, "{text}")?;
     }
     write!(out, "{}", t(Text::PressEnter))?;
     out.flush()?;

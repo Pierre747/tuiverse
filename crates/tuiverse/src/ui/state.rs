@@ -26,6 +26,7 @@ use super::{input::Input, keys::Keymap, motion::Motion};
 use crate::{
     engine::{Engine, Hit, Waiting},
     launch::Request,
+    own::{self, Own},
     report,
     words::{Text, category, pair, t},
 };
@@ -105,6 +106,8 @@ impl Filter {
 /// A line of the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Row {
+    /// TUIverse itself, when it has a newer version.
+    Own,
     /// Index in `items`.
     App(usize),
     /// Index in `catalog`.
@@ -206,6 +209,8 @@ pub enum Popup {
     Preparing(Option<Operation>),
     /// First line shown.
     Confirm(Box<Plan>, u16),
+    /// The same for TUIverse itself.
+    Own(Box<Own>),
 }
 
 pub const TYPES: [Option<Interface>; 5] = [
@@ -265,6 +270,9 @@ pub enum Action {
     /// Asks a project for its latest version, on the network.
     Upstream(String),
     Perform(Box<Plan>),
+    /// Prepares the update of TUIverse itself.
+    PrepareOwn,
+    UpdateOwn(Box<Own>),
     /// Adds TUIverse to the menu of the desktop, or not.
     Menu(bool),
     /// Downloads the catalog, if the user agreed to it; else asks.
@@ -504,7 +512,7 @@ impl State {
         match self.row()? {
             Row::App(n) => self.items.get(n),
             Row::Listed(n) => self.installed(&self.catalog[n]),
-            Row::Ask => None,
+            Row::Ask | Row::Own => None,
             Row::Hit(n) => self.installed_hit(&self.online.hits[n]),
         }
     }
@@ -749,6 +757,14 @@ impl State {
                     Action::None
                 }
             },
+            Popup::Own(own) => match key.code {
+                KeyCode::Enter | KeyCode::Char('y') => Action::UpdateOwn(own),
+                KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::None,
+                _ => {
+                    self.popup = Some(Popup::Own(own));
+                    Action::None
+                }
+            },
             Popup::Catalog => match key.code {
                 KeyCode::Enter | KeyCode::Char('y') => Action::CatalogUpdates(true),
                 KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::CatalogUpdates(false),
@@ -982,8 +998,10 @@ impl State {
     }
 
     fn install(&mut self) -> Action {
-        if self.row() == Some(Row::Ask) {
-            return self.ask();
+        match self.row() {
+            Some(Row::Ask) => return self.ask(),
+            Some(Row::Own) => return Action::PrepareOwn,
+            _ => {}
         }
         let there = self
             .selected_hit()
@@ -1019,6 +1037,9 @@ impl State {
 
     /// The selected application alone where that is possible, else the system.
     fn update(&mut self) -> Action {
+        if self.row() == Some(Row::Own) {
+            return Action::PrepareOwn;
+        }
         let Some(item) = self.selected() else {
             if self.count() == 0 {
                 return self.prepare(self.upgrade(true));
@@ -1220,7 +1241,9 @@ impl State {
             }
             all.into_iter().map(Row::Listed).collect()
         } else {
-            self.sorted().into_iter().map(Row::App).collect()
+            let own = self.own_update().filter(|_| self.tab == Tab::Updates);
+            let own = own.map(|_| Row::Own).into_iter();
+            own.chain(self.sorted().into_iter().map(Row::App)).collect()
         };
         let selection = match (before, id) {
             // They have no identifier.
@@ -1238,6 +1261,22 @@ impl State {
             }
         };
         self.settle(selection);
+    }
+
+    /// The newer version of TUIverse itself.
+    pub fn own_update(&self) -> Option<&str> {
+        let release = self.updates.tuiverse.as_ref();
+        let release = release.filter(|r| r.is_newer(own::VERSION));
+        release.map(|r| r.version.as_str())
+    }
+
+    /// From which version to which.
+    pub fn own_change(&self) -> String {
+        format!(
+            "{} → {}",
+            own::VERSION,
+            self.own_update().unwrap_or_default()
+        )
     }
 
     /// Installed applications of the current tab.
@@ -1618,6 +1657,7 @@ pub mod tests {
                 Row::App(n) => s.items[n].app.name.as_str(),
                 Row::Listed(n) => s.catalog[n].name.as_str(),
                 Row::Ask => "?",
+                Row::Own => "TUIverse",
                 Row::Hit(n) => s.online.hits[n].found.name.as_str(),
             })
             .collect()
@@ -1950,6 +1990,30 @@ pub mod tests {
         press(&mut s, "/");
         s.paste("btop\nq\x1b");
         assert_eq!(s.query.0, "btop");
+    }
+
+    #[test]
+    fn a_newer_tuiverse_comes_first() {
+        let mut s = state();
+        let release = |version: &str| {
+            let mut updates = Updates::default();
+            updates.tuiverse = Some(tuiverse_core::store::Release {
+                version: version.into(),
+                sums: BTreeMap::new(),
+            });
+            updates
+        };
+        s.set_updates(release(own::VERSION));
+        press(&mut s, "3");
+        assert!(!names(&s).contains(&"TUIverse"));
+        s.set_updates(release("999.0.0"));
+        assert_eq!(names(&s)[0], "TUIverse");
+        s.go(0);
+        assert_eq!(press(&mut s, "\n"), Action::PrepareOwn);
+        assert_eq!(press(&mut s, "u"), Action::PrepareOwn);
+        assert_eq!(press(&mut s, "d"), Action::None);
+        press(&mut s, "1");
+        assert!(!names(&s).contains(&"TUIverse"));
     }
 
     #[test]

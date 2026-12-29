@@ -24,7 +24,7 @@ use tuiverse_core::{
     selection::Selected,
     store::{
         AnalysisCache, Announced, AppChoices, AurHelper, Config, Dirs, Downloaded, History,
-        Journal, Launch, Library, Performed, Snapshot, Updates, Upstream,
+        Journal, Launch, Library, Performed, Release, Snapshot, Updates, Upstream,
     },
     text::printable,
 };
@@ -132,13 +132,7 @@ impl Engine {
             return Err(t(Text::SudoHome).to_owned());
         }
         let failed = |why: String| pair(t(Text::CatalogNotUpdated), why);
-        let text = download::catalog().map_err(|e| {
-            failed(match e {
-                DownloadError::NoTool => t(Text::NoDownloadTool).to_owned(),
-                DownloadError::TooSlow => t(Text::TooSlow).to_owned(),
-                DownloadError::Failed(why) => why,
-            })
-        })?;
+        let text = download::catalog().map_err(|e| failed(download_error(e)))?;
         let fresh = Catalog::published(&text).map_err(failed)?;
         Downloaded::save(&self.dirs, &fresh).map_err(|e| failed(e.to_string()))?;
         if fresh.publish() == self.catalog.publish() {
@@ -252,7 +246,8 @@ impl Engine {
     /// Asks the managers what is newer. The system is not changed.
     pub fn check_updates(&self, waiting: &Waiting) -> Result<(Updates, Vec<String>)> {
         let all = self.managers().iter().map(|m| m.id().0);
-        *names(waiting) = all.collect();
+        *names(waiting) = all.chain(["TUIverse".to_owned()]).collect();
+        let own = thread::spawn(latest_release);
         let mut updates = Updates::load(&self.dirs);
         let mut notices = Vec::new();
         for (id, check) in self.ask(|m| {
@@ -267,12 +262,30 @@ impl Engine {
             notices.extend(other.into_iter().map(doctor::notice));
             updates.record(&id, &check, now());
         }
+        match own.join() {
+            Ok(Some(Ok(release))) => updates.tuiverse = Some(release),
+            Ok(Some(Err(why))) => notices.push(pair("TUIverse", why)),
+            _ => {}
+        }
+        names(waiting).clear();
         if may_write()
             && let Err(e) = updates.save(&self.dirs)
         {
             notices.push(pair(t(Text::CacheNotSaved), e));
         }
         Ok((updates, notices))
+    }
+
+    /// Asks only for the latest version of TUIverse, and keeps the answer.
+    pub fn check_own(&self) -> Result<()> {
+        let none = || Err(t(Text::NoDownloadTool).to_owned());
+        let release = latest_release().unwrap_or_else(none)?;
+        let mut updates = Updates::load(&self.dirs);
+        updates.tuiverse = Some(release);
+        match may_write() {
+            true => updates.save(&self.dirs).map_err(|e| e.to_string()),
+            false => Ok(()),
+        }
     }
 
     /// Lowercase text to search in an entry, with its categories as displayed.
@@ -359,7 +372,7 @@ impl Engine {
         self.start(&plan.command)
     }
 
-    fn start(&self, words: &[String]) -> io::Result<Outcome> {
+    pub fn start(&self, words: &[String]) -> io::Result<Outcome> {
         let mut command = words.iter().cloned();
         let result = launch::run(&Request {
             program: command.next().unwrap_or_default().into(),
@@ -725,7 +738,26 @@ pub fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+pub fn download_error(e: DownloadError) -> String {
+    match e {
+        DownloadError::NoTool => t(Text::NoDownloadTool).to_owned(),
+        DownloadError::TooSlow => t(Text::TooSlow).to_owned(),
+        DownloadError::Failed(why) => why,
+    }
+}
+
+/// The latest version of TUIverse, from its releases. `None`: this system has
+/// nothing to download it with.
+fn latest_release() -> Option<Result<Release>> {
+    let unknown = || t(Text::Unknown).to_owned();
+    match download::sums() {
+        Err(DownloadError::NoTool) => None,
+        Err(e) => Some(Err(download_error(e))),
+        Ok(text) => Some(Release::parse(&text).ok_or_else(unknown)),
+    }
+}
+
 /// Under sudo, `HOME` may be the user's: do not leave files of root there.
-fn may_write() -> bool {
+pub fn may_write() -> bool {
     !(geteuid().is_root() && env::var_os("SUDO_UID").is_some())
 }

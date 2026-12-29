@@ -250,7 +250,7 @@ fn exec(program: &str) -> String {
 }
 
 /// Replaces the file at once: the old one may be running.
-fn put(to: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
+pub fn put(to: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let dir = to.parent().ok_or(io::ErrorKind::NotFound)?;
     fs::create_dir_all(dir)?;
     let new = dir.join(format!(".tuiverse.{}.tmp", std::process::id()));

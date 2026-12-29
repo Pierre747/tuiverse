@@ -13,6 +13,7 @@ mod flatpak;
 pub mod fuzzing;
 mod go;
 mod npm;
+pub mod own;
 pub mod pacman;
 mod python;
 mod source;

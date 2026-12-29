@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.2
 
+- **TUIverse updates itself.** `v` in the tab Updates also looks for a newer TUIverse. One confirmation, and it downloads the file, checks it, installs it the way it was installed, then starts again. An AppImage or an archive is replaced without a password; a package goes through your package manager. `tuiverse upgrade tuiverse` does the same.
 - **Checking for updates always ends.** A package manager that never answered kept it waiting forever. Each one now has 90 seconds: the updates of the others are shown, with the name of the silent one. Meanwhile, the screen tells who is still awaited. The same goes for a search.
 
 ## 1.1.1

@@ -30,7 +30,7 @@ Descarga el archivo de tu sistema desde la [última versión](https://github.com
 | Fedora, AlmaLinux, Rocky | `sudo dnf install ./tuiverse-x86_64.rpm` |
 | openSUSE | `sudo zypper install --allow-unsigned-rpm ./tuiverse-x86_64.rpm` |
 
-Los paquetes añaden TUIverse al menú de tu escritorio. No están firmados, y algunos gestores lo avisan. TUIverse no se actualiza solo: instala el archivo nuevo de la misma forma.
+Los paquetes añaden TUIverse al menú de tu escritorio. No están firmados, y algunos gestores lo avisan. Para actualizarlo, mira [Actualizar TUIverse](#actualizar-tuiverse).
 
 ### AppImage
 
@@ -40,7 +40,7 @@ Un solo archivo que funciona en cualquier Linux, sin instalar nada. Permite su e
 chmod +x tuiverse-x86_64.AppImage
 ```
 
-TUIverse se abre en una ventana de terminal y propone añadirse al menú de tus aplicaciones. Entonces se copia en `~/.local/bin`: puedes borrar el archivo descargado. Para una versión nueva, abre el archivo nuevo de la misma forma. `tuiverse menu --remove` lo deshace.
+TUIverse se abre en una ventana de terminal y propone añadirse al menú de tus aplicaciones. Entonces se copia en `~/.local/bin`: puedes borrar el archivo descargado. `tuiverse menu --remove` lo deshace.
 
 Usa FUSE, presente en la mayoría de los sistemas. Si indica que no puede montarse, esta opción la descomprime mientras dura la ejecución:
 
@@ -73,6 +73,12 @@ cargo install --path tuiverse/crates/tuiverse --locked
 ```
 
 La primera vez que se abre en un escritorio, TUIverse propone añadirse al menú de aplicaciones, con su icono. `tuiverse menu` hace lo mismo en cualquier momento.
+
+### Actualizar TUIverse
+
+En la pestaña `Updates`, `v` busca también una versión más reciente de TUIverse. Aparece entonces la primera de la lista: Intro muestra lo que va a pasar, `y` lo acepta. TUIverse descarga el archivo de GitHub, comprueba su suma publicada y vuelve a abrirse. Una AppImage o un archivo comprimido se sustituye en su sitio, sin contraseña. Un paquete lo instala tu gestor de paquetes. En un terminal: `tuiverse upgrade tuiverse`.
+
+¿Compilado con Cargo, o instalado con el paquete de otra persona? Actualízalo igual que lo instalaste.
 
 ### Desinstalar TUIverse
 
@@ -139,7 +145,7 @@ Lo que puedes hacer con la aplicación elegida siempre aparece en botones: abrir
 - **Ningún programa se ejecuta para saber qué es.** Los archivos solo se leen. Solo se ejecuta lo que tú abres, directamente y sin shell.
 - **Cada veredicto se explica**: `tuiverse info <app>` muestra las pruebas y `tuiverse classify` lo corrige.
 - **Lo desconocido sigue siendo desconocido.** Una versión o un repositorio que falta nunca se inventa.
-- **Nada de red sin pedirlo.** Buscar en los repositorios, comprobar las actualizaciones e instalar pasan por tus gestores de paquetes. El AUR, crates.io, npm, el proxy de Go y PyPI reciben entonces las palabras buscadas, o los nombres de lo que has instalado desde ellos. `disabled_managers` permite excluir algunos. `p` pregunta al repositorio git del proyecto elegido. El catálogo solo se descarga si lo aceptaste: una vez al día, desde GitHub, el mismo archivo para todos. Contiene descripciones y nombres de paquetes, nunca una orden. Para cambiar de opinión, pulsa `r` en el catálogo, o escribe `catalog_updates = true` o `false` en `config.toml`. `tuiverse catalog --refresh` lo descarga al momento. Nada más sale de tu máquina.
+- **Nada de red sin pedirlo.** Buscar en los repositorios, comprobar las actualizaciones e instalar pasan por tus gestores de paquetes. El AUR, crates.io, npm, el proxy de Go y PyPI reciben entonces las palabras buscadas, o los nombres de lo que has instalado desde ellos. `disabled_managers` permite excluir algunos. Comprobar las actualizaciones lee también la última versión de TUIverse en GitHub. `p` pregunta al repositorio git del proyecto elegido. El catálogo solo se descarga si lo aceptaste: una vez al día, desde GitHub, el mismo archivo para todos. Contiene descripciones y nombres de paquetes, nunca una orden. Para cambiar de opinión, pulsa `r` en el catálogo, o escribe `catalog_updates = true` o `false` en `config.toml`. `tuiverse catalog --refresh` lo descarga al momento. Nada más sale de tu máquina.
 - **Nada cambia sin confirmación.** Cada operación muestra primero el comando exacto y los paquetes afectados. Después, el gestor hace sus propias preguntas en tu terminal, donde `sudo` pide la contraseña. TUIverse nunca la ve.
 - **Nunca una actualización parcial en Arch.** Si hay actualizaciones pendientes, instalar un paquete actualiza todo el sistema, y se avisa.
 
@@ -167,7 +173,7 @@ Cada comando funciona sin la interfaz, en un script o por costumbre. `tuiverse <
 | `search <palabras>` | Buscar en todo lo que ofrecen tus gestores |
 | `updates` | Comprobar las actualizaciones. `--all` incluye todos los paquetes |
 | `install <paquete>` | Instalar. `repositorio/nombre` elige el repositorio, `aur/nombre` el AUR, `cargo:nombre` otro gestor |
-| `upgrade [aplicación]` | Actualizar todo el sistema, o una aplicación. `--no-aur` deja el AUR aparte, `--manager flatpak` actualiza lo que viene de Flatpak |
+| `upgrade [aplicación]` | Actualizar todo el sistema, o una aplicación. `--no-aur` deja el AUR aparte, `--manager flatpak` actualiza lo que viene de Flatpak. `tuiverse` actualiza el propio TUIverse |
 | `remove <aplicación>` | Desinstalar. `--unneeded` quita también las dependencias que ya nadie necesita |
 | `log` | Operaciones hechas con TUIverse |
 | `upstream <aplicación>` | Última versión publicada por el proyecto, leída en sus etiquetas git |

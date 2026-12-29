@@ -5,6 +5,7 @@ mod desktop;
 mod doctor;
 mod engine;
 mod launch;
+mod own;
 mod report;
 mod ui;
 mod words;
@@ -225,9 +226,15 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                     "checked_at": updates.checked_at, "updates": lines, "notices": notices,
                 }))
             } else {
-                report::updates(&lines, flag("all"))
+                let own = updates.tuiverse.filter(|r| r.is_newer(own::VERSION));
+                let own = own.map(|r| {
+                    let title = pair(t(Text::OwnNewer), &r.version);
+                    format!("{title}. {}\n", t(Text::OwnCommand))
+                });
+                report::updates(&lines, flag("all")) + &own.unwrap_or_default()
             })
         }
+        "upgrade" if text("app") == "tuiverse" => update_own(&engine, flag("dry-run")),
         "install" | "upgrade" | "remove" => {
             let operation = match name {
                 "install" => engine.to_install(text("package"))?,
@@ -412,6 +419,42 @@ fn check_entries(args: &ArgMatches) -> Result<String> {
     Ok(done.collect())
 }
 
+fn update_own(engine: &Engine, dry_run: bool) -> Result<String> {
+    if !(dry_run || io::stdin().is_terminal() && io::stdout().is_terminal()) {
+        return Err(t(Text::AskTerminal).to_owned());
+    }
+    engine.check_own()?;
+    let own = own::Own::prepare(engine)?;
+    let text = format!("{}\n", own.lines().join("\n"));
+    if dry_run {
+        return Ok(text);
+    }
+    if !confirmed(&text)? {
+        return Ok(format!("{}\n", t(Text::Cancelled)));
+    }
+    let failed = |e: String| pair(t(Text::OwnFailed), e);
+    own.perform(engine).map_err(failed)?;
+    Ok(format!("{} {}\n", t(Text::OwnDone), own.version))
+}
+
+/// Shows what will happen, then waits for a yes. Ctrl-C is then for the program
+/// that does it: TUIverse stays, to write down how it ended.
+fn confirmed(text: &str) -> Result<bool> {
+    let asked = write!(io::stdout(), "{text}\n{} ", t(Text::Continue));
+    asked
+        .and_then(|()| io::stdout().flush())
+        .map_err(|e| e.to_string())?;
+    let mut answer = String::new();
+    let _ = io::stdin().read_line(&mut answer);
+    if !["y", "yes"].contains(&answer.trim().to_lowercase().as_str()) {
+        return Ok(false);
+    }
+    for signal in [SIGINT, SIGQUIT] {
+        flag::register(signal, Arc::default()).map_err(|e| e.to_string())?;
+    }
+    Ok(true)
+}
+
 fn operate(
     engine: &Engine,
     operation: &Operation,
@@ -430,18 +473,8 @@ fn operate(
     if dry_run {
         return Ok(Some(text));
     }
-    let asked = write!(io::stdout(), "{text}\n{} ", t(Text::Continue));
-    asked
-        .and_then(|()| io::stdout().flush())
-        .map_err(|e| e.to_string())?;
-    let mut answer = String::new();
-    let _ = io::stdin().read_line(&mut answer);
-    if !["y", "yes"].contains(&answer.trim().to_lowercase().as_str()) {
+    if !confirmed(&text)? {
         return Ok(None);
-    }
-    // Ctrl-C is for the package manager: stay, to write down how it ended.
-    for signal in [SIGINT, SIGQUIT] {
-        flag::register(signal, Arc::default()).map_err(|e| e.to_string())?;
     }
     let result = engine.perform(&plan);
     // Even after a failure, something may have changed.

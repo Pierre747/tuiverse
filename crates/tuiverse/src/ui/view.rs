@@ -166,7 +166,7 @@ fn draw_tabs(f: &mut Frame, s: &mut State, th: &Theme, area: Rect) {
     let counts = [
         s.items.iter().filter(|i| Filter::Apps.accepts(i)).count(),
         s.catalog.len(),
-        s.updatable().count(),
+        s.updatable().count() + usize::from(s.own_update().is_some()),
     ];
     // Zero would say that everything is up to date.
     let shown = |n: usize, tab: Tab| match tab {
@@ -384,6 +384,14 @@ impl Shown {
                     },
                 }
             }
+            Row::Own => Self {
+                star: false,
+                icon: th.icon(None),
+                name: "TUIverse".to_owned(),
+                hue: th.hue(None),
+                description: s.own_change(),
+                mark: mark(th, true, true),
+            },
             Row::Ask => {
                 let asked = s.online.asked.is_some()
                     && !s.online.running
@@ -563,6 +571,7 @@ fn buttons(s: &State, th: &Theme) -> Vec<Button> {
     if s.row() == Some(Row::Ask) {
         return vec![enter(Text::DoSearch, th.accent)];
     }
+    let own = s.row() == Some(Row::Own);
     let hit = s
         .selected_hit()
         .is_some_and(|h| h.found.installed.is_some());
@@ -580,6 +589,8 @@ fn buttons(s: &State, th: &Theme) -> Vec<Button> {
         }
     } else if hit {
         out.push(plain('d', Text::DoUninstall, th.danger));
+    } else if own {
+        out.push(enter(Text::DoUpdate, th.warn));
     } else if s.row().is_some() {
         out.push(enter(Text::DoInstall, th.good));
     }
@@ -781,6 +792,12 @@ fn card(s: &State, th: &Theme, width: usize) -> Vec<Line<'static>> {
             c.field(Text::Language, &l.language, th.base);
         }
         (.., Some(h)) => hit_card(&mut c, h),
+        _ if s.row() == Some(Row::Own) => {
+            c.head("TUIverse", th.hue(None), "", mark(th, true, true));
+            c.text(t(Text::OwnNewer), th.base);
+            c.gap();
+            c.field(Text::Version, s.own_change(), th.base);
+        }
         _ if s.row() == Some(Row::Ask) => {
             c.text(t(Text::AskTitle), th.base.bold());
             c.gap();
@@ -1107,6 +1124,23 @@ fn draw_popup(f: &mut Frame, s: &mut State, th: &Theme) {
                 close(Text::DoNotNow),
             ];
             w.show(f, t(Text::MenuTitle), lines, &all);
+        }
+        Popup::Own(own) => {
+            w.color = th.warn;
+            let room = (w.width as usize).saturating_sub(4);
+            let mut lines = own.lines();
+            lines.extend([
+                String::new(),
+                t(Text::OwnRestarts).to_owned(),
+                String::new(),
+            ]);
+            let lines = lines.iter().flat_map(|l| wrap(l, room));
+            let lines = lines.map(Line::raw).collect();
+            let all = [
+                Button::new("y", Text::DoUpdate, th.warn, KeyCode::Char('y')),
+                close(Text::KeyCancel),
+            ];
+            w.show(f, t(Text::OwnTitle), lines, &all);
         }
         Popup::Catalog => {
             let room = (w.width as usize).saturating_sub(4);

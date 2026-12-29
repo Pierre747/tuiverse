@@ -4,7 +4,7 @@ use std::{
     ffi::OsString,
     io,
     os::unix::process::{CommandExt, ExitStatusExt},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, ExitStatus},
     time::{Duration, Instant},
 };
@@ -65,6 +65,16 @@ impl Request {
         Ok(self)
     }
 
+    /// `program`, as it is.
+    pub fn plain(program: &Path) -> Self {
+        Self {
+            program: program.to_owned(),
+            args: Vec::new(),
+            dir: None,
+            env: Vec::new(),
+        }
+    }
+
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.args(&self.args);
@@ -93,6 +103,10 @@ fn appimage() -> Option<PathBuf> {
     let inside = std::env::current_exe().ok()?.starts_with(mounted);
     let file = std::env::var_os("APPIMAGE").filter(|_| inside)?;
     Some(PathBuf::from(file))
+}
+
+pub fn is_appimage() -> bool {
+    appimage().is_some()
 }
 
 /// The file the user knows as TUIverse.

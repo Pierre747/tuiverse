@@ -437,6 +437,53 @@ pub struct Updates {
     /// Seconds since the Unix epoch, by manager.
     pub checked_at: BTreeMap<String, u64>,
     managers: BTreeMap<String, BTreeMap<String, Checked>>,
+    /// Latest version of TUIverse itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tuiverse: Option<Release>,
+}
+
+/// A release of TUIverse.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Release {
+    pub version: String,
+    /// SHA-256 of each file, in hexadecimal.
+    pub sums: BTreeMap<String, String>,
+}
+
+impl Release {
+    /// Reads its `SHA256SUMS`. `None` if this is something else.
+    pub fn parse(text: &str) -> Option<Self> {
+        let hexadecimal = |c: char| matches!(c, '0'..='9' | 'a'..='f');
+        let simple = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
+        let mut sums = BTreeMap::new();
+        for line in text.lines() {
+            let (sum, name) = line.split_once(' ')?;
+            let name = name.trim_start_matches([' ', '*']);
+            if sum.len() != 64 || !sum.chars().all(hexadecimal) || !name.chars().all(simple) {
+                return None;
+            }
+            sums.insert(name.to_owned(), sum.to_owned());
+        }
+        let version = sums.keys().find_map(|n| {
+            let rest = n.strip_prefix("tuiverse-")?;
+            let (version, _) = rest.split_once('-')?;
+            numbers(version).map(|_| version.to_owned())
+        })?;
+        Some(Self { version, sums })
+    }
+
+    pub fn is_newer(&self, than: &str) -> bool {
+        matches!((numbers(&self.version), numbers(than)), (Some(a), Some(b)) if a > b)
+    }
+}
+
+/// `1.2.3`, and nothing else.
+fn numbers(version: &str) -> Option<[u32; 3]> {
+    let digits = |p: &str| p.chars().all(|c| c.is_ascii_digit());
+    let parts = version.split('.').filter(|p| digits(p));
+    let all: Vec<u32> = parts.map_while(|p| p.parse().ok()).collect();
+    let all: [u32; 3] = all.try_into().ok()?;
+    (all.map(|n| n.to_string()).join(".") == version).then_some(all)
 }
 
 impl Updates {
@@ -618,6 +665,27 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn releases_of_tuiverse() {
+        let sum = "a".repeat(64);
+        let text =
+            format!("{sum}  tuiverse-1.10.0-x86_64-linux.tar.gz\n{sum} *tuiverse-x86_64.deb\n");
+        let r = Release::parse(&text).unwrap();
+        assert_eq!((r.version.as_str(), r.sums.len()), ("1.10.0", 2));
+        assert!(r.is_newer("1.9.9") && !r.is_newer("1.10.0") && !r.is_newer("2.0.0"));
+        assert!(!r.is_newer("unknown"));
+        for bad in [
+            String::new(),
+            "<html>".into(),
+            format!("{sum}  tuiverse-x86_64.deb"),
+            format!("{sum}  tuiverse-1.2-x86_64-linux.tar.gz"),
+            format!("{sum}  tuiverse-1.2.3-../x"),
+            text.replace("aaaa", "AAAA"),
+        ] {
+            assert_eq!(Release::parse(&bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn downloaded_catalog() {
