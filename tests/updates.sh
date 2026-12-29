@@ -69,7 +69,8 @@ check  "update found"                    '^bottom +1\.0-1 +1\.10-1$' "$out"
 check  "ignored package is marked"       '^kept +1\.0-1 +2\.0-1 \(held back' "$out"
 refute "same version is not an update"   '^same' "$out"
 check  "AUR update, with an epoch"       '^other-bin +1\.0-1 +1:0\.9-1$' "$out"
-mine=$(tail -n +4 <<<"$out" | grep -vE '^(kept|other-bin) ' | awk '{print $1, $2, "->", $3}')
+check  "TUIverse itself, unreachable"   "^warning: .*(curl|wget)" "$out"
+mine=$(sed '1,/^NAME /d' <<<"$out" | grep -vE '^(kept|other-bin) ' | awk '{print $1, $2, "->", $3}')
 theirs=$(runuser -u user -- env PATH=/usr/bin checkupdates --nocolor)
 if [ "$mine" = "$theirs" ]; then echo "ok   same answer as checkupdates"; else echo "FAIL checkupdates: $theirs / $mine"; fail=1; fi
 check  "status in info"                  'Update +1\.10-1 \(checked' "$(run info bottom)"
