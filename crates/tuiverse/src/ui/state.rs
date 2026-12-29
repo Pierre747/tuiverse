@@ -4,6 +4,7 @@ use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     path::PathBuf,
+    sync::Arc,
 };
 
 use nucleo_matcher::{
@@ -23,7 +24,7 @@ use tuiverse_core::{
 
 use super::{input::Input, keys::Keymap, motion::Motion};
 use crate::{
-    engine::{Engine, Hit},
+    engine::{Engine, Hit, Waiting},
     launch::Request,
     report,
     words::{Text, category, pair, t},
@@ -322,6 +323,8 @@ pub struct State {
     pub success: Option<String>,
     pub scanning: bool,
     pub checking: bool,
+    /// Whose answer about updates is still missing.
+    pub waiting: Arc<Waiting>,
     /// A project was asked for its version.
     pub asking: bool,
     /// The catalog is being downloaded.
@@ -364,6 +367,7 @@ impl State {
             success: None,
             scanning: false,
             checking: false,
+            waiting: Arc::default(),
             asking: false,
             refreshing: false,
             updates,

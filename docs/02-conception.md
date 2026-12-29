@@ -316,6 +316,7 @@ Chaque phase se termine par une version utilisable. Pas de dates : seulement un 
 
 ## 20. Écarts constatés en phase 8
 
+- **Aucune attente sans fin.** Un gestionnaire a 90 secondes pour répondre à une recherche ou à une vérification, dont 60 au plus pour les bases de pacman ; toute autre question s'arrête à cinq minutes. Le programme trop lent est arrêté avec ses enfants, et les autres réponses sont montrées. Un gestionnaire ne peut pas poser de question sur le terminal.
 - **Fuzzing.** Trois cibles : programmes, fichiers, réponses des gestionnaires. La CI les lance une minute à chaque envoi, vingt chaque semaine. Une panique de la bibliothèque `goblin` y serait visible, alors que TUIverse la rattrape à l'usage.
 - **Performances.** Avec 5 000 programmes et 4 cœurs déjà occupés : première image en 29 à 60 ms, première analyse en 2,6 s, analyse avec cache en 0,25 s. Les objectifs étant tenus, rien n'a été optimisé.
 - **APT sans index.** Dans un conteneur Debian, `apt-cache policy` reconstruit son index à chaque appel et ajoute plus d'une seconde. Une installation ordinaire le conserve.

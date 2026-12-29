@@ -204,7 +204,7 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
         "updates" => {
             // Installed versions may have changed: what follows compares them.
             let apps = scan(true)?.inventory.applications;
-            let (updates, notices) = engine.check_updates()?;
+            let (updates, notices) = engine.check_updates(&Default::default())?;
             notices.iter().for_each(|n| engine.warn(n));
             let packages: HashSet<(&str, &str)> = visible(&apps, false, true)
                 .into_iter()

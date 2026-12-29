@@ -268,7 +268,8 @@ fn event_loop(
             }
             Action::CheckUpdates => {
                 if check.is_none() {
-                    check = Some(start(engine, Engine::check_updates));
+                    let waiting = state.waiting.clone();
+                    check = Some(start(engine, move |e| e.check_updates(&waiting)));
                     state.checking = true;
                 }
             }

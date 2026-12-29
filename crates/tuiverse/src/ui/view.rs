@@ -25,6 +25,7 @@ use super::{
 };
 use crate::{
     engine::Hit,
+    engine::names,
     report,
     words::{Text, category, confidence, evidence, interface, pair, t},
 };
@@ -304,7 +305,11 @@ fn draw_status(f: &mut Frame, s: &State, th: &Theme, area: Rect) {
     let busy = busy.into_iter().find(|(on, _)| *on).map(|(_, text)| {
         let all = th.marks.spinner;
         let mark = all[(s.motion.time * 11.0) as usize % all.len()];
-        format!("{mark} {}", t(text))
+        let who = match text {
+            Text::Checking => names(&s.waiting).join(", "),
+            _ => String::new(),
+        };
+        format!("{mark} {} {who}", t(text)).trim_end().to_owned()
     });
     let right = busy.unwrap_or_default();
     let width = area.width as usize;

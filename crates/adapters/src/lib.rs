@@ -25,6 +25,7 @@ use std::{
 
 use tuiverse_core::{adapter::PackageManager, store::AurHelper};
 
+pub use command::within;
 use command::{Tool, system_program};
 use source::Adapter;
 

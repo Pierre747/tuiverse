@@ -5,15 +5,17 @@ use std::{
     collections::BTreeMap,
     env, io,
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
     thread,
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
 use rustix::process::geteuid;
 use serde::Serialize;
 use tuiverse_core::{
-    adapter::{AdapterWarning, Found, Operation, PackageManager, Plan, PlanNote, Query, Target},
+    adapter::{
+        AdapterWarning, Found, Notice, Operation, PackageManager, Plan, PlanNote, Query, Target,
+    },
     catalog::{Catalog, Entry},
     desktop,
     inventory::{self, Inventory, Sources},
@@ -31,6 +33,7 @@ use tuiverse_adapters::{
     Places,
     download::{self, DownloadError},
     upstream::{self, UpstreamError},
+    within,
 };
 
 use crate::{
@@ -39,6 +42,17 @@ use crate::{
     report,
     words::{Text, category, pair, t},
 };
+
+/// For each manager to answer about updates or a search. The others are shown
+/// without the one that is silent.
+const PATIENCE: Duration = Duration::from_secs(90);
+
+/// Managers that have not answered yet.
+pub type Waiting = Mutex<Vec<String>>;
+
+pub fn names(waiting: &Waiting) -> MutexGuard<'_, Vec<String>> {
+    waiting.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -196,10 +210,11 @@ impl Engine {
         let answers = self.ask(|m| {
             let id = m.id().0;
             let packages = entries.iter().filter_map(|e| e.packages.get(&id));
-            m.search(&Query {
+            let query = Query {
                 terms: terms.clone(),
                 names: packages.flatten().cloned().collect(),
-            })
+            };
+            within(PATIENCE, || m.search(&query))
         });
         for (ManagerId(id), result) in answers {
             notices.extend(result.notices.iter().map(doctor::notice));
@@ -235,11 +250,21 @@ impl Engine {
     }
 
     /// Asks the managers what is newer. The system is not changed.
-    pub fn check_updates(&self) -> Result<(Updates, Vec<String>)> {
+    pub fn check_updates(&self, waiting: &Waiting) -> Result<(Updates, Vec<String>)> {
+        let all = self.managers().iter().map(|m| m.id().0);
+        *names(waiting) = all.collect();
         let mut updates = Updates::load(&self.dirs);
         let mut notices = Vec::new();
-        for (id, check) in self.ask(|m| m.check_updates()) {
-            notices.extend(check.notices.iter().map(doctor::notice));
+        for (id, check) in self.ask(|m| {
+            let check = within(PATIENCE, || m.check_updates());
+            names(waiting).retain(|n| *n != m.id().0);
+            check
+        }) {
+            // Only the first is shown: what failed matters more than advice.
+            let failed = |n: &&Notice| matches!(n, Notice::Failed { .. });
+            let (bad, other): (Vec<_>, Vec<_>) = check.notices.iter().partition(failed);
+            notices.splice(0..0, bad.into_iter().map(doctor::notice));
+            notices.extend(other.into_iter().map(doctor::notice));
             updates.record(&id, &check, now());
         }
         if may_write()

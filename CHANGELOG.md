@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Checking for updates always ends.** A package manager that never answered kept it waiting forever. Each one now has 90 seconds: the updates of the others are shown, with the name of the silent one. Meanwhile, the screen tells who is still awaited. The same goes for a search.
+
 ## 1.1.1
 
 - **The icon shows at once, however TUIverse was installed.** Added to the menu from the AppImage or the archive, it could stay without its icon on KDE until the next session.

@@ -8,10 +8,13 @@ use std::{
     ffi::OsStr,
     fs, io,
     path::{Path, PathBuf},
+    thread,
+    time::Duration,
 };
 
 use rustix::{
     fs::{FlockOperation, flock},
+    io::Errno,
     process::geteuid,
 };
 use tuiverse_core::{
@@ -25,8 +28,11 @@ use tuiverse_core::{
 
 use crate::{
     aur::{Aur, follows_a_repository},
-    command::{output, output_with, privileged, system_program, text, words},
+    command::{left, output, output_with, privileged, system_program, text, within, words},
 };
+
+/// For fresh databases, before being content with those of the system.
+const DOWNLOAD: Duration = Duration::from_secs(60);
 
 const DEFAULT_DB: &str = "/var/lib/pacman";
 
@@ -69,7 +75,15 @@ impl Pacman {
         let error = |e: io::Error| format!("{}: {e}", self.private.display());
         fs::create_dir_all(&self.private).map_err(error)?;
         let lock = fs::File::create(self.private.join(".lock")).map_err(error)?;
-        flock(&lock, FlockOperation::LockExclusive).map_err(|e| error(e.into()))?;
+        while let Err(e) = flock(&lock, FlockOperation::NonBlockingLockExclusive) {
+            if left().is_zero() {
+                return Err("another check is running".into());
+            }
+            match e {
+                Errno::WOULDBLOCK | Errno::INTR => thread::sleep(Duration::from_millis(100)),
+                e => return Err(error(e.into())),
+            }
+        }
         // Left by an interrupted check: we hold the lock, so nobody uses it.
         // As root, `ln` would follow the old link and write into the system.
         for stale in ["db.lck", "local"] {
@@ -473,7 +487,8 @@ impl PackageManager for Pacman {
 
     fn check_updates(&self) -> UpdateCheck {
         let mut check = UpdateCheck::default();
-        let refreshed = self.refresh();
+        // What is left of the time is for the rest: old databases still help.
+        let refreshed = within(DOWNLOAD, || self.refresh());
         let db = match &refreshed {
             Ok(true) => &self.private,
             _ => &self.db,

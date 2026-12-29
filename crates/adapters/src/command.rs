@@ -1,20 +1,51 @@
 //! Runs the few system programs adapters need. No shell, no `PATH` lookup.
 
 use std::{
+    cell::Cell,
     env,
     ffi::OsStr,
     fs,
     io::{self, Read},
-    os::unix::fs::MetadataExt,
+    os::unix::{fs::MetadataExt, process::CommandExt},
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
     sync::mpsc,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use rustix::process::geteuid;
+use rustix::process::{Pid, Signal, geteuid, kill_process_group};
 use tuiverse_core::adapter::PlanError;
+
+/// For a question asked outside of [`within`].
+const LONGEST: Duration = Duration::from_secs(300);
+
+thread_local! {
+    static DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// Gives `work` a limited time, for all the programs it runs on this thread.
+/// Inside another limit, the shortest one counts.
+pub fn within<T>(patience: Duration, work: impl FnOnce() -> T) -> T {
+    let before = DEADLINE.get();
+    let end = Instant::now() + patience;
+    DEADLINE.set(Some(before.map_or(end, |b| b.min(end))));
+    let done = work();
+    DEADLINE.set(before);
+    done
+}
+
+/// Time left for the question being asked.
+pub fn left() -> Duration {
+    let end = DEADLINE.get();
+    end.map_or(LONGEST, |e| e.saturating_duration_since(Instant::now()))
+}
+
+/// Like [`Command::output`], but never waits forever.
+fn answer(command: Command) -> io::Result<Output> {
+    let slow = || io::Error::new(io::ErrorKind::TimedOut, "no answer in time");
+    bounded(command, left(), u64::MAX)?.ok_or_else(slow)
+}
 
 pub const SYSTEM_PATH: &str = "/usr/bin:/usr/sbin:/bin:/sbin";
 
@@ -39,14 +70,14 @@ pub fn output_with<S: AsRef<OsStr>>(
     args: &[S],
     env: &[(&str, &OsStr)],
 ) -> io::Result<Output> {
-    Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .env("LC_ALL", "C")
         // These programs call others by name: only those of the system.
         .env("PATH", SYSTEM_PATH)
-        .envs(env.iter().copied())
-        .stdin(Stdio::null())
-        .output()
+        .envs(env.iter().copied());
+    answer(command)
 }
 
 /// What a proxy or a private certificate authority needs. Nothing else of the
@@ -78,13 +109,16 @@ pub fn quiet(program: &Path) -> Command {
 }
 
 /// Runs `command` without input, for a limited time and size of answer.
-/// `None` when it was too slow, and killed.
+/// `None` when it was too slow, and killed with all it started.
 pub fn bounded(mut command: Command, patience: Duration, limit: u64) -> io::Result<Option<Output>> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
+        // Apart: it can be stopped whole, and cannot ask on the terminal.
+        .process_group(0)
         .spawn()?;
+    let end = Instant::now() + patience;
     // Both are read at once: a full pipe would block the program.
     let (tx, rx) = mpsc::channel();
     let pipes: [Option<Box<dyn Read + Send>>; 2] = [
@@ -102,11 +136,11 @@ pub fn bounded(mut command: Command, patience: Duration, limit: u64) -> io::Resu
     }
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     for _ in 0..2 {
-        match rx.recv_timeout(patience) {
+        match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
             Ok((true, bytes)) => stdout = bytes,
             Ok((false, bytes)) => stderr = bytes,
             Err(_) => {
-                let _ = child.kill();
+                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
                 let _ = child.wait();
                 return Ok(None);
             }
@@ -160,14 +194,14 @@ impl Tool {
     /// Runs it at the root, away from the settings of any project. It needs the
     /// `PATH` of the user, to find a compiler or an interpreter.
     pub fn output(&self, args: &[&str], env: &[(&str, &str)]) -> io::Result<Output> {
-        Command::new(&self.path)
+        let mut command = Command::new(&self.path);
+        command
             .args(args)
             .env("LC_ALL", "C")
             .env("NO_COLOR", "1")
             .envs(env.iter().copied())
-            .current_dir("/")
-            .stdin(Stdio::null())
-            .output()
+            .current_dir("/");
+        answer(command)
     }
 
     pub fn text(&self, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
@@ -220,9 +254,34 @@ fn plain(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn decorations_are_removed() {
         let s = "\x1b]8;;https://x\x1b\\\x1b[1;35maur\x1b[0m\x1b]8;;\x07/a\x1b[";
         assert_eq!(super::plain(s), "aur/a");
+    }
+
+    #[test]
+    fn a_silent_program_is_stopped_with_its_children() {
+        let start = Instant::now();
+        // The child keeps the output open: killing its parent is not enough.
+        let line = "sleep 41 & echo $!; sleep 41";
+        let sh = Path::new("/bin/sh");
+        let out = within(Duration::from_millis(300), || output(sh, &["-c", line]));
+        assert_eq!(out.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert!(start.elapsed() < Duration::from_secs(10));
+        let mut c = Command::new(sh);
+        c.args(["-c", line]);
+        assert!(
+            bounded(c, Duration::from_millis(300), 99)
+                .unwrap()
+                .is_none()
+        );
+        // The limit is over with the question.
+        assert!(output(sh, &["-c", "echo"]).unwrap().status.success());
+        assert_eq!(left(), LONGEST);
+        let inner = within(Duration::ZERO, || within(LONGEST, left));
+        assert_eq!(inner, Duration::ZERO);
     }
 }
