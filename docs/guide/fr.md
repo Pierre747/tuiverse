@@ -8,6 +8,7 @@ Tout ce que fait TUIverse. Vous débutez ? Lisez les deux premières parties, le
 - [L'interface](#linterface)
 - [Les gestes courants](#les-gestes-courants)
 - [Ce qu'il promet](#ce-quil-promet)
+- [Un catalogue vivant](#un-catalogue-vivant)
 - [Commandes](#commandes)
 - [Gestionnaires de paquets](#gestionnaires-de-paquets)
 - [Profils de lancement](#profils-de-lancement)
@@ -141,6 +142,16 @@ Ce que vous pouvez faire de l'application choisie est toujours affiché sous for
 - **Pas de réseau sans demande.** Chercher dans les dépôts, vérifier les mises à jour et installer passent par vos gestionnaires de paquets. L'AUR, crates.io, npm, le relais de Go et PyPI reçoivent alors les mots cherchés, ou les noms de ce que vous en avez installé. `disabled_managers` permet d'en écarter. `p` interroge le dépôt git du projet choisi. Le catalogue n'est téléchargé que si vous l'avez accepté : une fois par jour, depuis GitHub, le même fichier pour tout le monde. Il contient des descriptions et des noms de paquets, jamais une commande. Pour changer d'avis, appuyez sur `r` dans le catalogue, ou écrivez `catalog_updates = true` ou `false` dans `config.toml`. `tuiverse catalog --refresh` le télécharge aussitôt. Rien d'autre ne quitte votre machine.
 - **Rien ne change sans confirmation.** Chaque opération montre d'abord la commande exacte et les paquets touchés. Le gestionnaire pose ensuite ses propres questions, dans votre terminal, et `sudo` y demande le mot de passe. TUIverse ne le voit jamais.
 - **Jamais de mise à jour partielle sous Arch.** Si des mises à jour attendent, installer un paquet met tout le système à jour, et l'annonce.
+
+## Un catalogue vivant
+
+Chaque semaine :
+
+- **Nous cherchons de nouvelles applications terminal** : sur GitHub, dans des listes publiques comme [awesome-ratatui](https://github.com/ratatui/awesome-ratatui) et [Terminal Trove](https://terminaltrove.com/), et parmi celles [proposées par leurs développeurs](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml).
+- **Nous vérifions chacune avant de l'ajouter** : une vraie interface plein écran, un code libre, une version publiée, et un paquet qu'un gestionnaire connu de TUIverse peut installer. Rien n'est ajouté au hasard, ni sans l'accord du projet.
+- **Nous contrôlons celles qui y sont déjà** : le projet est-il toujours actif, ses paquets existent-ils encore ? Les projets abandonnés ne sont plus proposés. Si vous en avez un, il reste installé et TUIverse le reconnaît toujours.
+
+Tout cela se passe de notre côté. TUIverse ne fouille pas le web depuis votre machine : il télécharge le résultat une fois par jour, si vous l'avez accepté.
 
 ## Commandes
 

@@ -8,6 +8,7 @@ Todo lo que hace TUIverse. ¿Acabas de llegar? Lee las dos primeras partes, el r
 - [La interfaz](#la-interfaz)
 - [Tareas habituales](#tareas-habituales)
 - [Lo que promete](#lo-que-promete)
+- [Un catálogo vivo](#un-catálogo-vivo)
 - [Comandos](#comandos)
 - [Gestores de paquetes](#gestores-de-paquetes)
 - [Perfiles de ejecución](#perfiles-de-ejecución)
@@ -141,6 +142,16 @@ Lo que puedes hacer con la aplicación elegida siempre aparece en botones: abrir
 - **Nada de red sin pedirlo.** Buscar en los repositorios, comprobar las actualizaciones e instalar pasan por tus gestores de paquetes. El AUR, crates.io, npm, el proxy de Go y PyPI reciben entonces las palabras buscadas, o los nombres de lo que has instalado desde ellos. `disabled_managers` permite excluir algunos. `p` pregunta al repositorio git del proyecto elegido. El catálogo solo se descarga si lo aceptaste: una vez al día, desde GitHub, el mismo archivo para todos. Contiene descripciones y nombres de paquetes, nunca una orden. Para cambiar de opinión, pulsa `r` en el catálogo, o escribe `catalog_updates = true` o `false` en `config.toml`. `tuiverse catalog --refresh` lo descarga al momento. Nada más sale de tu máquina.
 - **Nada cambia sin confirmación.** Cada operación muestra primero el comando exacto y los paquetes afectados. Después, el gestor hace sus propias preguntas en tu terminal, donde `sudo` pide la contraseña. TUIverse nunca la ve.
 - **Nunca una actualización parcial en Arch.** Si hay actualizaciones pendientes, instalar un paquete actualiza todo el sistema, y se avisa.
+
+## Un catálogo vivo
+
+Cada semana:
+
+- **Buscamos nuevas aplicaciones de terminal**: en GitHub, en listas públicas como [awesome-ratatui](https://github.com/ratatui/awesome-ratatui) y [Terminal Trove](https://terminaltrove.com/), y entre las [propuestas por sus desarrolladores](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml).
+- **Comprobamos cada una antes de añadirla**: una interfaz real a pantalla completa, código libre, una versión publicada y un paquete que pueda instalar un gestor conocido por TUIverse. Nada se añade por suposición ni sin la aprobación del proyecto.
+- **Revisamos las que ya están**: ¿sigue activo el proyecto, existen aún sus paquetes? Los proyectos abandonados dejan de proponerse. Si tienes uno, sigue instalado y TUIverse lo reconoce.
+
+Todo esto ocurre por nuestra parte. TUIverse no rastrea la web desde tu máquina: descarga el resultado una vez al día, si lo aceptaste.
 
 ## Comandos
 

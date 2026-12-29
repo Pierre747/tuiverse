@@ -42,7 +42,7 @@ Run `tuiverse`. Everything you can do is on screen; these keys are enough:
 
 - **Nothing changes without your yes.** The exact command is shown first, and your own package manager runs it.
 - **Never needs to run as root**, never sees your password.
-- **A living catalog.** New apps arrive without a new version of TUIverse, if you agree to a small download a day.
+- **A living catalog.** Every week, we look for new terminal apps and check that every project is still alive. New apps arrive without a new version of TUIverse, if you agree to a small download a day.
 - **No telemetry.** Nothing goes online unless you ask.
 
 Works with pacman and the AUR, APT, DNF, Flatpak, Homebrew, Cargo, npm, pipx, uv and Go.

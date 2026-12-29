@@ -8,6 +8,7 @@ Everything TUIverse does. New here? Read the first two sections, the rest can wa
 - [The interface](#the-interface)
 - [Common tasks](#common-tasks)
 - [What it promises](#what-it-promises)
+- [A living catalog](#a-living-catalog)
 - [Commands](#commands)
 - [Package managers](#package-managers)
 - [Launch profiles](#launch-profiles)
@@ -141,6 +142,16 @@ What can be done with the selected application is always shown as buttons: open,
 - **No network unless you ask.** Searching repositories, checking for updates and installing go through your package managers. The AUR, crates.io, npm, the Go proxy and PyPI then receive the words you search, or the names of what you installed from them. `disabled_managers` leaves some out. `p` asks the git repository of the chosen project. The catalog is only downloaded if you agreed: once a day, from GitHub, the same file for everyone. It holds descriptions and package names, never a command. To change your mind, press `r` in the catalog, or write `catalog_updates = true` or `false` in `config.toml`. `tuiverse catalog --refresh` downloads it at once. Nothing else leaves your machine.
 - **Nothing changes without confirmation.** Every operation first shows the exact command and the packages it touches. The package manager then asks its own questions in your terminal, where `sudo` asks for the password. TUIverse never sees it.
 - **Never a partial update on Arch.** If updates are waiting, installing a package updates the whole system, and says so.
+
+## A living catalog
+
+Every week:
+
+- **We look for new terminal apps**: on GitHub, in public lists such as [awesome-ratatui](https://github.com/ratatui/awesome-ratatui) and [Terminal Trove](https://terminaltrove.com/), and among those [proposed by their developers](https://github.com/Pierre747/tuiverse/issues/new?template=application.yml).
+- **We check each one before it enters**: a real full-screen interface, an open-source license, a published version, and a package that a manager known to TUIverse can install. Nothing is added on a guess, or without the approval of the project.
+- **We check those already there**: is the project still alive, do its packages still exist? Abandoned ones are no longer offered. If you have one, it stays installed and TUIverse still recognizes it.
+
+This happens on our side. TUIverse does not search the web from your machine: it downloads the result once a day, if you agreed.
 
 ## Commands
 
