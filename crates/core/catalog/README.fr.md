@@ -57,6 +57,7 @@ Règles :
 
 - L'application occupe tout le terminal, comme `htop`. Une commande qui affiche seulement du texte, ou qui lit des commandes ligne par ligne comme un shell, n'a pas sa place ici.
 - Dans le doute, abstenez-vous. Une commande souvent prise pour une application va dans `not-apps.txt`.
+- Un client que le service n'autorise pas, comme pour WhatsApp, le dit dans sa description : « non officiel », et ce que risque le compte.
 - Écrivez la description vous-même. Ne la copiez pas d'une autre liste : awesome-tuis, par exemple, n'a pas de licence.
 - Il n'y a pas de champ pour une commande d'installation, volontairement.
 

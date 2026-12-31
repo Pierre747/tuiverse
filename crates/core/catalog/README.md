@@ -57,6 +57,7 @@ Rules:
 
 - The application takes over the terminal, like `htop`. A command that only prints text, or that reads commands line by line like a shell, does not belong here.
 - When in doubt, leave it out. A command often taken for an application goes in `not-apps.txt`.
+- A client that the service does not allow, as for WhatsApp, says so in its description: "Unofficial", and what the account risks.
 - Write the description yourself. Do not copy it from another list: awesome-tuis, for one, has no license.
 - There is no field for installation commands, on purpose.
 

@@ -7,8 +7,8 @@ language = "C++"
 homepage = "https://github.com/d99kris/nchat"
 
 [description]
-en = "Telegram and WhatsApp client"
-fr = "Client Telegram et WhatsApp"
+en = "Unofficial Telegram and WhatsApp client; WhatsApp may restrict accounts"
+fr = "Client Telegram et WhatsApp non officiel : WhatsApp peut restreindre le compte"
 
 [packages]
 pacman = ["nchat"]

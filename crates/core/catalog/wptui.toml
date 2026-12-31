@@ -1,0 +1,15 @@
+id = "wptui"
+name = "wptui"
+interface = "tui"
+commands = ["wp-tui"]
+categories = ["communication"]
+tags = ["whatsapp", "chat", "messages"]
+language = "Rust"
+homepage = "https://github.com/Andiveli/wptui"
+
+[description]
+en = "Unofficial WhatsApp client; WhatsApp may restrict accounts"
+fr = "Client WhatsApp non officiel : WhatsApp peut restreindre le compte"
+
+[packages]
+pacman = ["wptui-bin"]
