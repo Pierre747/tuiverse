@@ -16,6 +16,6 @@ pkgbase = tuiverse
 	optdepends = git: latest version published by a project
 	options = !debug
 	source = tuiverse-1.1.4.tar.gz::https://github.com/Pierre747/tuiverse/archive/refs/tags/v1.1.4.tar.gz
-	sha256sums = 144a0f32b7b9abb9f673d10aa5683d35279e12f2e6a696cd0c2d4d4290a81a0d
+	sha256sums = c401517e9ef72aab88a4a2586f0a77bf6df923842e6ec0b5d20b46cc0a39062d
 
 pkgname = tuiverse

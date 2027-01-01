@@ -715,6 +715,8 @@ fn a_profile_is_saved_used_and_kept_private() {
     t.wait("launched", || s.out().contains("token="));
     let expected = "arg=--fast\narg=two words\ntoken=s3cret pwd=/\n";
     assert_eq!(s.out(), expected);
+    // What is typed before the question is dropped.
+    t.see("Press Enter to go back");
     t.send("\r");
     t.ready_again();
     t.send("q");
@@ -842,7 +844,7 @@ fn everything_can_be_clicked() {
     // The application starts with a terminal that reports nothing.
     t.assert_clean();
     t.send("\r");
-    thread::sleep(Duration::from_millis(100));
+    t.see("Press Enter to go back");
     t.send("\r");
     t.ready_again();
     t.click("Catalog");
