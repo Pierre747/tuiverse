@@ -99,11 +99,16 @@ def cargo(entry, name):
 
 
 def pypi(entry, name):
+    """Also that the optional parts exist: `name[one,two]`."""
+    name, _, extras = name.partition("[")
+    extras = {e for e in extras.rstrip("]").split(",") if e}
     answer = get(f"https://pypi.org/pypi/{name}/json")
     if not answer:
         return False
     answer = json.loads(answer)
     info = answer["info"]
+    if extras - set(info.get("provides_extra") or []):
+        return False
     urls = {project(u) for u in [info["home_page"], *(info["project_urls"] or {}).values()]}
     if not entry["projects"] & urls:
         return False

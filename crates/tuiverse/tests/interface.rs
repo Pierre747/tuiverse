@@ -561,6 +561,34 @@ fn a_program_of_the_path_joins_the_menu() {
     assert!(out.status.success() && !entry.exists() && file.exists());
 }
 
+/// A first installation creates `~/.local/bin`. The application is found
+/// without restarting, and opens with the word the catalog gives.
+#[test]
+fn a_directory_created_meanwhile_is_read() {
+    let s = Sandbox::new();
+    let config = format!(
+        "standard_paths = false\ncatalog_updates = false\nextra_paths = [{:?}]\n",
+        s.path("later")
+    );
+    fs::write(s.path("config/tuiverse/config.toml"), config).unwrap();
+    let mut w = s.open();
+    w.see("No terminal application found.");
+    fs::create_dir(s.path("later")).unwrap();
+    s.script(
+        &s.path("later/qbit-ops"),
+        "echo \"<$*>\" >\"$OUT\"; sleep 3",
+    );
+    w.send("r");
+    w.see("qbit-ops");
+    w.send("\r");
+    w.wait("the application", || s.out() == "<tui>\n");
+    // The same on the command line, unless arguments are given.
+    s.cli(&["launch", "qbit-ops"]);
+    assert_eq!(s.out(), "<tui>\n");
+    s.cli(&["launch", "qbit-ops", "--", "status"]);
+    assert_eq!(s.out(), "<status>\n");
+}
+
 /// Whatever package manager the host has, the interface stays usable.
 #[test]
 fn searching_repositories_does_not_block() {

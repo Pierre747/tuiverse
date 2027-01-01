@@ -18,6 +18,10 @@ pub struct Entry {
     /// Alone it only prints an error, or its help: it opens a file, an address.
     #[serde(default)]
     pub needs_arguments: bool,
+    /// Word that opens the application, when the command alone does not:
+    /// `qbit-ops tui`. Only a word, as a downloaded catalog also says it.
+    #[serde(default)]
+    pub subcommand: Option<String>,
     /// The project is over: still recognized where installed, no longer offered.
     #[serde(default)]
     pub retired: bool,
@@ -249,7 +253,7 @@ impl Catalog {
                 .iter()
                 .flat_map(|n| entry.commands.iter().map(move |c| (n, c)))
             {
-                let claim = (manager.clone(), name.clone(), cmd.clone());
+                let claim = (manager.clone(), bare(name).to_owned(), cmd.clone());
                 if self.claimed.contains(&claim) || !claims.insert(claim) {
                     errors.push(format!("{manager}:{name}/{cmd} already used"));
                 }
@@ -262,7 +266,7 @@ impl Catalog {
         let i = self.entries.len();
         for (manager, names) in &entry.packages {
             for name in names {
-                let key = (manager.clone(), name.clone());
+                let key = (manager.clone(), bare(name).to_owned());
                 self.by_package.entry(key).or_default().push(i);
             }
         }
@@ -352,11 +356,28 @@ impl Catalog {
 
     /// Entry that names this very package, if there is only one.
     pub fn by_package(&self, manager: &str, package: &str) -> Option<&Entry> {
-        let key = (manager.to_owned(), package.to_owned());
+        let key = (manager.to_owned(), bare(package).to_owned());
         match self.by_package.get(&key)?.as_slice() {
             [one] => Some(&self.entries[*one]),
             _ => None,
         }
+    }
+
+    /// Name to install a package under: with the options its application needs.
+    pub fn full_name<'a>(&'a self, manager: &str, package: &'a str) -> &'a str {
+        let entry = self.by_package(manager, package);
+        let mut names = entry
+            .iter()
+            .filter_map(|e| e.packages.get(manager))
+            .flatten();
+        // Options given by hand win.
+        let wanted = names.find(|n| bare(n) == package);
+        wanted.map_or(package, String::as_str)
+    }
+
+    /// Word that opens this command, if it needs one.
+    pub fn subcommand(&self, command: &str) -> Option<&str> {
+        self.find_command(command)?.subcommand.as_deref()
     }
 
     /// Entries where every word appears: names, descriptions in any language,
@@ -381,6 +402,27 @@ impl Catalog {
             .and_then(|v| v.first())
             .map(|&i| &self.entries[i])
     }
+}
+
+/// Name of an installed package, without the options asked for with it:
+/// `qbit-ops` for `qbit-ops[tui]`.
+pub fn bare(package: &str) -> &str {
+    package.split_once('[').map_or(package, |(name, _)| name)
+}
+
+/// Splits the optional parts off a Python package: `name[one,two]`. `None` if
+/// they are not well written.
+pub fn extras(package: &str) -> Option<(&str, &str)> {
+    let Some((name, rest)) = package.split_once('[') else {
+        return Some((package, ""));
+    };
+    let extras = rest.strip_suffix(']')?;
+    let word = |w: &str| {
+        w.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && w.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+    };
+    extras.split(',').all(word).then_some((name, extras))
 }
 
 /// Whether a manager could give this name to a package. `@scope/name` and
@@ -426,6 +468,12 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
             "bad commands",
         ),
         (!e.categories.is_empty(), "no category"),
+        (
+            e.subcommand
+                .as_ref()
+                .is_none_or(|s| slug(s) && !s.starts_with('-') && !e.needs_arguments),
+            "subcommand must be one word, without needs_arguments",
+        ),
         (e.tags.iter().all(|t| slug(t)), "bad tag"),
         (
             e.homepage.starts_with("https://") && text(&e.homepage),
@@ -436,7 +484,13 @@ fn problems(e: &Entry, stem: &str) -> impl Iterator<Item = String> {
             "repository must be a plain https address",
         ),
         (
-            e.packages.values().flatten().all(|n| package_name(n)),
+            e.packages.iter().all(|(manager, names)| {
+                let python = ["pipx", "uv"].contains(&manager.as_str());
+                names.iter().all(|n| match extras(n).filter(|_| python) {
+                    Some((name, _)) => package_name(name),
+                    None => package_name(n),
+                })
+            }),
             "bad package name",
         ),
     ]
@@ -489,6 +543,39 @@ packages.pacman = ["x"]
         assert!(c.search(&["x".into()]).is_empty());
         assert!(c.find_command("x").is_some());
         assert!(c.by_package("pacman", "x").is_some());
+    }
+
+    #[test]
+    fn a_part_of_a_package_opened_by_a_word() {
+        let with = |manager: &str, name: &str, word: &str| {
+            let packages = format!("packages.{manager} = [\"{name}\"]\nsubcommand = \"{word}\"");
+            let text = GOOD.replace("packages.pacman = [\"x\"]", &packages);
+            Catalog::parse(&[("x", &text)])
+        };
+        let c = with("uv", "x[tui,a-b]", "tui").unwrap();
+        assert_eq!(c.subcommand("x"), Some("tui"));
+        assert_eq!(c.by_package("uv", "x").unwrap().id, "x");
+        assert!(c.by_package("uv", "x[tui]").is_some());
+        assert_eq!(c.full_name("uv", "x"), "x[tui,a-b]");
+        assert_eq!(c.full_name("uv", "x[other]"), "x[other]");
+        assert_eq!(c.full_name("pipx", "x"), "x");
+        for (manager, name, word) in [
+            ("pacman", "x[tui]", "tui"),
+            ("uv", "x[]", "tui"),
+            ("uv", "x[tui", "tui"),
+            ("uv", "x[-e]", "tui"),
+            ("uv", "x[a]b]", "tui"),
+            ("uv", "x[a @ https://e.org]", "tui"),
+            ("uv", "-x[a]", "tui"),
+            ("uv", "x", "--exec"),
+            ("uv", "x", "two words"),
+            ("uv", "x", ""),
+        ] {
+            assert!(
+                with(manager, name, word).is_err(),
+                "{manager} {name} {word}"
+            );
+        }
     }
 
     #[test]

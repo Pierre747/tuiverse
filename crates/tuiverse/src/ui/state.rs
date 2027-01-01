@@ -345,6 +345,8 @@ pub struct State {
     pub catalog: Vec<Listed>,
     /// Entries that open nothing alone.
     needs_arguments: HashSet<String>,
+    /// Commands that open with one more word.
+    subcommands: HashMap<String, String>,
     pub upstream: Upstream,
     /// Height of the list and first line shown, set by the view.
     pub page: usize,
@@ -384,6 +386,7 @@ impl State {
             online: Online::default(),
             catalog: Vec::new(),
             needs_arguments: HashSet::new(),
+            subcommands: HashMap::new(),
             upstream: Upstream::default(),
             page: 10,
             top: 0,
@@ -414,6 +417,12 @@ impl State {
         let asking = engine.catalog.entries().iter();
         let asking = asking.filter(|e| e.needs_arguments).map(|e| e.id.clone());
         self.needs_arguments = asking.collect();
+        let entries = engine.catalog.entries().iter();
+        let commands = entries.flat_map(|e| &e.commands).filter_map(|c| {
+            let word = engine.catalog.subcommand(c)?;
+            Some((c.clone(), word.to_owned()))
+        });
+        self.subcommands = commands.collect();
         self.catalog = engine.catalog.offered().map(listed).collect();
         self.catalog.sort_by_key(|l| l.name.to_lowercase());
         self.upstream = Upstream::load(&engine.dirs);
@@ -703,9 +712,7 @@ impl State {
                     .map(|i| Popup::Classify(i.app.id.clone(), 0));
             }
             KeyCode::Char('a') => {
-                self.popup = self
-                    .selected()
-                    .map(|i| Form::popup(i, self.chosen(&i.app.id)));
+                self.popup = self.selected().map(|i| self.form(i));
             }
             KeyCode::Char('n') => self.edit(Edited::Note),
             KeyCode::Char('t') => self.edit(Edited::Collections),
@@ -1100,6 +1107,20 @@ impl State {
         }
     }
 
+    /// Word to add to the default program of an application, to open it.
+    fn subcommand(&self, item: &Item) -> Option<&String> {
+        let command = item.app.default_executable.file_name()?.to_str()?;
+        self.subcommands.get(command)
+    }
+
+    fn form(&self, item: &Item) -> Popup {
+        let mut popup = Form::popup(item, self.chosen(&item.app.id));
+        if let (Popup::Launch(form), Some(word)) = (&mut popup, self.subcommand(item)) {
+            form.args = Input(word.clone());
+        }
+        popup
+    }
+
     fn launch(&mut self) -> Action {
         let Some(item) = self.selected() else {
             // Not here yet: Enter offers to install it.
@@ -1107,7 +1128,7 @@ impl State {
         };
         if !item.app.is_certain() {
             // The list of all programs also holds `reboot`: never on a single key.
-            self.popup = Some(Form::popup(item, self.chosen(&item.app.id)));
+            self.popup = Some(self.form(item));
             return Action::None;
         }
         let mut evidence = item.app.classification.evidence.iter();
@@ -1116,7 +1137,7 @@ impl State {
             _ => None,
         });
         if known.is_some_and(|id| self.needs_arguments.contains(id)) {
-            let mut popup = Form::popup(item, self.chosen(&item.app.id));
+            let mut popup = self.form(item);
             if let Popup::Launch(form) = &mut popup {
                 form.field = 2;
                 form.error = Some(Text::NeedsArguments);
@@ -1124,7 +1145,8 @@ impl State {
             self.popup = Some(popup);
             return Action::None;
         }
-        let request = Request::new(item.app.default_executable.clone());
+        let mut request = Request::new(item.app.default_executable.clone());
+        request.args.extend(self.subcommand(item).map(Into::into));
         Action::Run(item.app.id.clone(), request)
     }
 
@@ -1725,6 +1747,22 @@ pub mod tests {
             panic!("not opened");
         };
         assert_eq!(r.args, ["a.csv"]);
+    }
+
+    #[test]
+    fn opens_with_the_word_it_needs() {
+        let mut s = state();
+        s.subcommands.insert("btop".into(), "tui".into());
+        let Action::Run(_, r) = press(&mut s, "\n") else {
+            panic!("not opened");
+        };
+        assert_eq!(r.args, ["tui"]);
+        // It can be seen, and changed.
+        press(&mut s, "a");
+        let Some(Popup::Launch(form)) = &s.popup else {
+            panic!("no form");
+        };
+        assert_eq!(form.args.0, "tui");
     }
 
     #[test]

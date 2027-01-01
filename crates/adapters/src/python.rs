@@ -8,6 +8,7 @@ use std::{
 
 use tuiverse_core::{
     adapter::{Found, Ownership, PlanError},
+    catalog::{bare, extras},
     model::{Package, Repository},
 };
 
@@ -167,7 +168,11 @@ impl Source for Python {
     }
 
     fn valid(&self, name: &str) -> bool {
-        plain_name(name, "-_.")
+        extras(name).is_some_and(|(name, _)| plain_name(name, "-_."))
+    }
+
+    fn installed_name<'a>(&self, name: &'a str) -> &'a str {
+        bare(name)
     }
 
     fn owners(&self, wanted: &HashSet<PathBuf>) -> Ownership {
@@ -305,6 +310,18 @@ mod tests {
             assert_eq!(p.dependencies, ["textual", "click"]);
             assert_eq!(p.repository, Repository::Known("pypi".into()));
         }
+    }
+
+    #[test]
+    fn optional_parts() {
+        let p = python(Kind::Uv, Path::new("/nowhere"));
+        assert!(p.valid("x[tui]") && p.valid("x[a,b]") && p.valid("x"));
+        for bad in ["x[]", "x[a", "x[a]==1", "[a]", "x[a b]", "-x[a]", "x[--a]"] {
+            assert!(!p.valid(bad), "{bad}");
+        }
+        let command = p.install(&p.found("x[tui]", "", "")).unwrap();
+        assert_eq!(command, ["/u/tool", "tool", "install", "--", "x[tui]"]);
+        assert_eq!(p.installed_name("x[tui]"), "x");
     }
 
     #[test]

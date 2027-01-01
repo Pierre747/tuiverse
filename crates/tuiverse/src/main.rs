@@ -12,7 +12,7 @@ mod words;
 
 use std::{
     collections::HashSet,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
     io::{self, IsTerminal, Write},
     path::PathBuf,
@@ -182,6 +182,10 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
                 let p = found.ok_or_else(|| pair(t(Text::ProfileNotFound), name))?;
                 let filled = request.with(&p.args, &p.dir, &p.env);
                 request = filled.map_err(|e| pair(name, t(e)))?;
+            } else if given.is_empty() {
+                let command = program.file_name().and_then(OsStr::to_str);
+                let word = command.and_then(|c| engine.catalog.subcommand(c));
+                request.args.extend(word.map(OsString::from));
             }
             request.args.extend(given);
             if let Err(e) = engine.record(&id, &program) {

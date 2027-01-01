@@ -82,12 +82,7 @@ pub struct Scan {
 
 impl Engine {
     pub fn new(dirs: Dirs, config: Config) -> Self {
-        let (search, issues) = path_scan::search_dirs(
-            env::var_os("PATH").as_deref(),
-            dirs.home.as_deref(),
-            &config.extra_paths,
-            config.standard_paths,
-        );
+        let (search, issues) = search_dirs(&dirs, &config);
         Self {
             catalog: Downloaded::load(&dirs).unwrap_or_else(Catalog::embedded),
             dirs,
@@ -399,7 +394,8 @@ impl Engine {
     pub fn to_install(&self, query: &str) -> Result<Operation> {
         let (chosen, query) = self.split(query);
         if let Some(m) = chosen.filter(|m| !m.system()) {
-            return Ok(Operation::install(&m.id(), "", query));
+            let name = self.catalog.full_name(&m.id().0, query);
+            return Ok(Operation::install(&m.id(), "", name));
         }
         let entry = self.catalog.get(query);
         let mut why = vec![pair(t(Text::PackageNotFound), query)];
@@ -521,7 +517,7 @@ impl Engine {
             .collect();
         for s in left {
             let same = self.manager(&s.manager).filter(|m| !m.system());
-            let same = same.map(|m| (m.id(), s.package.as_str()));
+            let same = same.map(|m| (m.id(), self.catalog.full_name(&s.manager, &s.package)));
             let entry = self.catalog.get(&s.id);
             match same.or_else(|| self.elsewhere(entry?)) {
                 Some((m, name)) => {
@@ -583,7 +579,8 @@ impl Engine {
             env::var_os("XDG_DATA_DIRS").as_deref(),
         );
         let inventory = inventory::scan(&Sources {
-            dirs: &self.search,
+            // Read again: a first installation may have created `~/.local/bin`.
+            dirs: &search_dirs(&self.dirs, &self.config).0,
             desktop: &desktop::read(&desktop_dirs),
             managers: self.managers(),
             catalog: &self.catalog,
@@ -714,6 +711,15 @@ impl Engine {
         let label = t(Text::Warning);
         eprintln!("{}", pair(label, printable(message)));
     }
+}
+
+fn search_dirs(dirs: &Dirs, config: &Config) -> (Vec<SearchDir>, Vec<PathIssue>) {
+    path_scan::search_dirs(
+        env::var_os("PATH").as_deref(),
+        dirs.home.as_deref(),
+        &config.extra_paths,
+        config.standard_paths,
+    )
 }
 
 pub fn matching<'a>(apps: &'a [Application], query: &str) -> Vec<&'a Application> {

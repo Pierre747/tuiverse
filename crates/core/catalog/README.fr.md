@@ -42,6 +42,7 @@ pacman = ["bottom"]
 | `interface` | `tui`, ou `hybrid` si c'est aussi souvent une commande ordinaire |
 | `commands` | Ce qu'on tape, pas le nom du paquet. Toutes, si les distributions diffèrent |
 | `needs_arguments` | Facultatif. `true` si la commande seule n'affiche qu'une erreur ou son aide. TUIverse demande alors quoi ouvrir |
+| `subcommand` | Facultatif. Le mot qui ouvre l'application quand la commande seule ne le fait pas : `tui` pour `qbit-ops tui`. Pas avec `needs_arguments` |
 | `retired` | Facultatif. `true` si le projet est abandonné : il n'est plus proposé, mais reste reconnu là où il est installé |
 | `categories` | Une ou plusieurs, la principale d'abord. Voir plus bas |
 | `tags` | Facultatif. D'autres mots pour la recherche, comme `["cpu", "processes"]` |
@@ -49,7 +50,7 @@ pacman = ["bottom"]
 | `homepage` | En `https` |
 | `repository` | Facultatif. Adresse `https` du dépôt git, si `homepage` n'en est pas déjà un sur GitHub, GitLab ou Codeberg. Sert à demander la dernière version |
 | `description` | Une ligne en anglais (`en`), 120 octets au plus. `fr` est bienvenu, pas obligatoire |
-| `packages` | Noms exacts, par gestionnaire. `pacman` : dépôts officiels ou AUR. Les autres, tous facultatifs : `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (chemin du paquet principal). Seulement les paquets du projet lui-même : `python3 tests/names.py <fichier>` propose ceux qu'il sait vérifier |
+| `packages` | Noms exacts, par gestionnaire. `pacman` : dépôts officiels ou AUR. Les autres, tous facultatifs : `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (chemin du paquet principal). Seulement les paquets du projet lui-même : `python3 tests/names.py <fichier>` propose ceux qu'il sait vérifier. Avec `pipx` et `uv`, les parties facultatives suivent le nom : `qbit-ops[tui]` |
 
 Catégories : `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. Un petit outil qui n'entre nulle part ailleurs va dans `utilities`.
 

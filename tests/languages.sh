@@ -53,6 +53,16 @@ t_python() {
   install uv cowsay 'uv tool install -- cowsay$'
   # npm has another program of this name.
   run uv tool uninstall -q cowsay >/dev/null
+  # An optional part of its package, and a word to open it.
+  for m in uv pipx; do
+    out=$(run tuiverse install "$m:qbit-ops" --dry-run); check "$m: optional part" 'install -- qbit-ops\[tui\]$' "$out"
+    out=$(tty "tuiverse install $m:qbit-ops"); done_well "$m: installation succeeds" "$out"
+    out=$(run tuiverse install "$m:qbit-ops" --dry-run); check "$m: already installed" "Already installed" "$out"
+    out=$(run tuiverse info qbit-ops); check "$m: attributed" "$m" "$out"
+    out=$(run script -qec "stty rows 40 cols 120; timeout 8 tuiverse launch qbit-ops" /dev/null </dev/null); check "$m: opens in full screen" $'\e\\[\\?1049h' "$out"
+    out=$(tty "tuiverse remove $m:qbit-ops"); done_well "$m: removal succeeds" "$out"
+    out=$(run tuiverse info qbit-ops); refute "$m: program is gone" "$m.*installed|share/" "$out"
+  done
 }
 t_npm() {
   run npm install -g --silent cowsay@1.4.0 >/dev/null

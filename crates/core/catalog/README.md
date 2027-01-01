@@ -42,6 +42,7 @@ pacman = ["bottom"]
 | `interface` | `tui`, or `hybrid` if it is just as often an ordinary command |
 | `commands` | What is typed, not the package name. All of them if distributions differ |
 | `needs_arguments` | Optional. `true` if the command alone only prints an error or its help. TUIverse then asks what to open |
+| `subcommand` | Optional. The word that opens the application when the command alone does not: `tui` for `qbit-ops tui`. Not with `needs_arguments` |
 | `retired` | Optional. `true` when the project is abandoned: no longer offered, still recognized where it is installed |
 | `categories` | One or more, the main one first. See below |
 | `tags` | Optional. More words to search for, like `["cpu", "processes"]` |
@@ -49,7 +50,7 @@ pacman = ["bottom"]
 | `homepage` | Must use `https` |
 | `repository` | Optional. `https` address of the git repository, if `homepage` is not already one on GitHub, GitLab or Codeberg. Used to ask for the latest version |
 | `description` | One line in `en`, 120 bytes at most. `fr` is welcome, not required |
-| `packages` | Exact names by manager. `pacman`: from the official repositories or the AUR. Others, all optional: `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (path of the main package). Only packages of the project itself: `python3 tests/names.py <file>` proposes those it can verify |
+| `packages` | Exact names by manager. `pacman`: from the official repositories or the AUR. Others, all optional: `apt`, `dnf`, `flatpak`, `brew`, `cargo`, `npm`, `pipx`, `uv`, `go` (path of the main package). Only packages of the project itself: `python3 tests/names.py <file>` proposes those it can verify. With `pipx` and `uv`, optional parts go with the name: `qbit-ops[tui]` |
 
 Categories: `system-monitoring`, `file-managers`, `network`, `development`, `git`, `text-editors`, `multimedia`, `audio`, `productivity`, `communication`, `internet`, `security`, `databases`, `web-browsing`, `radio-sdr`, `games`, `utilities`, `other`. A small tool that fits nowhere else is in `utilities`.
 

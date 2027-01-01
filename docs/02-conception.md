@@ -393,3 +393,11 @@ Demande de l'utilisateur, le 29 décembre 2026 : proposer dans Updates la nouvel
 - **Sans dépôt.** Le programme est statique : DNF et zypper n'ont pas à joindre leurs dépôts.
 - **Jamais en arrière.** Seul un numéro plus grand est proposé, et une version en pre-release ne l'est pas.
 - **Limite.** Les sommes viennent du même endroit que les fichiers : elles écartent un fichier abîmé, pas une prise de contrôle du dépôt GitHub. Une signature, avec une clé gardée hors de GitHub, y répondrait.
+
+## 27. Une partie d'un paquet, ouverte par un mot (1.1.3)
+
+Demande de l'utilisateur, le 1er janvier 2027 : proposer qbit-ops. Son paquet Python n'installe l'application qu'avec l'option `[tui]`, et elle s'ouvre par `qbit-ops tui`.
+
+- **`subcommand`.** Un seul mot, sans tiret au début : un catalogue téléchargé ne peut donc pas glisser d'option à un programme. Il est ajouté si l'utilisateur ne donne ni argument ni profil, et se voit dans la fenêtre de lancement.
+- **Options de paquet.** `nom[option]` seulement pour pipx et uv. Le paquet installé porte le nom seul : c'est lui qui sert à le reconnaître, le mettre à jour et le désinstaller. Une installation demandée sans option reçoit celle du catalogue, visible dans la commande avant l'accord.
+- **Versions anciennes.** Jusqu'à la 1.1.2, le crochet est refusé dans un nom : la fiche est laissée de côté, et le reste du catalogue est lu.

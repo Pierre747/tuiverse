@@ -1,0 +1,17 @@
+id = "qbit-ops"
+name = "qbit-ops"
+interface = "hybrid"
+commands = ["qbit-ops"]
+subcommand = "tui"
+categories = ["internet"]
+tags = ["qbittorrent", "torrent", "seedbox", "trackers"]
+language = "Python"
+homepage = "https://github.com/LECOQQ/qbit-ops"
+
+[description]
+en = "Watches and manages the torrents of a qBittorrent server"
+fr = "Surveille et gère les torrents d'un serveur qBittorrent"
+
+[packages]
+pipx = ["qbit-ops[tui]"]
+uv = ["qbit-ops[tui]"]

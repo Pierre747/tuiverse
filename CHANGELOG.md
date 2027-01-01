@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3
+
+- **Apps that open with one more word.** Some commands hold both a terminal app and ordinary commands, and only open with a word, like `qbit-ops tui`. TUIverse adds it. `a` shows it, and lets you change it.
+- **Optional parts of Python packages.** With pipx and uv, TUIverse asks for the part that holds the terminal app, like `qbit-ops[tui]`.
+- **A first app is found at once.** When an installation created `~/.local/bin`, the new app was only listed after starting TUIverse again.
+- **New in the catalog:** qbit-ops, to watch and manage a qBittorrent server.
+
 ## 1.1.2
 
 - **TUIverse updates itself.** `v` in the tab Updates also looks for a newer TUIverse. One confirmation, and it downloads the file, checks it, installs it the way it was installed, then starts again. An AppImage or an archive is replaced without a password; a package goes through your package manager. `tuiverse upgrade tuiverse` does the same.
