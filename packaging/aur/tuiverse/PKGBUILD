@@ -14,7 +14,7 @@ optdepends=('pacman-contrib: check for updates of the repositories'
             'yay: packages of the AUR'
             'git: latest version published by a project')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('e137205b0078f9e1696067b6344fe830562c053d7aa1762c7eca9dddb8d2aa3e')
+sha256sums=('144a0f32b7b9abb9f673d10aa5683d35279e12f2e6a696cd0c2d4d4290a81a0d')
 
 prepare() {
   cd "$pkgname-$pkgver"
