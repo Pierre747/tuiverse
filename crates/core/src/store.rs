@@ -478,7 +478,7 @@ impl Release {
 }
 
 /// `1.2.3`, and nothing else.
-fn numbers(version: &str) -> Option<[u32; 3]> {
+pub fn numbers(version: &str) -> Option<[u32; 3]> {
     let digits = |p: &str| p.chars().all(|c| c.is_ascii_digit());
     let parts = version.split('.').filter(|p| digits(p));
     let all: Vec<u32> = parts.map_while(|p| p.parse().ok()).collect();

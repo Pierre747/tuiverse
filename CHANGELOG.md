@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- **No old TUIverse in the way.** An AppImage tried first, then a package: the old copy kept opening instead of the new one. TUIverse now notices, shows both versions and where they are, and deletes the old one if you agree. Nothing else is touched. `tuiverse doctor` and `tuiverse updates` tell it too.
+
 ## 1.1.3
 
 - **Apps that open with one more word.** Some commands hold both a terminal app and ordinary commands, and only open with a word, like `qbit-ops tui`. TUIverse adds it. `a` shows it, and lets you change it.

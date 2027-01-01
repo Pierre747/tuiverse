@@ -561,6 +561,96 @@ fn a_program_of_the_path_joins_the_menu() {
     assert!(out.status.success() && !entry.exists() && file.exists());
 }
 
+/// An AppImage in `~/.local/bin`, then a package: the old one opens first.
+#[test]
+fn an_old_copy_is_told_and_deleted() {
+    let s = Sandbox::new();
+    let file = s.path("bin/tuiverse");
+    s.copy(Path::new(BIN), &file);
+    let old = s.path("old/tuiverse");
+    fs::create_dir(s.path("old")).unwrap();
+    let body = "\x7fELF Name=TUIverse\ncatalog-1.1.0.json";
+    fs::write(&old, body).unwrap();
+    let both = format!(
+        "PATH={}:{}",
+        s.path("old").display(),
+        s.path("bin").display()
+    );
+    let command = ["/usr/bin/env", &both, file.to_str().unwrap()];
+    let entry = s.path("data/applications/tuiverse.desktop");
+    fs::create_dir_all(entry.parent().unwrap()).unwrap();
+    fs::write(&entry, format!("[X]\nExec=\"{}\"\n", old.display())).unwrap();
+
+    // Enter deletes nothing. Kept, it is not told again.
+    let mut w = s.start(&command);
+    w.see("An old TUIverse is still here");
+    w.see("1.1.0");
+    w.see("Your terminal opens the old one.");
+    w.send("\r");
+    w.see("Delete it");
+    w.send("\x1b");
+    w.wait("closed", || !w.text().contains("Delete it"));
+    w.send("q");
+    w.end();
+    let mut w = s.start(&command);
+    w.see("No terminal application found.");
+    assert!(!w.text().contains("An old TUIverse"));
+    w.send("q");
+    w.end();
+    let out = Command::new(command[0])
+        .args(&command[1..])
+        .arg("doctor")
+        .env_clear()
+        .envs(s.env())
+        .env("PATH", s.path("bin"))
+        .output();
+    let out = String::from_utf8(out.unwrap().stdout).unwrap();
+    assert!(out.contains("(1.1.0): old copy of TUIverse"), "{out}");
+
+    // Another old one: told again.
+    fs::write(&old, body.replace("1.1.0", "1.1.1")).unwrap();
+    let mut w = s.start(&command);
+    w.see("1.1.1");
+    w.send("y");
+    w.see("Old copy deleted");
+    assert!(!old.exists() && file.exists());
+    let text = fs::read_to_string(&entry).unwrap();
+    assert!(text.contains(&format!("Exec=\"{}\"", file.display())));
+    w.send("q");
+    w.end();
+}
+
+/// How later versions will recognize this one.
+#[test]
+fn the_program_holds_its_version() {
+    let own = fs::read(BIN).unwrap();
+    let holds = |text: &str| own.windows(text.len()).any(|w| w == text.as_bytes());
+    assert!(holds(catalog_file()) && holds("Name=TUIverse\n"));
+}
+
+/// The old one is open, a newer one is elsewhere: it takes over.
+#[test]
+fn an_old_copy_gives_way_to_the_new_one() {
+    let s = Sandbox::new();
+    let own = s.path("bin/tuiverse");
+    s.copy(Path::new(BIN), &own);
+    fs::create_dir(s.path("new")).unwrap();
+    // Not a real program: the system hands it to a shell.
+    let new = s.path("new/tuiverse");
+    let body = "\x7fELF Name=TUIverse\necho new >\"$OUT\" # catalog-99.0.0.json\n";
+    fs::write(&new, body).unwrap();
+    fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).unwrap();
+    let config = format!("extra_paths = [{:?}]\n", s.path("new"));
+    let path = s.path("config/tuiverse/config.toml");
+    let all = fs::read_to_string(&path).unwrap() + &config;
+    fs::write(path, all).unwrap();
+    let mut w = s.start(&[own.to_str().unwrap()]);
+    w.see("99.0.0");
+    w.send("y");
+    w.wait("the new one", || s.out() == "new\n");
+    assert!(!own.exists() && new.exists());
+}
+
 /// A first installation creates `~/.local/bin`. The application is found
 /// without restarting, and opens with the word the catalog gives.
 #[test]

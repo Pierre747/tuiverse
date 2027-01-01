@@ -80,6 +80,8 @@ In the tab `Updates`, `v` also looks for a newer TUIverse. It then comes first i
 
 Built with Cargo, or installed by someone else's package? Update it the same way as you installed it.
 
+**Two copies.** An AppImage tried first, then a package: the old copy may open instead of the new one. Since version 1.1.4, TUIverse says so when it opens, shows where both are, and `y` deletes the old one. Your favorites, notes and settings stay. It only deletes its own file, in your home directory, that no package manager installed. Otherwise it tells you what to uninstall. To see the copies yourself: `type -a tuiverse`.
+
 ### Uninstall TUIverse
 
 | Installed with | Command |
@@ -210,9 +212,12 @@ The manager of the system answers first. For another one, write its name: `tuive
 - What a program is needed for stays: if removing it would remove others, TUIverse refuses.
 - npm never installs into a directory of the system. Homebrew never runs as root.
 - Go cannot uninstall: TUIverse shows and runs `rm` on the program itself.
+- With `pipx` and `uv`, a terminal app is sometimes an optional part of its package. TUIverse asks for it: `qbit-ops[tui]`. Installed without it, the app does not open: uninstall it, then install it again from TUIverse.
 - A version you pinned yourself, a package on hold, or a program from a git repository or a directory, is left alone.
 
 ## Launch profiles
+
+Some apps only open with one more word, like `qbit-ops tui`. For those of the catalog, TUIverse adds it.
 
 `a` opens a form: program, arguments, directory and variables (`NAME=value`, separated by spaces). Give it a name, then Ctrl-S saves it. Choose it later on the first line, or with `launch --profile`.
 

@@ -172,7 +172,7 @@ pub fn draft(app: &Application) -> (String, String) {
         let all: Vec<String> = all.iter().map(|s| quote(s)).collect();
         format!("[{}]", all.join(", "))
     };
-    let commands = app.executables().map(|e| e.command.as_str()).collect();
+    let commands: BTreeSet<&str> = app.executables().map(|e| e.command.as_str()).collect();
     let interface = match app.classification.interface {
         Interface::Hybrid => "hybrid",
         _ => "tui",
@@ -182,12 +182,15 @@ pub fn draft(app: &Application) -> (String, String) {
     let homepage = homepage.replacen("http://", "https://", 1);
     let mut out = format!(
         "id = {}\nname = {}\ninterface = \"{interface}\"\ncommands = {}\n\
+         # If that alone does not open it: subcommand = \"tui\", for `{} tui`,\n\
+         # or needs_arguments = true when it takes a file or an address.\n\
          # One or more of: {}\ncategories = []\n\
          # language = \"\"\nhomepage = {}\n\n\
          [description]\n# In your own words, 120 bytes at most.\nen = \"\"\n# fr = \"\"\n",
         quote(&id),
         quote(&app.name),
         list(&commands),
+        commands.first().unwrap_or(&"app"),
         keys.join(", "),
         quote(&homepage),
     );

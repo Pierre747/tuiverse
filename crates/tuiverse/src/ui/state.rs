@@ -24,6 +24,7 @@ use tuiverse_core::{
 
 use super::{input::Input, keys::Keymap, motion::Motion};
 use crate::{
+    copies::Copies,
     engine::{Engine, Hit, Waiting},
     launch::Request,
     own::{self, Own},
@@ -211,6 +212,8 @@ pub enum Popup {
     Confirm(Box<Plan>, u16),
     /// The same for TUIverse itself.
     Own(Box<Own>),
+    /// Offers to delete an old copy of TUIverse.
+    Copies(Box<Copies>),
 }
 
 pub const TYPES: [Option<Interface>; 5] = [
@@ -273,6 +276,8 @@ pub enum Action {
     /// Prepares the update of TUIverse itself.
     PrepareOwn,
     UpdateOwn(Box<Own>),
+    /// Deletes the old copy of TUIverse, or never asks again.
+    Copies(Box<Copies>, bool),
     /// Adds TUIverse to the menu of the desktop, or not.
     Menu(bool),
     /// Downloads the catalog, if the user agreed to it; else asks.
@@ -772,6 +777,15 @@ impl State {
                     Action::None
                 }
             },
+            Popup::Copies(c) => match key.code {
+                KeyCode::Char('y') if c.deletable => Action::Copies(c, true),
+                KeyCode::Enter if !c.deletable => Action::Copies(c, false),
+                KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::Copies(c, false),
+                _ => {
+                    self.popup = Some(Popup::Copies(c));
+                    Action::None
+                }
+            },
             Popup::Catalog => match key.code {
                 KeyCode::Enter | KeyCode::Char('y') => Action::CatalogUpdates(true),
                 KeyCode::Esc | KeyCode::Char('n' | 'q') => Action::CatalogUpdates(false),
@@ -1229,7 +1243,13 @@ impl State {
             Click::Outside
                 if !matches!(
                     self.popup,
-                    Some(Popup::Launch(_) | Popup::Edit(..) | Popup::Menu { .. } | Popup::Catalog)
+                    Some(
+                        Popup::Launch(_)
+                            | Popup::Edit(..)
+                            | Popup::Menu { .. }
+                            | Popup::Catalog
+                            | Popup::Copies(_)
+                    )
                 ) =>
             {
                 self.popup = None;

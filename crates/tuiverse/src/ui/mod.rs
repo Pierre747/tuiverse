@@ -55,10 +55,11 @@ use tuiverse_core::{
 };
 
 use crate::{
+    copies::Copies,
     desktop::{self, Menu},
     engine::{Engine, Hit, Result, Scan},
     launch::{self, Outcome, Request},
-    own::Own,
+    own::{Own, VERSION},
     report,
     words::{Text, pair, t},
 };
@@ -102,7 +103,9 @@ pub fn run(engine: Engine) -> Result<()> {
         }
         state.set_apps(apps, &engine);
     }
-    if let Some(menu) = Menu::new(&engine.dirs).filter(|m| m.is_useful(&engine.dirs)) {
+    if let Some(copies) = Copies::to_tell(&engine) {
+        state.popup = Some(state::Popup::Copies(Box::new(copies)));
+    } else if let Some(menu) = Menu::new(&engine.dirs).filter(|m| m.is_useful(&engine.dirs)) {
         state.popup = Some(state::Popup::Menu {
             copies: menu.copies(),
             replaces: menu.copies() && menu.program.exists(),
@@ -359,6 +362,30 @@ fn event_loop(
                 Ok(own) => state.popup = Some(state::Popup::Own(Box::new(own))),
                 Err(e) => state.message = Some(e),
             },
+            Action::Copies(copies, yes) => {
+                let done = match yes {
+                    true => copies.delete(engine),
+                    false => copies.keep(&engine.dirs).map_err(|e| e.to_string()),
+                };
+                match done {
+                    Ok(()) if yes && copies.new.version != VERSION => {
+                        // This program is the one deleted: the other takes over.
+                        screen.leave()?;
+                        let why = launch::replace(&Request::plain(&copies.new.path));
+                        screen.resume()?;
+                        state.message = Some(why);
+                    }
+                    Ok(()) if yes => state.success = Some(t(Text::CopiesDeleted).into()),
+                    Ok(()) => {}
+                    Err(e) => state.message = Some(e),
+                }
+                // There may be a third one.
+                if let Some(copies) = Copies::to_tell(engine).filter(|_| yes) {
+                    state.popup = Some(state::Popup::Copies(Box::new(copies)));
+                } else if engine.catalog_updates().is_none() {
+                    state.popup = Some(state::Popup::Catalog);
+                }
+            }
             Action::UpdateOwn(own) => {
                 screen.leave()?;
                 let mut result = own.perform(engine);

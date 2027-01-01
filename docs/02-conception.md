@@ -401,3 +401,13 @@ Demande de l'utilisateur, le 1er janvier 2027 : proposer qbit-ops. Son paquet Py
 - **`subcommand`.** Un seul mot, sans tiret au début : un catalogue téléchargé ne peut donc pas glisser d'option à un programme. Il est ajouté si l'utilisateur ne donne ni argument ni profil, et se voit dans la fenêtre de lancement.
 - **Options de paquet.** `nom[option]` seulement pour pipx et uv. Le paquet installé porte le nom seul : c'est lui qui sert à le reconnaître, le mettre à jour et le désinstaller. Une installation demandée sans option reçoit celle du catalogue, visible dans la commande avant l'accord.
 - **Versions anciennes.** Jusqu'à la 1.1.2, le crochet est refusé dans un nom : la fiche est laissée de côté, et le reste du catalogue est lu.
+
+## 28. Une ancienne copie qui passe devant (1.1.4)
+
+Arrivé à l'utilisateur, le 1er janvier 2027 : une 1.1.0 dans `~/.local/bin` s'ouvrait à la place du paquet plus récent.
+
+- **Rien n'est exécuté.** La version se lit dans le fichier. Depuis la 1.1.0, le programme contient le nom `catalog-<version>.json`. Une AppImage est compressée : la date de son archive désigne les versions publiées jusqu'à la 1.1.3, et le même nom suit l'archive depuis la 1.1.4. Ce qui n'est pas reconnu est ignoré.
+- **Une confirmation, et non une suppression automatique.** L'utilisateur souhaitait que l'ancienne copie parte toute seule. La règle « pas de suppression non confirmée » reste : une fenêtre à l'ouverture, `y` supprime, Entrée ne fait rien. Garder les deux est retenu jusqu'à ce qu'une des copies change.
+- **Un seul fichier.** Il doit être dans le dossier personnel, ne pas être un lien, n'appartenir à aucun gestionnaire, et avoir encore la version annoncée. L'entrée de menu qui l'ouvrait ouvre la nouvelle copie, ou disparaît si un paquet a déjà la sienne.
+- **Dans les deux sens.** Si c'est l'ancienne qui est ouverte, elle s'efface et la nouvelle prend la suite.
+- **Limite.** Les versions jusqu'à la 1.1.3 ne savent pas le signaler : il faut ouvrir la nouvelle une fois.

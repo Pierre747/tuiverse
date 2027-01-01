@@ -49,5 +49,7 @@ install -m644 crates/tuiverse/desktop/tuiverse.png "$app/.DirIcon"
 ln -s usr/bin/tuiverse "$app/AppRun"
 mksquashfs "$app" "$stage/squashfs" -root-owned -noappend -comp zstd -quiet -no-progress
 cat "$runtime" "$stage/squashfs" >"$dist/tuiverse-$arch.AppImage"
+# Another TUIverse reads the version there, as in the program itself: copies.rs
+printf '\ncatalog-%s.json\n' "$version" >>"$dist/tuiverse-$arch.AppImage"
 chmod 755 "$dist/tuiverse-$arch.AppImage"
 ls -l "$dist"

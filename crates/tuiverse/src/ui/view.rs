@@ -1142,6 +1142,33 @@ fn draw_popup(f: &mut Frame, s: &mut State, th: &Theme) {
             ];
             w.show(f, t(Text::OwnTitle), lines, &all);
         }
+        Popup::Copies(c) => {
+            w.color = th.warn;
+            let room = (w.width as usize).saturating_sub(4);
+            let mut lines = vec![t(Text::CopiesExplained).to_owned(), String::new()];
+            lines.extend([&c.old, &c.new].map(|c| {
+                let path = c.path.display().to_string();
+                format!("  {}  {}", c.version, printable(&path))
+            }));
+            lines.push(String::new());
+            if c.first {
+                lines.push(t(Text::CopiesFirst).to_owned());
+            }
+            let (next, all): (_, &[_]) = match c.deletable {
+                true => (
+                    Text::CopiesDelete,
+                    &[
+                        Button::new("y", Text::DoDelete, th.danger, KeyCode::Char('y')),
+                        close(Text::DoKeep),
+                    ],
+                ),
+                false => (Text::CopiesBelong, &[close(Text::KeyClose)]),
+            };
+            lines.extend([t(next).to_owned(), String::new()]);
+            let lines = lines.iter().flat_map(|l| wrap(l, room));
+            let lines = lines.map(Line::raw).collect();
+            w.show(f, t(Text::CopiesTitle), lines, all);
+        }
         Popup::Catalog => {
             let room = (w.width as usize).saturating_sub(4);
             let mut lines = wrap(t(Text::CatalogExplained), room);

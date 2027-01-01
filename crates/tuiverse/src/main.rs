@@ -1,6 +1,7 @@
 //! `tuiverse`: interface when called alone, commands otherwise.
 
 mod cli;
+mod copies;
 mod desktop;
 mod doctor;
 mod engine;
@@ -211,6 +212,9 @@ fn run(engine: Engine, args: &ArgMatches) -> Result<String> {
             let apps = scan(true)?.inventory.applications;
             let (updates, notices) = engine.check_updates(&Default::default())?;
             notices.iter().for_each(|n| engine.warn(n));
+            if let Some(c) = copies::Copies::find(&engine) {
+                engine.warn(&c.describe());
+            }
             let packages: HashSet<(&str, &str)> = visible(&apps, false, true)
                 .into_iter()
                 .flat_map(|a| a.installations.iter().filter_map(|i| i.package.as_ref()))

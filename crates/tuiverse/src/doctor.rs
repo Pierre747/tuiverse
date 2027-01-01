@@ -11,6 +11,7 @@ use tuiverse_core::{
 };
 
 use crate::{
+    copies::Copies,
     engine::Engine,
     report::{self, Fields},
     words::{Text, pair, t},
@@ -50,6 +51,7 @@ pub fn run(app: &Engine, inventory: &Inventory, json: bool) -> String {
         .map(|(p, k)| format!("\"{}\": {}", p.display(), l(k)))
         .collect();
     issues.extend(crate::ui::check_config(app).err());
+    issues.extend(Copies::find(app).map(|c| c.describe()));
     issues.extend(
         inventory
             .failures

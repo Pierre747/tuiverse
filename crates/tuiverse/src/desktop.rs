@@ -194,6 +194,25 @@ impl Menu {
         Ok(written)
     }
 
+    /// The entry that opened `old` now opens `new`. It goes away if a package
+    /// already has one.
+    pub fn moved(&self, old: &Path, new: &Path) -> io::Result<()> {
+        let text = fs::read_to_string(&self.entry).unwrap_or_default();
+        let exec = old.to_str().map(exec);
+        if !exec.is_some_and(|e| text.lines().any(|l| l == e)) {
+            return Ok(());
+        }
+        if is_packaged() {
+            let mut files = vec![&self.entry, &self.icon, &self.old_icon];
+            files.retain(|f| f.exists());
+            return files.into_iter().try_for_each(fs::remove_file);
+        }
+        let new = new.to_str().ok_or(io::ErrorKind::InvalidData)?;
+        let icon = self.icon.to_str().ok_or(io::ErrorKind::InvalidData)?;
+        put(&self.icon, ICON, 0o644)?;
+        put(&self.entry, entry(new, icon).as_bytes(), 0o644)
+    }
+
     /// Deletes what [`Self::add`] wrote, and nothing if it never did.
     pub fn remove(&self) -> io::Result<Vec<&Path>> {
         let Ok(text) = fs::read_to_string(&self.entry) else {

@@ -170,6 +170,17 @@ texts! {
     OwnDownloading: "Downloading";
     OwnDamaged: "the file is not the published one, nothing was changed";
     OwnFailed: "TUIverse was not updated";
+    CopiesTitle: "An old TUIverse is still here";
+    CopiesExplained: "There are two copies of TUIverse on this computer:";
+    CopiesFirst: "Your terminal opens the old one.";
+    CopiesDelete: "Delete the old copy? Your favorites, notes and settings stay.";
+    CopiesBelong: "TUIverse cannot delete the old one. Uninstall it the way you installed it.";
+    CopiesDeleted: "Old copy deleted. If a terminal no longer finds `tuiverse`, open a new one";
+    CopiesMenu: "Old copy deleted, but the applications menu could not be changed";
+    CopiesChanged: "This file is not the same any more, nothing was deleted";
+    CopiesOld: "old copy of TUIverse, the newest is";
+    DoDelete: "Delete it";
+    DoKeep: "Keep both";
     OwnDone: "TUIverse is now at version";
     SudoHome: "Not with sudo: TUIverse would write files of root in your home directory";
     DoKeepUpdated: "Yes, every day";

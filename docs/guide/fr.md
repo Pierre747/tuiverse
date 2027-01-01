@@ -80,6 +80,8 @@ Dans l'onglet `Updates`, `v` cherche aussi une version plus récente de TUIverse
 
 Compilé avec Cargo, ou installé par le paquet de quelqu'un d'autre ? Mettez-le à jour comme vous l'avez installé.
 
+**Deux copies.** Une AppImage essayée d'abord, puis un paquet : l'ancienne copie peut s'ouvrir à la place de la nouvelle. Depuis la version 1.1.4, TUIverse le signale à l'ouverture, montre où sont les deux, et `y` supprime l'ancienne. Vos favoris, vos notes et vos réglages restent. Il ne supprime que son propre fichier, dans votre dossier personnel, et seulement si aucun gestionnaire de paquets ne l'a installé. Sinon, il vous dit quoi désinstaller. Pour voir les copies vous-même : `type -a tuiverse`.
+
 ### Désinstaller TUIverse
 
 | Installé avec | Commande |
@@ -210,9 +212,12 @@ Celui du système répond en premier. Pour un autre, donnez son nom : `tuiverse 
 - Ce dont un programme a besoin reste en place : si une suppression en entraînait d'autres, TUIverse la refuse.
 - npm n'installe jamais dans un répertoire du système. Homebrew ne tourne jamais en root.
 - Go ne sait pas désinstaller : TUIverse montre puis exécute `rm` sur le programme lui-même.
+- Avec `pipx` et `uv`, l'application terminal est parfois une partie facultative de son paquet. TUIverse la demande : `qbit-ops[tui]`. Installée sans elle, l'application ne s'ouvre pas : désinstallez-la, puis réinstallez-la depuis TUIverse.
 - Une version que vous avez fixée, un paquet retenu, ou un programme venu d'un dépôt git ou d'un répertoire, est laissé tel quel.
 
 ## Profils de lancement
+
+Certaines applications ne s'ouvrent qu'avec un mot de plus, comme `qbit-ops tui`. Pour celles du catalogue, TUIverse l'ajoute.
 
 `a` ouvre un formulaire : programme, arguments, répertoire et variables (`NOM=valeur`, séparées par des espaces). Donnez-lui un nom, puis Ctrl-S l'enregistre. Il se choisit ensuite sur la première ligne, ou avec `launch --profile`.
 

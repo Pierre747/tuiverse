@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you! We check every suggestion before it joins the catalog, then it appears in the next version of TUIverse.
+        Thank you! We try every suggestion before it joins the catalog. Once accepted, it reaches everyone within a day: no new version to wait for.
 
         🇫🇷 Vous pouvez répondre en français. 🇪🇸 Puedes responder en español.
   - type: input
@@ -20,8 +20,20 @@ body:
     id: command
     attributes:
       label: Command that opens it
-      description: What people type. Add what it needs, if it does not open alone. / La commande qui l'ouvre / El comando que la abre
-      placeholder: your-app
+      description: All that people type to see it on screen. / Tout ce qu'on tape pour l'ouvrir / Todo lo que se escribe para abrirla
+      placeholder: your-app, or your-app tui
+    validations:
+      required: true
+  - type: dropdown
+    id: opening
+    attributes:
+      label: How it opens
+      description: TUIverse adds the word, or asks for the file. / TUIverse ajoute le mot, ou demande le fichier / TUIverse añade la palabra, o pide el archivo
+      options:
+        - "Its name is enough: your-app / Son nom suffit / Basta su nombre"
+        - "With one more word: your-app tui / Avec un mot de plus / Con una palabra más"
+        - "With a file, a folder or an address / Avec un fichier, un dossier ou une adresse / Con un archivo, una carpeta o una dirección"
+        - "Something else, explained below / Autrement, expliqué plus bas / De otra forma, explicada abajo"
     validations:
       required: true
   - type: input
@@ -36,7 +48,11 @@ body:
     id: packages
     attributes:
       label: How to install it
-      description: Package names, for the managers that have it. Leave the others out. / Noms des paquets / Nombres de los paquetes
+      description: >-
+        Package names, for the managers that have it. Leave the others out.
+        If the terminal app is an optional part of a Python package, add that part: `your-app[tui]`.
+        / Noms des paquets, avec la partie facultative s'il en faut une
+        / Nombres de los paquetes, con la parte opcional si hace falta
       value: |
         pacman or AUR:
         apt:
@@ -49,6 +65,15 @@ body:
         go:
     validations:
       required: true
+  - type: textarea
+    id: needs
+    attributes:
+      label: What it needs to work
+      description: >-
+        Optional. A server, an account, a key, a device, a special terminal or font? Is it an unofficial client of a service?
+        / Facultatif. Un serveur, un compte, un appareil, un terminal particulier ? Un client non officiel ?
+        / Opcional. ¿Un servidor, una cuenta, un dispositivo, un terminal concreto? ¿Un cliente no oficial?
+      placeholder: A qBittorrent server with its web interface on
   - type: textarea
     id: screenshot
     attributes:
